@@ -32,6 +32,53 @@ button:disabled{opacity:.55}button.secondary{background:#e8edf1;color:var(--ink)
 dialog{border:1px solid var(--line);border-radius:16px;padding:20px;width:min(440px,calc(100% - 24px));box-shadow:0 18px 60px #18212b33}dialog::backdrop{background:#10182088}dialog form{display:grid;gap:14px}footer{color:var(--muted);font-size:.85rem;padding:12px 2px}
 [hidden]{display:none!important}
 @media(max-width:640px){header{padding-top:calc(14px + env(safe-area-inset-top))}main{padding:16px 12px 32px}section,.signin{padding:15px;margin:12px 0}.metrics{grid-template-columns:repeat(2,1fr)}.row button{width:100%}.post-top{align-items:flex-start;flex-direction:column;gap:6px}}
+
+/* GastroPilot Social visual refinement */
+:root{--ink:#162d3a;--muted:#667985;--line:#d9e3e5;--paper:#f3f6f5;--card:#fff;--brand:#173b4d;--accent:#d4a04e;--bad:#a63731}
+body{background:radial-gradient(ellipse at 8% 0%,#e9f1ef 0,transparent 42%),var(--paper);color:var(--ink)}
+header{position:sticky;top:0;z-index:10;background:linear-gradient(110deg,#133447,#1c4a59);box-shadow:0 5px 20px #102b3a20;border-bottom:1px solid #ffffff18}
+header strong{letter-spacing:.015em}header small{opacity:.82}
+main{width:min(1180px,100%);padding-top:26px}
+section,.signin{border-color:#dce5e7;border-radius:18px;box-shadow:0 8px 26px #17364a0a;padding:22px}
+section h2{display:flex;align-items:center;gap:10px}
+section h2:before{content:"";width:4px;height:20px;border-radius:9px;background:var(--accent)}
+#workspace>.row:first-child{background:linear-gradient(115deg,#17364a,#1f5360);border-radius:20px;padding:22px;color:white;box-shadow:0 12px 28px #17364a20}
+#workspace>.row:first-child .subtle{color:#d4e1e5}
+#workspace>.row:first-child label{color:#f2f6f7}
+#workspace>.row:first-child select,#workspace>.row:first-child input{border-color:#ffffff40;background:#ffffff12;color:white}
+#workspace>.row:first-child select option{color:#172a34;background:white}
+.metrics{gap:12px}
+.metric{border-color:#e0e7e8;border-radius:16px;padding:18px;box-shadow:0 4px 14px #17364a08;transition:transform .16s ease,box-shadow .16s ease}
+.metric:hover{transform:translateY(-2px);box-shadow:0 9px 22px #17364a12}
+.metric strong{font-size:1.75rem;color:var(--brand)}
+.metric span{font-size:.88rem}
+button{background:linear-gradient(115deg,#173b4d,#1f5360);box-shadow:0 3px 8px #17364a18;transition:transform .15s ease,box-shadow .15s ease,filter .15s ease}
+button:hover:not(:disabled){filter:brightness(1.06);transform:translateY(-1px);box-shadow:0 6px 14px #17364a22}
+button.secondary{background:#e8eef0;box-shadow:none}
+button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible{outline:3px solid #d4a04e88;outline-offset:2px}
+input,select,textarea{border-color:#ccd9dd;border-radius:11px}
+textarea{min-height:130px}
+.badge{background:#f4f7f7;border-color:#dbe5e6;color:#375360}
+.warning{border-left-color:var(--accent);border-radius:10px;background:#fff8eb}
+#notice{box-shadow:0 6px 18px #18212b12;border:1px solid #dbe6e8}
+#signin{max-width:760px;margin:42px auto;padding:28px}
+#signin h1{font-size:2rem}
+#signinForm{align-items:end}
+#signinForm button{min-width:132px}
+@media(max-width:760px){
+ main{padding:16px 12px 32px}
+ #workspace>.row:first-child{align-items:stretch;padding:18px}
+ #workspace>.row:first-child>div{width:100%}
+ #workspace>.row:first-child label{min-width:100%;width:100%}
+ .metrics{gap:9px}
+ .metric{padding:14px}
+ section,.signin{padding:17px;border-radius:15px}
+ #signin{margin:20px auto}
+ #signinForm{display:grid;grid-template-columns:1fr;align-items:stretch}
+ #signinForm label{min-width:0}
+}
+@media(prefers-reduced-motion:reduce){*,*::before,*::after{scroll-behavior:auto!important;transition:none!important}}
+
 </style>
 </head>
 <body>
