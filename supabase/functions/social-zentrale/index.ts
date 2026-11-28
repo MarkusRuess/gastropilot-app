@@ -1,6 +1,7 @@
 import "jsr:@supabase/functions-js/edge-runtime.d.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 import { parseWordPressFeed, eligibleFeedItems, draftBody } from "./rss-ingest.mjs";
+import { metaConfig, metaLoginUrl, randomState, stateHash, exchangeCode, pageCandidates, safeCandidate } from "./meta.mjs";
 
 const cors = {
   "Access-Control-Allow-Origin": "*",
@@ -109,6 +110,7 @@ Deno.serve(async (req: Request) => {
     const candidate = req.headers.get("X-Social-Scheduler-Secret");
     const { data: valid, error } = await admin.rpc("verify_social_feed_scheduler_secret", { candidate });
     if (error || valid !== true) return reply(401, { error: "unauthorized" });
+    await admin.from("social_meta_sessions").delete().lt("expires_at", new Date().toISOString());
     return reply(200, await scanWebsiteFeeds(admin));
   }
 
@@ -132,7 +134,60 @@ Deno.serve(async (req: Request) => {
   if (typeof businessId !== "string" || !/^[0-9a-f-]{36}$/i.test(businessId)) return reply(400, { error: "invalid_business" });
   const { data: member } = await admin.from("business_members").select("business_id,role").eq("business_id", businessId).eq("user_id", auth.user.id).maybeSingle();
   if (!member) return reply(403, { error: "forbidden" });
-  if (["approve", "schedule", "verify_original_media"].includes(action) && !["owner", "admin"].includes(member.role)) return reply(403, { error: "approval_role_required" });
+  if (["approve", "schedule", "verify_original_media", "meta_start", "meta_finish", "meta_connect"].includes(action) && !["owner", "admin"].includes(member.role)) return reply(403, { error: "approval_role_required" });
+
+  if (["meta_start", "meta_finish", "meta_connect"].includes(action)) {
+    let config;
+    try { config = metaConfig(Deno.env); } catch { /* Invalid key. */ }
+    if (!config) return reply(503, { error: "meta_not_configured" });
+    if (action === "meta_start") {
+      const state = randomState();
+      const hash = await stateHash(state);
+      const { error } = await admin.from("social_meta_sessions").insert({
+        state_hash: hash, business_id: businessId, user_id: auth.user.id,
+        expires_at: new Date(Date.now()+10*60_000).toISOString(),
+      });
+      if (error) return reply(503, { error: "meta_session_unavailable" });
+      return reply(200, { url: metaLoginUrl(config.appId, state) });
+    }
+    const hash = await stateHash(input.state);
+    if (!hash) return reply(400, { error: "invalid_meta_state" });
+    if (action === "meta_finish") {
+      const code = input.code;
+      if (typeof code !== "string" || !/^[A-Za-z0-9_-]{10,2048}$/.test(code)) return reply(400, { error: "invalid_meta_code" });
+      const { data: claimed, error: claimError } = await admin.rpc("claim_social_meta_state", { p_hash: hash, p_business: businessId, p_user: auth.user.id });
+      if (claimError || claimed !== true) return reply(409, { error: "meta_session_expired" });
+      try {
+        const token = await exchangeCode(code, config);
+        const candidates = await pageCandidates(token, config);
+        const { error } = await admin.from("social_meta_sessions").update({ candidates }).eq("state_hash", hash).eq("business_id", businessId).eq("user_id", auth.user.id);
+        if (error) return reply(503, { error: "meta_session_unavailable" });
+        return reply(200, { candidates: candidates.map(safeCandidate) });
+      } catch { return reply(502, { error: "meta_authorization_failed" }); }
+    }
+    if (action === "meta_connect") {
+      const id = input.accountId, platform = input.platform;
+      if (typeof id !== "string" || !/^\d+$/.test(id) || !["facebook","instagram"].includes(platform)) return reply(400, { error: "invalid_meta_account" });
+      const { data: session, error: lookupError } = await admin.from("social_meta_sessions")
+        .select("candidates,expires_at,consumed_at").eq("state_hash",hash).eq("business_id",businessId).eq("user_id",auth.user.id).maybeSingle();
+      if (lookupError || !session || !session.consumed_at || Date.parse(session.expires_at)<Date.now()) return reply(409,{error:"meta_session_expired"});
+      const candidate = Array.isArray(session.candidates) ? session.candidates.find((x: { id:string; platform:string })=>x.id===id&&x.platform===platform) : null;
+      if (!candidate) return reply(403, { error: "meta_account_not_granted" });
+      // Explicit selection is required per business. Publication stays disabled.
+      const { data: channel, error: channelError } = await admin.from("social_channels").upsert({
+        business_id:businessId,platform,external_account_id:id,display_name:candidate.name,
+        status:"pending",publish_authorized:false,
+      },{onConflict:"business_id,platform,external_account_id"}).select("id").single();
+      if (channelError || !channel) return reply(503,{error:"meta_channel_unavailable"});
+      const { error: credentialError } = await admin.from("social_meta_credentials").upsert({
+        channel_id:channel.id,business_id:businessId,encrypted_token:candidate.encrypted,page_id:candidate.pageId,updated_at:new Date().toISOString(),
+      },{onConflict:"channel_id"});
+      if (credentialError) return reply(503,{error:"meta_credential_unavailable"});
+      const { error: readyError } = await admin.from("social_channels").update({status:"connected"}).eq("id",channel.id).eq("business_id",businessId);
+      if (readyError) return reply(503,{error:"meta_channel_unavailable"});
+      return reply(200,{ channel:{id:channel.id,platform,display_name:candidate.name,status:"connected",publish_authorized:false} });
+    }
+  }
 
   if (action === "dashboard") {
     const month = input.month;
