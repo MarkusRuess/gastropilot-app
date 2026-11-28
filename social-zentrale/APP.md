@@ -7,6 +7,11 @@ Stand: 28.11.2026 · PR #237 offen als Entwurf.
 - Vor Aktivierung: Migration `20261128_social_meta_oauth.sql` anwenden; in einer eigenen Meta-Entwickler-App die OAuth-Redirect-URI `https://genussweltbaden.at/social/` hinterlegen und Berechtigungen `pages_show_list`, `pages_read_engagement`, `instagram_basic` einrichten. Supabase Edge-Function-Secrets `META_APP_ID`, `META_APP_SECRET`, `META_TOKEN_KEY` setzen. `META_TOKEN_KEY` ist ein sicher generierter 32-Byte-Schlüssel in Base64, nur serverseitig. Keine Secrets in Git oder im Chat speichern.
 - Ohne diese Konfiguration antwortet der Server `meta_not_configured`. Live-OAuth, App-Review-Berechtigungen und ein produktiver Konto-Test sind noch offen. Bestehende Konten in Meta Business Suite allein autorisieren diese App nicht.
 
+## Monetarisierung – Prüfung 28.11.2026
+- Facebook-Organic und Instagram liefern Reichweitenwerte für Judith. Die verfügbare Verbindung bietet keine Monetarisierungs- oder Auszahlungsfelder; daraus lässt sich weder Berechtigung noch Erlösbetrag ableiten.
+- Die bisherige Badge „Freigeschaltet“ war ohne Meta-Abnahme unbelegt und wurde im Quellcode in „Nicht verifiziert“ geändert. Kein Live-Deploy dieser Korrektur bestätigt.
+- Für den echten Nachweis: Judith-Seite in Meta Business Suite → Monetarisierung → Status, Programme und Auszahlungen; Instagram im Professional Dashboard. Nur bestätigte Beträge mit Zeitraum und Quelle in die App übernehmen. Keine privaten Kontodaten in den gemeinsamen Wissensbereich übernehmen.
+
 Die isolierte PWA ist unter https://genussweltbaden.at/social/ live. Der Hostinger-Deploy betrifft nur den Ordner /social; die WordPress-Hauptseite bleibt unangetastet. Live im Browser geprüft: GastroPilot-Social-Anmeldeseite wird geladen. Ein echter Login und die iPhone-Installation wurden in diesem Lauf nicht durchgeführt.
 
 ## Website-Feed-Automatik
