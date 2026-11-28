@@ -7,6 +7,9 @@ const API_URL = `${SUPABASE_URL}/functions/v1/social-zentrale`;
 const supabase = createAuthClient(SUPABASE_URL, SUPABASE_KEY);
 
 const $ = (id) => document.getElementById(id);
+const metaParams=new URLSearchParams(location.search);
+const metaCallback=metaParams.has("code")||metaParams.has("error") ? {code:metaParams.get("code"),state:metaParams.get("state"),error:metaParams.get("error")} : null;
+if(metaCallback)history.replaceState(null,"",location.pathname);
 const state = { business: null, businesses: [], posts: [], channels: [], deliveries: [], analytics: [] };
 let sessionVersion = 0;
 let activeUserId = null;
@@ -22,7 +25,7 @@ async function request(action, extra={}) {
   if (!session?.access_token) throw new Error("Bitte erneut anmelden.");
   const response = await fetch(API_URL, { method:"POST", headers:{ "Content-Type":"application/json", "Authorization":`Bearer ${session.access_token}`, "apikey":SUPABASE_KEY }, body:JSON.stringify({ action, ...extra }) });
   const body = await response.json().catch(()=>({}));
-  if (!response.ok) throw new Error(({forbidden:"Kein Zugriff auf diesen Betrieb.",unauthorized:"Anmeldung abgelaufen.",schedule_must_be_future:"Bitte einen zukünftigen Termin wählen.",invalid_state_transition:"Dieser Statuswechsel ist nicht zulässig."})[body.error] || "Aktion konnte nicht abgeschlossen werden.");
+  if (!response.ok) throw new Error(({forbidden:"Kein Zugriff auf diesen Betrieb.",unauthorized:"Anmeldung abgelaufen.",schedule_must_be_future:"Bitte einen zukünftigen Termin wählen.",invalid_state_transition:"Dieser Statuswechsel ist nicht zulässig.",meta_not_configured:"Meta-App ist noch nicht eingerichtet. App-ID und sichere Server-Schlüssel fehlen.",meta_session_expired:"Meta-Freigabe abgelaufen. Bitte erneut verbinden.",meta_authorization_failed:"Meta-Freigabe konnte nicht abgeschlossen werden. Bitte Berechtigungen prüfen."})[body.error] || "Aktion konnte nicht abgeschlossen werden.");
   return body;
 }
 
@@ -31,7 +34,7 @@ function showSignedOut() {
   sessionVersion++; activeUserId=null;
   state.business=null; state.businesses=[]; state.posts=[]; state.channels=[]; state.deliveries=[]; state.analytics=[];
   $("business").replaceChildren(); $("tiles").replaceChildren(); $("calendar").replaceChildren(); $("channels").replaceChildren();
-  $("postBody").value=""; $("email").value=""; $("password").value=""; $("scheduleDialog").open && $("scheduleDialog").close();
+  $("postBody").value=""; $("email").value=""; $("password").value=""; $("metaCandidates").replaceChildren(); $("scheduleDialog").open && $("scheduleDialog").close();
   $("noBusiness").hidden=true; $("signin").hidden=false; $("workspace").hidden=true; $("signedUser").textContent="";
 }
 async function showSignedIn(user) {
@@ -46,7 +49,10 @@ async function showSignedIn(user) {
     for(const business of state.businesses){const option=document.createElement("option");option.value=business.id;option.textContent=business.name;select.append(option);}
     if(!state.businesses.length){$("workspace").hidden=true;$("noBusiness").hidden=false;return;}
     $("noBusiness").hidden=true;
+    const pending=JSON.parse(sessionStorage.getItem("gp-social-meta-pending")||"null");
+    if(metaCallback && pending && state.businesses.some(x=>x.id===pending.businessId))select.value=pending.businessId;
     state.business=select.value; await refresh(version);
+    if(metaCallback){try{await completeMetaRedirect();}catch(error){notice(error.message,"error");}}
   } catch(error) { notice(error.message,"error"); showSignedOut(); }
 }
 
@@ -162,6 +168,39 @@ function renderAnalytics() {
   }
 }
 function button(label,callback,style="") {const b=document.createElement("button");b.type="button";b.className=style;b.textContent=label;b.addEventListener("click",callback);return b;}
+let metaCandidates=[];
+let metaState=null;
+function renderMetaCandidates(){
+  const container=$("metaCandidates");container.replaceChildren();
+  if(!metaCandidates.length){const p=document.createElement("p");p.textContent="Keine freigegebenen Facebook-Seiten oder Instagram-Geschäftskonten gefunden.";container.append(p);return;}
+  const title=document.createElement("p");title.textContent="Wähle jedes Konto einzeln für diesen Betrieb aus:";container.append(title);
+  for(const account of metaCandidates){
+    const row=document.createElement("div");row.className="channel";
+    const label=document.createElement("span");label.textContent=`${platformNames[account.platform]} · ${account.name}`;
+    const add=button("Diesem Betrieb zuordnen",async()=>{
+      add.disabled=true;
+      try {await request("meta_connect",{businessId:state.business,state:metaState,platform:account.platform,accountId:account.id});await refresh();notice("Konto verbunden. Veröffentlichung bleibt gesperrt.");row.remove();}
+      catch(error){notice(error.message,"error");add.disabled=false;}
+    },"secondary");row.append(label,add);container.append(row);
+  }
+}
+async function completeMetaRedirect(){
+  const pending=JSON.parse(sessionStorage.getItem("gp-social-meta-pending")||"null");
+  sessionStorage.removeItem("gp-social-meta-pending");
+  if(metaCallback.error){notice("Meta-Freigabe abgebrochen.","error");return;}
+  if(!pending || metaCallback.state!==pending.state || state.business!==pending.businessId){notice("Meta-Freigabe passt nicht zum gewählten Betrieb. Bitte neu starten.","error");return;}
+  const response=await request("meta_finish",{businessId:state.business,state:metaCallback.state,code:metaCallback.code});
+  metaState=metaCallback.state;metaCandidates=response.candidates??[];renderMetaCandidates();
+}
+$("connectMeta").addEventListener("click",async()=>{
+  try{
+    const result=await request("meta_start",{businessId:state.business});
+    const authUrl=new URL(result.url);
+    if(authUrl.hostname!=="www.facebook.com" || !authUrl.searchParams.get("state"))throw new Error("Ungültiger Meta-Link.");
+    sessionStorage.setItem("gp-social-meta-pending",JSON.stringify({state:authUrl.searchParams.get("state"),businessId:state.business}));
+    location.assign(authUrl.href);
+  }catch(error){notice(error.message,"error");}
+});
 async function act(action,postId) {try{await request(action,{businessId:state.business,postId});await refresh();notice("Gespeichert.");}catch(error){notice(error.message,"error");}}
 let schedulePostId=null;
 function schedule(postId) {
@@ -189,7 +228,7 @@ const message=status===429?"Zu viele Anmeldeversuche. Bitte kurz warten.":status
 notice(message,"error");
 }finally{$("signinButton").disabled=false;}});
 $("signout").addEventListener("click",async()=>{await supabase.auth.signOut();showSignedOut();});
-$("business").addEventListener("change",async()=>{state.business=$("business").value;try{await refresh();}catch(error){notice(error.message,"error");}});
+$("business").addEventListener("change",async()=>{state.business=$("business").value;metaCandidates=[];metaState=null;$("metaCandidates").replaceChildren();try{await refresh();}catch(error){notice(error.message,"error");}});
 $("month").addEventListener("change",()=>refresh().catch(error=>notice(error.message,"error")));
 $("draftForm").addEventListener("submit",async(event)=>{event.preventDefault();try{await request("create_draft",{businessId:state.business,body:$("postBody").value});$("postBody").value="";await refresh();notice("Entwurf gespeichert.");}catch(error){notice(error.message,"error");}});
 $("month").value=new Date().toISOString().slice(0,7);
