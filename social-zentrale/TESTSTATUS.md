@@ -1,9 +1,9 @@
 # Verifizierter Teststatus – 28.11.2026
-- GitHub Actions Social-Zentrale Run #30 auf aktuellem PR-Commit: erfolgreich. Enthält Node-Tests für Publishing-Preflight, Dashboard-Mandantentrennung, Betriebswechsel und Login-Sicherheitsregressionen.
-- GitHub Actions Unternehmenszentrale Registry Run #44 auf aktuellem PR-Commit: erfolgreich.
-- Vorherige lokale Node-Tests: 18 bestanden, 0 fehlgeschlagen. Die neuen Login-Sicherheitschecks sind im PR-CI-Lauf enthalten.
-- Live geprüft: Hostinger-Dateien im /social-Unterordner; Formular ohne GET/POST-Fallback; sichtbarer Modulfehler; Cache-Version v3; Live-HTML nach Neuladen.
-- Supabase: Edge Function social-zentrale ACTIVE, verify_jwt=true; Social-Tabellen mit RLS vorhanden.
-- Nicht durchgeführt: Passwort-Eingabe, echte Anmeldung am iPhone und Test mit getrennten realen Nutzerkonten.
-- Offen: Provider-OAuth und Veröffentlichung, transaktionaler Doppelveröffentlichungsschutz, Originalmedienprüfung, Statistik-/Bewertungsanbindung.
-- CI beweist die geprüfte Geschäftslogik und Form-Sicherheit; es ersetzt keine iPhone-/Provider-Live-Abnahme. PR #237 bleibt Entwurf.
+- RSS-Parser: 4 Node-Unit-Tests bestanden (Fixtures für Feed-Inhalte, Hosts und Medienfilter).
+- GitHub Actions Social-Zentrale Run #56: erfolgreich; der Lauf bezieht sich auf Commit 81fcbb1. Neuere Feed-Änderungen wurden dort nicht durch diesen Lauf geprüft.
+- Supabase Edge Function social-zentrale: ACTIVE, Version 2, bereitgestellt mit Gateway-JWT-Prüfung aus; Scheduler-Route verlangt stattdessen das geschützte Vault-Secret. Normale Nutzeraktionen prüfen weiterhin Supabase-Benutzer-Token und Betriebsmitgliedschaft.
+- Supabase Live-Probelauf: HTTP 200; beide Website-Quellen zuletzt ohne Fehler geprüft; 0 neue Entwürfe, weil kein neuer passender Feed-Eintrag vorlag.
+- Feed-Duplikatschutz: eindeutiger Schlüssel pro Betrieb und Quell-URL; importierte Inhalte starten als Entwurf.
+- Hostinger-Deploy im /social-Unterordner: erfolgreich. Browser-Liveprüfung bestätigt Anmeldeseite und Titel „GastroPilot Social“.
+- Nicht durchgeführt: Anmeldung mit persönlichem Konto, iPhone-Installationsabnahme, echte OAuth-Providerfreigaben.
+- Offen: Anbieter-APIs und Veröffentlichung, transaktionaler Doppelveröffentlichungsschutz, Analysen/Bewertungen. Der Import testet diese Bereiche nicht.
