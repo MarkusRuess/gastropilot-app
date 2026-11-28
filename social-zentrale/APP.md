@@ -40,3 +40,6 @@ Echter Login/Mandantentest und iPhone-Abnahme; offizielle OAuth/Provider-Anbindu
 - Dashboarddesign am 28.11.2026 verdichtet: kleinere Kennzahlenkarten, geringere Abstände, kompakte Wertezeilen; responsives 2-Spalten-Raster bleibt erhalten. Live-Hostinger-Datei geprüft; cache-busting auf v9. Keine Kennzahlen oder anderen App-Bereiche geändert.
 
 - Folgeanpassung anhand des Live-Screenshots: Meta-Auszahlungsstatus läuft jetzt als kompakte volle Statuszeile, statt als einzelnes Panel mit freier Fläche. v10 live ausgerollt und Hostinger-Datei geprüft.
+
+
+- Judith-Design: Betriebsauswahl setzt ausschließlich für Judith ein helles Rosé-Theme; die vier Hauptkennzahlen erhalten gut lesbares Gold mit dezentem Stern. Andere Betriebe setzen das Standarddesign. Umsetzung über body[data-business-theme], Daten-/Tenantlogik unverändert. Cache-Bust/Service-Worker v11.
