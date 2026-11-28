@@ -109,6 +109,26 @@ textarea{min-height:130px}
 .analytics-meta-panel .analytics-empty{margin:0;font-size:.82rem}
 .analytics-meta-panel .analytics-row{border:0;padding:2px 0;min-width:160px}
 @media(max-width:760px){.analytics-meta-panel{grid-column:auto;grid-template-columns:1fr;gap:6px}.analytics-meta-panel .analytics-body{align-items:flex-start}}
+
+/* Judyth theme: only activates for the Judith tenant selected in the dashboard. */
+body[data-business-theme="judith"]{--ink:#38252c;--muted:#79646b;--line:#ecd9df;--paper:#fff7f8;--card:#fff;--brand:#805362;--accent:#d7a94a}
+body[data-business-theme="judith"]{background:radial-gradient(ellipse at 8% 0%,#f9e8ed 0,transparent 44%),var(--paper)}
+body[data-business-theme="judith"] header,
+body[data-business-theme="judith"] #workspace>.row:first-child{background:linear-gradient(115deg,#754552,#a36d7d)}
+body[data-business-theme="judith"] section,
+body[data-business-theme="judith"] .signin{border-color:#eedee2}
+body[data-business-theme="judith"] .analytics-summary .metric{position:relative;background:linear-gradient(145deg,#fff,#fff8fa);border-color:#ecd7de}
+body[data-business-theme="judith"] .analytics-summary .metric::after{content:"✦";position:absolute;right:10px;top:7px;color:#b88920;opacity:.78;font-size:.9rem;line-height:1}
+body[data-business-theme="judith"] .analytics-summary .metric strong,
+body[data-business-theme="judith"] .analytics-row strong{color:#8a6400}
+body[data-business-theme="judith"] .analytics-panel{background:#fffafb;border-color:#eedee2}
+body[data-business-theme="judith"] button{background:linear-gradient(115deg,#805362,#9c6979)}
+body[data-business-theme="judith"] button.secondary{background:#f4e7eb;color:#553540;box-shadow:none}
+body[data-business-theme="judith"] button:focus-visible,
+body[data-business-theme="judith"] input:focus-visible,
+body[data-business-theme="judith"] select:focus-visible,
+body[data-business-theme="judith"] textarea:focus-visible{outline-color:#d7a94a99}
+
 </style>
 </head>
 <body>
@@ -170,6 +190,6 @@ if("serviceWorker" in navigator){
   }catch{}
 }
 </script>
-<script type="module" src="./app.js?v=10"></script>
+<script type="module" src="./app.js?v=11"></script>
 </body>
 </html>
