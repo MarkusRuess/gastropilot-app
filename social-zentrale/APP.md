@@ -12,3 +12,10 @@ Die isolierte PWA ist unter https://genussweltbaden.at/social/ live. Der Hosting
 
 ## Noch offen
 Echter Login/Mandantentest und iPhone-Abnahme; offizielle OAuth/Provider-Anbindungen und direkte Veröffentlichungen; Statistik- und Bewertungsanbindung; transaktionaler Veröffentlichungs-Doppelversuchsschutz. Diese Funktionen sind nicht durch den Feed-Import erledigt.
+
+
+## Kennzahlen-Dashboard
+- Ergänzt um einen datierten Ausgangsstand für Instagram Insights, GA4, Search Console, Google-Unternehmensprofil und Bewertungen.
+- Auswertung für 29.10.–27.11.2026; Instagram-Followerstand und Google-Bewertungen beziehen sich auf den Abruf vom 28.11.2026.
+- Kennzeichnet GA4-Käufe/Umsatz als Trackingwerte, nicht als Buchhaltung. Fehlende Meta-Auszahlungswerte erscheinen als nicht verfügbar, nicht als 0.
+- Die App liest die pro Betrieb getrennten Kennzahl-Snapshots serverseitig; RLS und Membership-Prüfung bleiben aktiv. Automatische externe Synchronisierung ist noch nicht eingerichtet.
