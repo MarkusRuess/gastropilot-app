@@ -1,5 +1,5 @@
 import { createAuthClient } from "./auth.js";
-import { buildSummaryMetrics, formatMetricValue, latestSnapshotByProvider } from "./analytics.js?v=9";
+import { buildSummaryMetrics, formatMetricValue, latestSnapshotByProvider } from "./analytics.js?v=10";
 
 const SUPABASE_URL = "https://sjnwfwcpgwsavygewwzb.supabase.co";
 const SUPABASE_KEY = "sb_publishable__tucXG-IQGUhibMqMSUzCw_5RnH_sbQ";
