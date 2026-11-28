@@ -45,3 +45,13 @@ Stand: 27.11.2026. Dies ist ein **lesbarer Auszug** aus der geschützten Zentral
 | Importierte Beiträge werden dedupliziert per Mandant + Quell-URL und ausschließlich als Entwürfe angelegt. Feed-Import veröffentlicht nicht bei Social-Plattformen. | `social-zentrale/index.ts`, Unique Index `business_id, source_url`, 28.11.2026 | Im Code implementiert und Live-Scan erfolgreich; echte Social-Veröffentlichung bleibt offen. |
 | Originalmedien müssen vor Freigabe manuell geprüft werden. URL/Feed-Quelle beweist keine Bildrechte. | Social-Entwurfsfreigabe und Medien-Check in `social-zentrale`, 28.11.2026 | Prüfsperre implementiert; Rechteprüfung bleibt menschlich. |
 | CI-Stand nicht mit Live-Probe verwechseln: letzter erfolgreicher Actions-Lauf #56 lief auf Commit 81fcbb1; spätere Änderungen benötigen eigenen CI-Lauf. | GitHub Actions, 28.11.2026 | Erfolgreich für genannten Commit; Feed-Änderungen separat durch vier lokale Node-Tests und Live-Edge-Probe geprüft. |
+
+
+## GastroPilot Social – Analytics-Dashboard
+
+| Erkenntnis | Quelle und Datum | Nachweisstatus / Grenze |
+|---|---|---|
+| Kennzahlen können als pro-Betrieb getrennte, datierte Snapshots angezeigt werden; Dashboard-Daten kommen nur über serverseitige Mitgliedschaftsprüfung. | Migration `social_metric_snapshots`, Edge Function `social-zentrale` v3, 28.11.2026 | LIVE für den Judith-Ausgangsstand; RLS/Clientzugriff gesperrt. Keine automatische Provider-Synchronisierung eingerichtet. |
+| Windsor.ai-MCP-Lesedaten sind nicht automatisch Zugangsdaten für die eigenständige Web-App. | Verbindungsprüfung und PWA-Implementierung, 28.11.2026 | Bestätigt; Snapshot ist manuell übernommen, Quelle und Zeitraum stehen in der App. |
+| GA4-Käufe/Umsatz sind Trackingwerte und dürfen nicht mit bestätigtem Auftrag oder Buchhaltung gleichgesetzt werden. Fehlende Auszahlungsdaten müssen als nicht verfügbar statt als 0 erscheinen. | Analytics-Implementierung und 4 Unit-Tests, 28.11.2026 | Tests bestanden; Meta-Auszahlungen mangels App-Datenquelle nicht angezeigt. |
+| Live-Hostinger-Repository kann von PR-Feature-Branch abweichen; Änderung muss gegen den konfigurierten Deploy-Branch geprüft werden. | Hostinger Git-Repository `deploy/social-zentrale`, Live-Dateiprüfung, 28.11.2026 | Branch identifiziert; nur isolierter Zielordner `/social` aktualisiert, Root-WordPress unverändert. |
