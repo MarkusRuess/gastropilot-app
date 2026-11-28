@@ -137,14 +137,16 @@ Deno.serve(async (req: Request) => {
   if (action === "dashboard") {
     const month = input.month;
     if (typeof month !== "string" || !/^\d{4}-(0[1-9]|1[0-2])$/.test(month)) return reply(400, { error: "invalid_month" });
-    const [posts, channels, deliveries, sources] = await Promise.all([
+    const [posts, channels, deliveries, sources, analytics] = await Promise.all([
       admin.from("social_posts").select("id,business_id,body,original_media_url,source_image_url,source_url,source_published_at,media_verified,status,scheduled_at,approved_by,created_at").eq("business_id", businessId).order("created_at", { ascending: false }).limit(200),
       admin.from("social_channels").select("id,business_id,platform,display_name,status,publish_authorized").eq("business_id", businessId).order("created_at", { ascending: false }).limit(100),
       admin.from("social_deliveries").select("business_id,state").eq("business_id", businessId).limit(1000),
       admin.from("social_sources").select("id,business_id,website_url,enabled,last_checked_at,last_error").eq("business_id", businessId).limit(20),
+      admin.from("social_metric_snapshots").select("business_id,provider,period_start,period_end,fetched_at,source_label,data").eq("business_id", businessId).order("fetched_at", { ascending: false }).limit(50),
     ]);
-    if (posts.error || channels.error || deliveries.error || sources.error) return reply(503, { error: "dashboard_unavailable" });
-    return reply(200, { posts: posts.data ?? [], channels: channels.data ?? [], deliveries: deliveries.data ?? [], sources: sources.data ?? [] });
+    const [postsResult,channelsResult,deliveriesResult,sourcesResult,analyticsResult]=[posts,channels,deliveries,sources,analytics];
+    if (postsResult.error || channelsResult.error || deliveriesResult.error || sourcesResult.error || analyticsResult.error) return reply(503, { error: "dashboard_unavailable" });
+    return reply(200, { posts: postsResult.data ?? [], channels: channelsResult.data ?? [], deliveries: deliveriesResult.data ?? [], sources: sourcesResult.data ?? [], analytics: analyticsResult.data ?? [] });
   }
 
   if (action === "scan_website_feed") {
