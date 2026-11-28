@@ -1,4 +1,4 @@
-const CACHE="gastropilot-social-shell-v4";
+const CACHE="gastropilot-social-shell-v5";
 const CACHE_PREFIX="gastropilot-social-shell-";
 const SHELL=["./","./index.html","./app.js","./manifest.webmanifest","./icon.svg"];
 self.addEventListener("install",event=>event.waitUntil(caches.open(CACHE).then(cache=>cache.addAll(SHELL)).then(()=>self.skipWaiting())));
