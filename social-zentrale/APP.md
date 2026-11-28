@@ -28,3 +28,5 @@ Echter Login/Mandantentest und iPhone-Abnahme; offizielle OAuth/Provider-Anbindu
 - Supabase Migration social_metric_snapshots angewandt; Edge Function social-zentrale v3 ACTIVE. Dashboard-Query bleibt serverseitig auf die angemeldete Betriebsmitgliedschaft begrenzt.
 - Vier Analytics-Unit-Tests lokal bestanden. Locale-Test-Fix committed. Kein Actions-Run für den neuesten Commit nachgewiesen.
 - Grenzen: Snapshot aktualisiert sich noch nicht automatisch aus den Anbietern. Kein Meta-Auszahlungsbetrag verfügbar. Echtlogin/iPhone wurden nicht erneut abgenommen. Social-OAuth und automatische Veröffentlichungen bleiben offen.
+
+- Nach Sicherheitskorrektur im Login-Formular: vollständige Social-Testgruppe lokal erneut ausgeführt, 33/33 bestanden (Login-Schutz, Mandantenwechsel, Dashboardmodell, Publishing-Gates, Feed-Import und Kennzahlenformatierung). Hostinger /social nach Deploy read-only kontrolliert.
