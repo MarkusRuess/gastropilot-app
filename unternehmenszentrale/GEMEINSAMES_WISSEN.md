@@ -57,3 +57,5 @@ Stand: 27.11.2026. Dies ist ein **lesbarer Auszug** aus der geschützten Zentral
 | Live-Hostinger-Repository kann von PR-Feature-Branch abweichen; Änderung muss gegen den konfigurierten Deploy-Branch geprüft werden. | Hostinger Git-Repository `deploy/social-zentrale`, Live-Dateiprüfung, 28.11.2026 | Branch identifiziert; nur isolierter Zielordner `/social` aktualisiert, Root-WordPress unverändert. |
 
 | Vollständige Social-Regression umfasst Login-Schutz, Mandantenwechsel, Dashboardmodell, Veröffentlichungs-Gates, RSS-Import und Kennzahlenformatierung. | Node-Testgruppe, Feature-Branch, 28.11.2026 | 33/33 Tests lokal bestanden; kein GitHub-Actions-Lauf für diesen letzten Commit nachgewiesen. |
+
+| Social-Anmeldung: Der Submit-Handler greift nur, wenn der Login-Button `type=submit` hat. | Fix und Regressionstest im PR #237, 28.11.2026 | 4/4 Login-Sicherheitstests bestanden; live im isolierten /social-Ordner ausgerollt. Zugangsdaten nicht verändert. |
