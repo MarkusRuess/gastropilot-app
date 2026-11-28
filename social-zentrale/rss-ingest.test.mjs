@@ -3,7 +3,9 @@ import assert from 'node:assert/strict';
 import { parseWordPressFeed, eligibleFeedItems, draftBody } from './rss-ingest.mjs';
 
 const feedUrl='https://example.test/feed/';
-const xml=(extra='')=>`<?xml version="1.0"?><rss><channel><item><title><![CDATA[New cake post]]></title><link>https://example.test/story/</link><guid>https://example.test/story/</guid><pubDate>Sat, 28 Nov 2026 10:00:00 +0000</pubDate><content:encoded><![CDATA[<p>Fresh &amp; local</p><img src="https://example.test/wp-content/uploads/2026/cake.jpg"/>]]></content:encoded>${extra}</item></channel></rss>`;
+function xml(extra='') {
+  return '<?xml version="1.0"?><rss><channel><item><title><![CDATA[New cake post]]></title><link>https://example.test/story/</link><guid>https://example.test/story/</guid><pubDate>Sat, 28 Nov 2026 10:00:00 +0000</pubDate><content:encoded><![CDATA[<p>Fresh &amp; local</p><img src="https://example.test/wp-content/uploads/2026/cake.jpg"/>]]></content:encoded>'+extra+'</item></channel></rss>';
+}
 
 test('parses WordPress title, excerpt, original uploads image and source URL',()=>{
  const [item]=parseWordPressFeed(xml(),feedUrl);
@@ -11,7 +13,7 @@ test('parses WordPress title, excerpt, original uploads image and source URL',()
  assert.equal(item.excerpt,'Fresh & local');
  assert.equal(item.imageUrl,'https://example.test/wp-content/uploads/2026/cake.jpg');
  assert.equal(item.sourceUrl,'https://example.test/story/');
- assert.equal(draftBody(item),'New cake post\\n\\nFresh & local\\n\\nhttps://example.test/story/');
+ assert.equal(draftBody(item),'New cake post\n\nFresh & local\n\nhttps://example.test/story/');
 });
 
 test('rejects external links, non-HTTPS assets and images outside WordPress uploads',()=>{
@@ -22,8 +24,8 @@ test('rejects external links, non-HTTPS assets and images outside WordPress uplo
 });
 
 test('deduplicates source URLs and only returns newly published items',()=>{
- const duplicate=xml().replace('</channel>',xml().match(/<item>[\\s\\S]*?<\\/item>/)[0]+'</channel>');
- const parsed=parseWordPressFeed(duplicate,feedUrl);
+ const item=xml().match(/<item>[\s\S]*?<\/item>/)[0];
+ const parsed=parseWordPressFeed(xml().replace('</channel>',item+'</channel>'),feedUrl);
  assert.equal(parsed.length,1);
  assert.equal(eligibleFeedItems(parsed,'2026-11-28T09:00:00.000Z').length,1);
  assert.equal(eligibleFeedItems(parsed,'2026-11-28T11:00:00.000Z').length,0);
