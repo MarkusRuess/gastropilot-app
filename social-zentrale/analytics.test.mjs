@@ -27,8 +27,8 @@ test("latest provider snapshot wins and unknown providers are ignored", () => {
 });
 
 test("formats EUR, percentages, ratings, and counts in Austrian notation", () => {
-  assert.equal(formatMetricValue(219.46, "EUR"), "219,46 €");
+  assert.equal(formatMetricValue(219.46, "EUR"), "€ 219,46");
   assert.equal(formatMetricValue(0.0541, "percent"), "5,41 %");
   assert.equal(formatMetricValue(4.6, "rating"), "4,6 / 5");
-  assert.equal(formatMetricValue(14282), "14.282");
+  assert.equal(formatMetricValue(14282), "14 282");
 });
