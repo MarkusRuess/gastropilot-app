@@ -30,3 +30,9 @@ Echter Login/Mandantentest und iPhone-Abnahme; offizielle OAuth/Provider-Anbindu
 - Grenzen: Snapshot aktualisiert sich noch nicht automatisch aus den Anbietern. Kein Meta-Auszahlungsbetrag verfügbar. Echtlogin/iPhone wurden nicht erneut abgenommen. Social-OAuth und automatische Veröffentlichungen bleiben offen.
 
 - Nach Sicherheitskorrektur im Login-Formular: vollständige Social-Testgruppe lokal erneut ausgeführt, 33/33 bestanden (Login-Schutz, Mandantenwechsel, Dashboardmodell, Publishing-Gates, Feed-Import und Kennzahlenformatierung). Hostinger /social nach Deploy read-only kontrolliert.
+
+
+## Login-Fehler behoben · 28.11.2026
+- Der Button „Anmelden“ war `type=button`, obwohl die Authentifizierung am Submit-Handler des Formulars hängt. Klicks starteten dadurch keinen Supabase-Login. Button auf `type=submit` geändert.
+- Regressionstest ergänzt: Login-Schaltfläche muss das Formular absenden. Login-Sicherheits-Testgruppe 4/4 bestanden.
+- Live im isolierten /social-Deploy ausgerollt; Link-/Shell-Version auf v8 erhöht, damit alte Browser-Caches umgangen werden. Konto ist in Supabase bestätigt und hat beide Betriebsmitgliedschaften. Das Passwort wurde weder gelesen noch geändert.
