@@ -35,3 +35,13 @@ Stand: 27.11.2026. Dies ist ein **lesbarer Auszug** aus der geschützten Zentral
 2. Nur allgemein freigegebene Regeln auf andere Kunden übertragen; synthetische Tests als solche benennen.
 3. Projektbezogene Daten und Zugriffe ausschließlich im jeweiligen Kundenprojekt bearbeiten.
 4. Neue Erkenntnisse mit Projekt, Quelle, Datum, Nachweisstatus und Datenklassifikation in der geschützten Wissensdatenbank dokumentieren. Dieser GitHub-Auszug ist nur eine Lesehilfe und ersetzt keine Freigabe.
+
+
+## GastroPilot Social – Website-Feed-Import
+
+| Erkenntnis | Quelle und Datum | Nachweisstatus / Grenze |
+|---|---|---|
+| RSS-Import kann die bestehende GastroPilot-Social-App ohne Make.com oder Publer um einen automatischen Feed-Scan ergänzen. Zwei freigegebene WordPress-Feeds sind strikt den bestehenden Mandanten zugeordnet. | Supabase Migration `20261128150000_social_website_feed_automation.sql`, Edge Function `social-zentrale` v2, 28.11.2026 | LIVE; Cron alle 6 Stunden; Live-Probelauf HTTP 200, beide Feeds ohne Fehler, 0 neue Entwürfe in diesem Lauf. |
+| Importierte Beiträge werden dedupliziert per Mandant + Quell-URL und ausschließlich als Entwürfe angelegt. Feed-Import veröffentlicht nicht bei Social-Plattformen. | `social-zentrale/index.ts`, Unique Index `business_id, source_url`, 28.11.2026 | Im Code implementiert und Live-Scan erfolgreich; echte Social-Veröffentlichung bleibt offen. |
+| Originalmedien müssen vor Freigabe manuell geprüft werden. URL/Feed-Quelle beweist keine Bildrechte. | Social-Entwurfsfreigabe und Medien-Check in `social-zentrale`, 28.11.2026 | Prüfsperre implementiert; Rechteprüfung bleibt menschlich. |
+| CI-Stand nicht mit Live-Probe verwechseln: letzter erfolgreicher Actions-Lauf #56 lief auf Commit 81fcbb1; spätere Änderungen benötigen eigenen CI-Lauf. | GitHub Actions, 28.11.2026 | Erfolgreich für genannten Commit; Feed-Änderungen separat durch vier lokale Node-Tests und Live-Edge-Probe geprüft. |
