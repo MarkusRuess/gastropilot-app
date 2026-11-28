@@ -43,3 +43,6 @@ Echter Login/Mandantentest und iPhone-Abnahme; offizielle OAuth/Provider-Anbindu
 
 
 - Judith-Design: Betriebsauswahl setzt ausschließlich für Judith ein helles Rosé-Theme; die vier Hauptkennzahlen erhalten gut lesbares Gold mit dezentem Stern. Andere Betriebe setzen das Standarddesign. Umsetzung über body[data-business-theme], Daten-/Tenantlogik unverändert. Cache-Bust/Service-Worker v11.
+
+
+- PC-Neuanmeldung nach Reload behoben: Auth-Sitzung (Access-/Refresh-Token, kein Passwort) wird ausschließlich in sessionStorage des aktuellen Tabs gespeichert. Reload stellt die Sitzung wieder her; Tab-Schließen löscht sie. Abmelden und fehlgeschlagene Token-Erneuerung entfernen den Eintrag. App-/SW-Version v12.
