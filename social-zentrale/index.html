@@ -82,6 +82,26 @@ textarea{min-height:130px}
 
 .insights-heading{display:flex;justify-content:space-between;align-items:flex-start;gap:14px;margin-bottom:12px}.insights-heading h2{margin-bottom:4px}.insights-heading .subtle{margin:0}.analytics-freshness{border:1px solid #d9e3e5;background:#f4f8f8;color:#385563;border-radius:11px;padding:11px 13px;margin:12px 0 14px;font-size:.92rem}.analytics-summary{margin:0 0 14px}.metric-detail{display:block;margin-top:7px;color:var(--muted);font-size:.82rem}.analytics-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}.analytics-panel{background:#fbfcfc;border:1px solid var(--line);border-radius:13px;padding:15px}.analytics-panel-header{display:flex;justify-content:space-between;align-items:center;gap:10px;margin-bottom:7px}.analytics-panel-header h3{font-size:1rem;margin:0;color:var(--brand)}.analytics-panel-header .subtle{font-size:.8rem;text-align:right}.analytics-body{min-height:70px}.analytics-row{display:flex;justify-content:space-between;align-items:baseline;gap:12px;padding:9px 0;border-top:1px solid #e6ecee}.analytics-row:first-child{border-top:0}.analytics-row span{color:#526b77}.analytics-row strong{font-variant-numeric:tabular-nums;text-align:right}.analytics-empty{margin:8px 0;color:var(--muted);font-size:.92rem}.analytics-footnote{font-size:.84rem;color:var(--muted);margin:14px 0 0}.section-kicker{margin:22px 0 8px;font-weight:700;color:#294a58;font-size:1.03rem}
 @media(max-width:760px){.insights-heading{align-items:flex-start;flex-direction:column}.analytics-grid{grid-template-columns:1fr}.analytics-panel{padding:13px}.analytics-panel-header .subtle{font-size:.78rem}}
+
+/* Compact analytics layout */
+#insightsSection{padding:16px;margin:12px 0}
+.insights-heading{gap:10px;margin-bottom:8px}
+.insights-heading h2{font-size:1.05rem;margin-bottom:3px}
+.insights-heading .subtle{font-size:.86rem}
+.analytics-freshness{padding:8px 11px;margin:8px 0 10px;font-size:.82rem;line-height:1.35}
+.analytics-summary{gap:8px;margin:0 0 10px}
+.analytics-summary .metric{padding:10px 12px;min-height:0}
+.analytics-summary .metric strong{font-size:1.25rem;line-height:1.15}
+.analytics-summary .metric span{font-size:.82rem;line-height:1.3}
+.analytics-summary .metric-detail{font-size:.72rem;margin-top:3px}
+.analytics-grid{gap:9px;align-items:start}
+.analytics-panel{padding:12px}
+.analytics-panel-header{margin-bottom:4px}
+.analytics-panel-header h3{font-size:.95rem}
+.analytics-body{min-height:0}
+.analytics-row{padding:6px 0;font-size:.88rem;line-height:1.3}
+.analytics-footnote{font-size:.76rem;line-height:1.35;margin-top:8px}
+@media(max-width:760px){#insightsSection{padding:13px;margin:10px 0}.analytics-summary{gap:7px}.analytics-panel{padding:11px}.analytics-row{padding:7px 0;font-size:.86rem}}
 </style>
 </head>
 <body>
@@ -143,6 +163,6 @@ if("serviceWorker" in navigator){
   }catch{}
 }
 </script>
-<script type="module" src="./app.js?v=8"></script>
+<script type="module" src="./app.js?v=9"></script>
 </body>
 </html>
