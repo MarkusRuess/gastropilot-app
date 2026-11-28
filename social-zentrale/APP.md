@@ -19,3 +19,12 @@ Echter Login/Mandantentest und iPhone-Abnahme; offizielle OAuth/Provider-Anbindu
 - Auswertung für 29.10.–27.11.2026; Instagram-Followerstand und Google-Bewertungen beziehen sich auf den Abruf vom 28.11.2026.
 - Kennzeichnet GA4-Käufe/Umsatz als Trackingwerte, nicht als Buchhaltung. Fehlende Meta-Auszahlungswerte erscheinen als nicht verfügbar, nicht als 0.
 - Die App liest die pro Betrieb getrennten Kennzahl-Snapshots serverseitig; RLS und Membership-Prüfung bleiben aktiv. Automatische externe Synchronisierung ist noch nicht eingerichtet.
+
+
+## Nachweis Wachstum & Ergebnisse · 28.11.2026
+- Judith-Dashboard ist unter https://genussweltbaden.at/social/ um Instagram, GA4, Search Console, Google-Unternehmensprofil und Bewertungszahlen ergänzt.
+- Historischer Ausgangsstand für 29.10.–27.11.2026 wurde aus den verfügbaren Windsor.ai-Lesedaten bezogen und nur unter der Betriebs-ID von Judith gespeichert. Quelle und Abrufzeit werden im Dashboard angezeigt.
+- Live-Verifikation am Hostinger-Server: /social/index.html enthält den Abschnitt „Wachstum & Ergebnisse“; /social/app.js lädt analytics.mjs; Service Worker v6 enthält die Datei im isolierten App-Shell-Cache. WordPress-Stammverzeichnis nicht deployt.
+- Supabase Migration social_metric_snapshots angewandt; Edge Function social-zentrale v3 ACTIVE. Dashboard-Query bleibt serverseitig auf die angemeldete Betriebsmitgliedschaft begrenzt.
+- Vier Analytics-Unit-Tests lokal bestanden. Locale-Test-Fix committed. Kein Actions-Run für den neuesten Commit nachgewiesen.
+- Grenzen: Snapshot aktualisiert sich noch nicht automatisch aus den Anbietern. Kein Meta-Auszahlungsbetrag verfügbar. Echtlogin/iPhone wurden nicht erneut abgenommen. Social-OAuth und automatische Veröffentlichungen bleiben offen.
