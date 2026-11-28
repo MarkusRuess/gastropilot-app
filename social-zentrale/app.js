@@ -164,7 +164,7 @@ function renderAnalytics() {
       const row=document.createElement("div");row.className="analytics-row";const name=document.createElement("span");name.textContent=label;const value=document.createElement("strong");value.textContent=formatMetricValue(meta.data[key],unit);row.append(name,value);$("analyticsMeta").append(row);
     }
   }else{
-    const empty=document.createElement("p");empty.className="analytics-empty";empty.textContent="Monetarisierung ist laut Markus freigeschaltet. Der tatsächliche Auszahlungsbetrag wird noch nicht automatisch in diese App übertragen."; $("analyticsMeta").append(empty);
+    const empty=document.createElement("p");empty.className="analytics-empty";empty.textContent="Monetarisierungsstatus und Auszahlungen sind noch nicht aus Meta verifiziert. Es liegen keine bestätigten Einnahmen vor."; $("analyticsMeta").append(empty);
   }
 }
 function button(label,callback,style="") {const b=document.createElement("button");b.type="button";b.className=style;b.textContent=label;b.addEventListener("click",callback);return b;}
