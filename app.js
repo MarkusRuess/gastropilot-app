@@ -125,11 +125,13 @@ $("scheduleForm").addEventListener("submit",async(event)=>{
 });
 $("scheduleCancel").addEventListener("click",()=>{$("scheduleDialog").close();schedulePostId=null;});
 
-$("signinForm").addEventListener("submit",async(event)=>{event.preventDefault();$("signinButton").disabled=true;try{const {error}=await supabase.auth.signInWithPassword({email:$("email").value.trim(),password:$("password").value});if(error)throw error;const {data}=await supabase.auth.getUser();await showSignedIn(data.user);}catch(error){
+const attemptSignIn=async()=>{const button=$("signinButton");if(button.disabled)return;button.disabled=true;notice("Anmeldung wird geprüft …","info");try{const {error}=await supabase.auth.signInWithPassword({email:$("email").value.trim(),password:$("password").value});if(error)throw error;const {data}=await supabase.auth.getUser();await showSignedIn(data.user);}catch(error){
 const status=Number(error?.status),detail=String(error?.message??"").toLowerCase();
-const message=status===429?"Zu viele Anmeldeversuche. Bitte kurz warten.":status===400||detail.includes("invalid login credentials")?"E-Mail oder Passwort stimmen nicht. Nutze denselben GastroPilot-Zugang.":error instanceof TypeError?"Anmeldedienst nicht erreichbar. Bitte App in Safari öffnen und Verbindung prüfen.":"Anmeldung fehlgeschlagen. Bitte erneut versuchen.";
+const message=status===429?"Zu viele Anmeldeversuche. Bitte kurz warten.":status===400||detail.includes("invalid login credentials")?"E-Mail oder Passwort stimmen nicht. Nutze denselben GastroPilot-Zugang.":error?.name==="TimeoutError"||error?.name==="AbortError"?"Der Anmeldedienst antwortet nicht. Bitte Verbindung prüfen und nochmals versuchen.":error instanceof TypeError?"Anmeldedienst nicht erreichbar. Bitte App in Safari öffnen und Verbindung prüfen.":"Anmeldung fehlgeschlagen. Bitte erneut versuchen.";
 notice(message,"error");
-}finally{$("signinButton").disabled=false;}});
+}finally{button.disabled=false;}};
+$("signinButton").addEventListener("click",attemptSignIn);
+$("signinForm").addEventListener("submit",event=>{event.preventDefault();$("signinButton").click();});
 $("signout").addEventListener("click",async()=>{await supabase.auth.signOut();showSignedOut();});
 $("business").addEventListener("change",async()=>{state.business=$("business").value;try{await refresh();}catch(error){notice(error.message,"error");}});
 $("scanSources").addEventListener("click",async()=>{const button=$("scanSources");button.disabled=true;try{const result=await request("scan_website_feed",{businessId:state.business});await refresh();notice(`${result.created??0} neue Entwürfe übernommen. Fotos bleiben bis zur Prüfung ungefreigegeben.`);}catch(error){notice(error.message,"error");}finally{button.disabled=false;}});
