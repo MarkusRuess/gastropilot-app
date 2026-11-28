@@ -36,3 +36,5 @@ Echter Login/Mandantentest und iPhone-Abnahme; offizielle OAuth/Provider-Anbindu
 - Der Button „Anmelden“ war `type=button`, obwohl die Authentifizierung am Submit-Handler des Formulars hängt. Klicks starteten dadurch keinen Supabase-Login. Button auf `type=submit` geändert.
 - Regressionstest ergänzt: Login-Schaltfläche muss das Formular absenden. Login-Sicherheits-Testgruppe 4/4 bestanden.
 - Live im isolierten /social-Deploy ausgerollt; Link-/Shell-Version auf v8 erhöht, damit alte Browser-Caches umgangen werden. Konto ist in Supabase bestätigt und hat beide Betriebsmitgliedschaften. Das Passwort wurde weder gelesen noch geändert.
+
+- Dashboarddesign am 28.11.2026 verdichtet: kleinere Kennzahlenkarten, geringere Abstände, kompakte Wertezeilen; responsives 2-Spalten-Raster bleibt erhalten. Live-Hostinger-Datei geprüft; cache-busting auf v9. Keine Kennzahlen oder anderen App-Bereiche geändert.
