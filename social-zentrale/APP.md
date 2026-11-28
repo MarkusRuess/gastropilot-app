@@ -1,6 +1,12 @@
 # GastroPilot Social – App-Status
 Stand: 28.11.2026 · PR #237 offen als Entwurf.
 
+## Meta-Verbindung (Quellcode vorbereitet, nicht live bestätigt)
+- OAuth über Facebook Login: einmalige, an angemeldeten Admin und Betrieb gebundene State-Prüfung; Meta-Seiten und verknüpfte Instagram-Geschäftskonten werden nach der Freigabe zur Auswahl angezeigt.
+- Auswahl ordnet Konten ausdrücklich nur einem Betrieb zu. Token werden serverseitig mit AES-GCM verschlüsselt gespeichert; die Oberfläche erhält weder Token noch App-Secret. Veröffentlichung bleibt gesperrt (`publish_authorized=false`).
+- Vor Aktivierung: Migration `20261128_social_meta_oauth.sql` anwenden; in einer eigenen Meta-Entwickler-App die OAuth-Redirect-URI `https://genussweltbaden.at/social/` hinterlegen und Berechtigungen `pages_show_list`, `pages_read_engagement`, `instagram_basic` einrichten. Supabase Edge-Function-Secrets `META_APP_ID`, `META_APP_SECRET`, `META_TOKEN_KEY` setzen. `META_TOKEN_KEY` ist ein sicher generierter 32-Byte-Schlüssel in Base64, nur serverseitig. Keine Secrets in Git oder im Chat speichern.
+- Ohne diese Konfiguration antwortet der Server `meta_not_configured`. Live-OAuth, App-Review-Berechtigungen und ein produktiver Konto-Test sind noch offen. Bestehende Konten in Meta Business Suite allein autorisieren diese App nicht.
+
 Die isolierte PWA ist unter https://genussweltbaden.at/social/ live. Der Hostinger-Deploy betrifft nur den Ordner /social; die WordPress-Hauptseite bleibt unangetastet. Live im Browser geprüft: GastroPilot-Social-Anmeldeseite wird geladen. Ein echter Login und die iPhone-Installation wurden in diesem Lauf nicht durchgeführt.
 
 ## Website-Feed-Automatik
