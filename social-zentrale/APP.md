@@ -38,3 +38,5 @@ Echter Login/Mandantentest und iPhone-Abnahme; offizielle OAuth/Provider-Anbindu
 - Live im isolierten /social-Deploy ausgerollt; Link-/Shell-Version auf v8 erhöht, damit alte Browser-Caches umgangen werden. Konto ist in Supabase bestätigt und hat beide Betriebsmitgliedschaften. Das Passwort wurde weder gelesen noch geändert.
 
 - Dashboarddesign am 28.11.2026 verdichtet: kleinere Kennzahlenkarten, geringere Abstände, kompakte Wertezeilen; responsives 2-Spalten-Raster bleibt erhalten. Live-Hostinger-Datei geprüft; cache-busting auf v9. Keine Kennzahlen oder anderen App-Bereiche geändert.
+
+- Folgeanpassung anhand des Live-Screenshots: Meta-Auszahlungsstatus läuft jetzt als kompakte volle Statuszeile, statt als einzelnes Panel mit freier Fläche. v10 live ausgerollt und Hostinger-Datei geprüft.
