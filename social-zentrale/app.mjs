@@ -1,5 +1,5 @@
 import { createAuthClient } from "./auth.js";
-import { buildSummaryMetrics, formatMetricValue, latestSnapshotByProvider } from "./analytics.js?v=10";
+import { buildSummaryMetrics, formatMetricValue, latestSnapshotByProvider } from "./analytics.js?v=11";
 
 const SUPABASE_URL = "https://sjnwfwcpgwsavygewwzb.supabase.co";
 const SUPABASE_KEY = "sb_publishable__tucXG-IQGUhibMqMSUzCw_5RnH_sbQ";
@@ -58,6 +58,8 @@ async function refresh(version=sessionVersion) {
   render();
 }
 function render() {
+  const selectedBusiness=state.businesses.find(item=>item.id===state.business);
+  document.body.dataset.businessTheme=selectedBusiness?.name?.toLocaleLowerCase("de-AT").includes("judith")?"judith":"standard";
   const counts={drafts:state.posts.filter(x=>x.status==="draft").length,pending:state.posts.filter(x=>x.status==="pending_approval").length,scheduled:state.posts.filter(x=>x.status==="scheduled").length,published:state.deliveries.filter(x=>x.state==="published").length};
   $("tiles").replaceChildren();
   for(const [key,label] of [["drafts","Entwürfe"],["pending","Freigaben"],["scheduled","Kalendereinträge"],["published","Veröffentlicht"]]){
