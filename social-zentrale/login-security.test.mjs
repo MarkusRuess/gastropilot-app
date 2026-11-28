@@ -26,3 +26,9 @@ test('authentication uses the existing GastroPilot Supabase project and has dist
   assert.match(app, /E-Mail oder Passwort stimmen nicht/);
   assert.match(app, /Anmeldedienst nicht erreichbar/);
 });
+
+test('login button submits the sign-in form handler', () => {
+  const button = html.match(/<button id="signinButton"[^>]*>/)?.[0];
+  assert.ok(button, 'login button exists');
+  assert.match(button, /type="submit"/);
+});
