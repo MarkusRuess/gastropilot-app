@@ -1,4 +1,4 @@
-import { createAuthClient } from "./auth.js";
+import { createAuthClient } from "./auth.js?v=12";
 import { buildSummaryMetrics, formatMetricValue, latestSnapshotByProvider } from "./analytics.js?v=11";
 
 const SUPABASE_URL = "https://sjnwfwcpgwsavygewwzb.supabase.co";
