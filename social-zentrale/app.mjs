@@ -27,6 +27,7 @@ async function request(action, extra={}) {
 }
 
 function showSignedOut() {
+  document.body.dataset.businessTheme="standard";
   sessionVersion++; activeUserId=null;
   state.business=null; state.businesses=[]; state.posts=[]; state.channels=[]; state.deliveries=[]; state.analytics=[];
   $("business").replaceChildren(); $("tiles").replaceChildren(); $("calendar").replaceChildren(); $("channels").replaceChildren();
