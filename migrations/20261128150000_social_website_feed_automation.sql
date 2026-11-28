@@ -26,7 +26,7 @@ alter table public.social_posts add column if not exists source_url text;
 alter table public.social_posts add column if not exists source_image_url text;
 alter table public.social_posts add column if not exists source_published_at timestamptz;
 create unique index if not exists social_posts_source_once
-  on public.social_posts (business_id, source_url) where source_url is not null;
+  on public.social_posts (business_id, source_url);
 
 insert into public.social_sources (business_id,website_url,feed_url)
 select id,'https://dasfriedrich.at','https://dasfriedrich.at/feed/'
