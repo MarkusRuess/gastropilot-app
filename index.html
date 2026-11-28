@@ -79,6 +79,9 @@ textarea{min-height:130px}
 }
 @media(prefers-reduced-motion:reduce){*,*::before,*::after{scroll-behavior:auto!important;transition:none!important}}
 
+
+.insights-heading{display:flex;justify-content:space-between;align-items:flex-start;gap:14px;margin-bottom:12px}.insights-heading h2{margin-bottom:4px}.insights-heading .subtle{margin:0}.analytics-freshness{border:1px solid #d9e3e5;background:#f4f8f8;color:#385563;border-radius:11px;padding:11px 13px;margin:12px 0 14px;font-size:.92rem}.analytics-summary{margin:0 0 14px}.metric-detail{display:block;margin-top:7px;color:var(--muted);font-size:.82rem}.analytics-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}.analytics-panel{background:#fbfcfc;border:1px solid var(--line);border-radius:13px;padding:15px}.analytics-panel-header{display:flex;justify-content:space-between;align-items:center;gap:10px;margin-bottom:7px}.analytics-panel-header h3{font-size:1rem;margin:0;color:var(--brand)}.analytics-panel-header .subtle{font-size:.8rem;text-align:right}.analytics-body{min-height:70px}.analytics-row{display:flex;justify-content:space-between;align-items:baseline;gap:12px;padding:9px 0;border-top:1px solid #e6ecee}.analytics-row:first-child{border-top:0}.analytics-row span{color:#526b77}.analytics-row strong{font-variant-numeric:tabular-nums;text-align:right}.analytics-empty{margin:8px 0;color:var(--muted);font-size:.92rem}.analytics-footnote{font-size:.84rem;color:var(--muted);margin:14px 0 0}.section-kicker{margin:22px 0 8px;font-weight:700;color:#294a58;font-size:1.03rem}
+@media(max-width:760px){.insights-heading{align-items:flex-start;flex-direction:column}.analytics-grid{grid-template-columns:1fr}.analytics-panel{padding:13px}.analytics-panel-header .subtle{font-size:.78rem}}
 </style>
 </head>
 <body>
@@ -93,12 +96,26 @@ textarea{min-height:130px}
 <section id="noBusiness" hidden><h1>Kein Betrieb zugeordnet</h1><p>Für diesen Zugang ist noch keine Betriebsmitgliedschaft eingerichtet.</p></section>
 <div id="workspace" hidden>
 <div class="row"><div><h1>Social Media</h1><div class="subtle">Entwürfe, Freigaben und Redaktionskalender</div></div><label>Betrieb<select id="business" aria-label="Betrieb wählen"></select></label><label>Monat<input id="month" type="month"></label><button id="signout" class="secondary">Abmelden</button></div>
-<div id="tiles" class="metrics" aria-label="Übersicht"></div>
+<section id="insightsSection" aria-labelledby="insightsTitle">
+<div class="insights-heading"><div><h2 id="insightsTitle">Wachstum & Ergebnisse</h2><p class="subtle">Instagram, Website, Google-Suche und Unternehmensprofil · echte Quelldaten</p></div><span id="analyticsRange" class="badge">Noch keine Daten</span></div>
+<div id="analyticsFreshness" class="analytics-freshness" role="status"></div>
+<div id="analyticsSummary" class="metrics analytics-summary" aria-label="Wachstumskennzahlen"></div>
+<div class="analytics-grid">
+<article class="analytics-panel"><div class="analytics-panel-header"><h3>Instagram</h3><span id="instagramFreshness" class="subtle"></span></div><div id="analyticsInstagram" class="analytics-body"></div></article>
+<article class="analytics-panel"><div class="analytics-panel-header"><h3>Google Analytics 4</h3><span id="ga4Freshness" class="subtle"></span></div><div id="analyticsGA4" class="analytics-body"></div></article>
+<article class="analytics-panel"><div class="analytics-panel-header"><h3>Google-Suche</h3><span id="searchFreshness" class="subtle"></span></div><div id="analyticsSearch" class="analytics-body"></div></article>
+<article class="analytics-panel"><div class="analytics-panel-header"><h3>Google-Unternehmensprofil</h3><span id="businessFreshness" class="subtle"></span></div><div id="analyticsBusiness" class="analytics-body"></div></article>
+<article class="analytics-panel"><div class="analytics-panel-header"><h3>Meta-Auszahlungen</h3><span class="badge">Freigeschaltet</span></div><div id="analyticsMeta" class="analytics-body"></div></article>
+</div>
+<p class="analytics-footnote">GA4-Anfragen und Umsatz sind Messwerte des Trackings, keine bestätigten Aufträge oder Buchhaltung. Instagram-Reichweite summiert Tageswerte; dieselben Personen können an mehreren Tagen erneut enthalten sein. Der Ausgangsstand wird angezeigt, bis eine automatische Datenverbindung zur App eingerichtet ist.</p>
+</section>
+<div class="section-kicker">Redaktion & Planung</div>
+<div id="tiles" class="metrics" aria-label="Redaktionsstatus"></div>
 <section><h2>Neuer Beitrag</h2><form id="draftForm"><label>Beitragstext<textarea id="postBody" maxlength="5000" required placeholder="Beitragstext eingeben"></textarea></label><div class="row" style="margin-top:10px"><span class="subtle">Originalfoto- und Video-Upload wird erst nach Herkunftsprüfung freigeschaltet.</span><button>Entwurf speichern</button></div></form></section>
 <section><h2>Automatischer Website-Import</h2><p id="sourceSummary" class="subtle">Neue Originalbeiträge werden alle 6 Stunden geprüft und als Entwürfe übernommen. Vor Freigabe bitte Bildherkunft prüfen.</p><button id="scanSources" type="button" class="secondary">Jetzt prüfen</button></section>
 <section><h2>Redaktionskalender</h2><div id="calendar"></div></section>
 <section><h2>Verbundene Kanäle</h2><div id="channels"></div></section>
-<p class="warning">Die Kalendertermine sind derzeit interne Planung. Veröffentlichungen, OAuth-Verbindungen, Google-Bewertungen und Plattformstatistiken sind noch nicht aktiviert.</p>
+<p class="warning">Der Kalender ist interne Planung. Automatische Veröffentlichungen und OAuth-Kanäle sind noch nicht verbunden. Die Kennzahlen oben sind ein datierter Ausgangsstand; automatische Datenaktualisierung in der App ist noch offen.</p>
 </div>
 <dialog id="scheduleDialog" aria-labelledby="scheduleTitle"><form id="scheduleForm"><h2 id="scheduleTitle">Termin eintragen</h2><label>Datum und Uhrzeit<input id="scheduledAt" type="datetime-local" required></label><p class="subtle">Der Termin wird intern gespeichert. Eine Veröffentlichung findet nicht statt.</p><div class="actions"><button id="scheduleCancel" type="button" class="secondary">Abbrechen</button><button>Speichern</button></div></form></dialog>
 <footer>Geschützte Betriebsdaten werden nur nach Anmeldung geladen. Keine Offline-Speicherung von Beiträgen oder Zugangsdaten.</footer>
