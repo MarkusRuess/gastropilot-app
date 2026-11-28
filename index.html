@@ -48,6 +48,7 @@ dialog{border:1px solid var(--line);border-radius:16px;padding:20px;width:min(44
 <div class="row"><div><h1>Social Media</h1><div class="subtle">Entwürfe, Freigaben und Redaktionskalender</div></div><label>Betrieb<select id="business" aria-label="Betrieb wählen"></select></label><label>Monat<input id="month" type="month"></label><button id="signout" class="secondary">Abmelden</button></div>
 <div id="tiles" class="metrics" aria-label="Übersicht"></div>
 <section><h2>Neuer Beitrag</h2><form id="draftForm"><label>Beitragstext<textarea id="postBody" maxlength="5000" required placeholder="Beitragstext eingeben"></textarea></label><div class="row" style="margin-top:10px"><span class="subtle">Originalfoto- und Video-Upload wird erst nach Herkunftsprüfung freigeschaltet.</span><button>Entwurf speichern</button></div></form></section>
+<section><h2>Automatischer Website-Import</h2><p id="sourceSummary" class="subtle">Neue Originalbeiträge werden alle 6 Stunden geprüft und als Entwürfe übernommen. Vor Freigabe bitte Bildherkunft prüfen.</p><button id="scanSources" type="button" class="secondary">Jetzt prüfen</button></section>
 <section><h2>Redaktionskalender</h2><div id="calendar"></div></section>
 <section><h2>Verbundene Kanäle</h2><div id="channels"></div></section>
 <p class="warning">Die Kalendertermine sind derzeit interne Planung. Veröffentlichungen, OAuth-Verbindungen, Google-Bewertungen und Plattformstatistiken sind noch nicht aktiviert.</p>
