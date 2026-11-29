@@ -43,3 +43,9 @@ Stand: 27.11.2026. Dies ist ein **lesbarer Auszug** aus der geschützten Zentral
 |---|---|---|---|
 | Browser laden Social-Module nur mit passendem JavaScript-MIME-Typ. Hostinger lieferte .mjs als text/plain; die Anmeldung scheiterte vor jedem Supabase-Aufruf. App-Einstieg und lokales Auth-Modul auf .js umgestellt; SW-Cache v4. | GastroPilot Social | Live-Dateiantworten und Hostinger-Deploy, 28.11.2026 | Login-Seite live ohne Modulfehler; kein Passwort eingegeben, echter Auth-Login und iPhone-Abnahme offen |
 | Ein lokaler Supabase-Auth-Client kann Passwort-Login, User-Abfrage, Refresh und Logout über die vorhandenen Auth-Endpunkte ausführen, ohne CDN-Abhängigkeit oder persistente Token-Speicherung. | GastroPilot Social | auth.test.mjs, Social CI Run #36, 28.11.2026 | Vier synthetische Auth-Tests plus Projekt-CI erfolgreich; reale Anmeldung nicht getestet |
+
+
+## Zentraler Browser-Teststandard – 29.11.2026
+- Bestehende Suite `qa/playwright/` und Workflow `.github/workflows/central-playwright.yml` aus PR #240 bei jedem neuen Projekt zuerst prüfen und wiederverwenden.
+- Nachweis: CI-Lauf 46246571095, 14 bestanden, 16 übersprungen; vier öffentliche Websites, Desktop und mobile Chromium-Emulation. Ubuntu 24.04 statt ubuntu-latest verwenden (Installationsfehler unter 26.04).
+- PR #241 erweitert WebKit und PR-Abdeckung; Erfolg und Merge separat prüfen. App-URLs, isolierte Testkonten, Pflichtstatuscheck und echte iPhone-Kamera bleiben offen. Keine vollständige Freigabe aus Smoke-Tests ableiten.
