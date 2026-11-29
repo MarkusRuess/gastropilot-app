@@ -23,8 +23,15 @@ for (const [name, key] of sites) {
   test(`@smoke no horizontal mobile overflow: ${name}`, async ({ page, isMobile }) => {
    test.skip(!isMobile);
    await page.goto(url, { waitUntil: 'domcontentloaded' });
-   const overflow = await page.evaluate(() => document.documentElement.scrollWidth > window.innerWidth + 2);
-   expect(overflow).toBe(false);
+   const layout = await page.evaluate(() => ({
+    viewport: document.documentElement.clientWidth,
+    width: document.documentElement.scrollWidth,
+    offenders: Array.from(document.querySelectorAll('body *')).map(el => {
+     const r = el.getBoundingClientRect();
+     return {tag: el.tagName, id: el.id, className: String(el.className).slice(0,120), right: Math.round(r.right), left: Math.round(r.left)};
+    }).filter(r => r.right > document.documentElement.clientWidth + 2 || r.left < -2).slice(0,20)
+   }));
+   expect(layout.width, JSON.stringify(layout)).toBeLessThanOrEqual(layout.viewport + 2);
   });
  });
 }
