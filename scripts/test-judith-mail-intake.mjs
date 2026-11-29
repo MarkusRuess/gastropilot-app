@@ -19,7 +19,7 @@ function request() {
     'svix-id':id,'svix-timestamp':timestamp,'svix-signature':'v1,'+signature,
   }});
 }
-function fixture(message, enabled=false) {
+function fixture(message, enabled=false, options={}) {
   const messages=new Map(), ledger=new Map(), sends=[];
   const env={
     RESEND_API_KEY:'test-key', RESEND_WEBHOOK_SECRET:'whsec_'+key.toString('base64'),
@@ -32,6 +32,10 @@ function fixture(message, enabled=false) {
     Deno:{env:{get:key=>env[key]},serve: handler=>{handle=handler;}},
     createClient: ()=>({from(table){
       if(table==='judith_ai_mail_messages')return {
+        select() {
+          const query={eq:()=>query,ilike:()=>query,neq:()=>query,order:()=>query,limit:async()=>({data:options.previous||[]})};
+          return query;
+        },
         upsert(row){
           const stored={...row,id:'stored-document'};
           messages.set(row.provider_message_id,stored);
@@ -39,6 +43,7 @@ function fixture(message, enabled=false) {
         },
       };
       if(table==='judith_ai_mail_acknowledgements')return {
+        select(){return {eq:(_field,id)=>({maybeSingle:async()=>({data:ledger.get(id)})})};},
         async insert(row) {
           if(ledger.has(row.message_id))return {error:{code:'23505'}};
           ledger.set(row.message_id,row);
@@ -55,6 +60,8 @@ function fixture(message, enabled=false) {
       assert.equal(url,'https://api.resend.com/emails');
       assert.equal(init.method,'POST');
       sends.push({body:JSON.parse(init.body),key:init.headers['Idempotency-Key']});
+      if(options.transportError)throw Error('Simulierter Verbindungsfehler');
+      if(options.providerStatus)return Response.json({}, {status:options.providerStatus});
       return Response.json({id:'test-'+sends.length});
     },
   });
@@ -83,6 +90,8 @@ test('A short cake order is visible in sales and acknowledged exactly once on co
   assert.equal(f.sends.filter(s=>s.key==='judith-control-stored-document').length,1);
 });
 for(const [label,message] of [
+  ['cancellation',{subject:'Absage zur Hochzeitstorte',text:'Wir möchten stornieren.'}],
+  ['cancellation in the body',{subject:'Tortenanfrage',text:'Bitte den Auftrag stornieren.'}],
   ['invoice',{subject:'Rechnung zur Hochzeitstorte',text:'Rechnung im Anhang.'}],
   ['newsletter',{subject:'Sacher-Angebot',text:'Abholung möglich.',headers:{'List-Unsubscribe':'<mailto:list@example.invalid>'}}],
   ['automatic reply',{subject:'Tortenanfrage',text:'Ich bin abwesend.',headers:{'Auto-Submitted':'auto-replied'}}],
@@ -96,3 +105,39 @@ for(const [label,message] of [
     assert.equal(f.sends.length,0);
   });
 }
+
+const customerReply={subject:'AW: Wir haben die Anfrage erhalten',text:'Bitte in Rosa.\n> Nachricht aus dem alten Verlauf'};
+test('An acknowledgement reply goes to the secretary once and uses matching customer context', async()=>{
+  const f=fixture(customerReply,true,{previous:[
+    {sender_email:'anderekunde@example.invalid',subject:'Sacher',body_text:'Telefon: 0123 999999'},
+    {sender_email:'Beispiel <kunde@example.invalid>',subject:'Sacher',body_text:'Telefon: 0123 456789'},
+  ]});
+  const first=await f.handle(request()), repeat=await f.handle(request());
+  assert.equal((await first.json()).secretary_notification,true);
+  assert.equal((await repeat.json()).secretary_notification,true);
+  assert.equal(f.sends.length,1);
+  assert.deepEqual(f.sends[0].body.to,['office@judithwalli.at']);
+  assert.match(f.sends[0].body.text,/0123 456789/);
+  assert.doesNotMatch(f.sends[0].body.text,/999999|aus dem alten Verlauf/);
+});
+for(const [label,options,status] of [
+  ['provider refusal',{providerStatus:422},'failed'],
+  ['uncertain transport',{transportError:true},'reserved'],
+]){
+  test(label+' is reported honestly and never repeats the secretary send',async()=>{
+    const f=fixture(customerReply,true,options);
+    for(let i=0;i<2;i++){
+      const response=await f.handle(request());
+      assert.equal(response.status,200);
+      assert.equal((await response.json()).secretary_notification,false);
+    }
+    assert.equal(f.sends.length,1);
+    assert.equal(f.ledger.values().next().value.status,status);
+  });
+}
+test('A reply that consists only of quoted text does not trigger a send',async()=>{
+  const f=fixture({...customerReply,text:'> Ursprüngliche Anfrage'},true);
+  assert.equal((await f.handle(request())).status,200);
+  assert.equal(f.messages.size,1);
+  assert.equal(f.sends.length,0);
+});
