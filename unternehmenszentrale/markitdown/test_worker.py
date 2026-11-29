@@ -80,6 +80,15 @@ class TestWorker(unittest.TestCase):
                 output=self.root/tenant/"outbox"/(result["source_sha256"]+".md")
                 self.assertIn(expected,output.read_text(encoding="utf-8"))
                 self.assertTrue(worker.convert(self.root,tenant,name)["duplicate"])
+    def test_shared_cli_reuses_converter(self):
+        self.write("friedrich","cli.csv",b"label,value\nSyntheticCLI,19.90\n")
+        cli = HERE.parent / "cli-anything" / "enterprise_cli.py"
+        p = subprocess.run([sys.executable, str(cli), "--json", "document",
+                            "--workspace", str(self.root), "--tenant", "friedrich",
+                            "--input", "cli.csv"], capture_output=True, text=True, check=True)
+        self.assertFalse(json.loads(p.stdout)["import_allowed"])
+        self.assertIn("duplicate", json.loads(p.stdout))
+
     def test_security_and_ocr_fallback(self):
         self.write("judith","secret.csv",b"secret,amount\nJudithPrivate,123\n")
         for t,n in (("friedrich","../judith/inbox/secret.csv"),("../judith","secret.csv"),("judith","../../etc/passwd")):
