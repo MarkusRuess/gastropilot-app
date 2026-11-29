@@ -6,7 +6,7 @@ Verbindliche Nutzervorgabe: bestehende Infrastruktur zuerst; keine Zusatzkosten,
 | Playwright | Browser-Tests | qa/playwright, PR 240, CI 46246571095; PR 241 und Live-Gate offen |
 | MarkItDown | Dokumente | 0.1.9, lxml 6.1.3, PR 242, CI 46247780868; Python-Produktivhost offen |
 | Firecrawl | Website-Analyse | Lizenz, lokaler Betrieb und Ressourcenbedarf prüfen |
-| Composio | Schnittstellen | Bestehende MCP-Abdeckung und kostenlose Grenzen prüfen |
+| Composio | Ergänzende Social-, Mail- und Kalender-Schnittstellen | [Issue #239](https://github.com/MarkusRuess/gastropilot-app/issues/239), MIT, SDK Node 22+/Python 3.11+; lokaler mandantengetrennter, kostenloser **Policy-Adapter** und CLI-Tests als PR geplant; echte SDK-/OAuth-Integration mangels autorisiertem Konto, DPA-Nachweis und Aufruf-/Kostensperre **blockiert**. Direkte MCP bevorzugen. |
 | Hermes Agent | Automatisierung | Projektidentität, Lizenz, Ausführungsumgebung prüfen |
 | Remotion | Video | Lizenz insbesondere kommerzielle Nutzung prüfen |
 | Claude Code | Codeprüfung | Kosten und vorhandene Alternativen prüfen |

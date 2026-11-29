@@ -49,6 +49,13 @@ class EnterpriseCLI(unittest.TestCase):
         )
         self.assertNotEqual(invalid.returncode, 0)
 
+    def test_composio_safe_policy_is_reused_via_cli(self):
+        result = subprocess.run(
+            ["python3", str(HERE / "enterprise_cli.py"), "--json", "composio", "--check"],
+            capture_output=True, text=True, check=True,
+        )
+        self.assertTrue(json.loads(result.stdout)["passed"])
+
     def test_three_real_project_checks(self):
         for project in cli.PROJECTS:
             with self.subTest(project=project):
