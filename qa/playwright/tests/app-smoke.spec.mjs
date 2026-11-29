@@ -34,7 +34,7 @@ for (const { path, heading, shell, auth, protectedView } of entrypoints) {
   test(`@smoke renders signed-out app shell: ${heading}`, async ({ page }) => {
     const response = await page.goto(origin + path);
     expect(response?.status()).toBe(200);
-    await expect((shell ? page.locator(shell) : page).getByRole('heading', { name: heading, exact: true })).toBeVisible();
+    await expect((shell ? page.locator(shell) : page).getByRole('heading', { name: heading, exact: true, level: 1 })).toBeVisible();
     await expect((shell || auth ? page.locator(shell || auth) : page).locator('input[autocomplete="username"]')).toBeVisible();
     await expect((shell || auth ? page.locator(shell || auth) : page).locator('input[autocomplete="current-password"]')).toBeVisible();
     if (protectedView) await expect(page.locator(protectedView)).toBeHidden();
