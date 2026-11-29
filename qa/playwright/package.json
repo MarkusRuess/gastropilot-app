@@ -1,0 +1,12 @@
+{
+  "name": "central-playwright-qa",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "test": "playwright test",
+    "test:smoke": "playwright test --grep @smoke"
+  },
+  "devDependencies": {
+    "@playwright/test": "1.58.2"
+  }
+}
