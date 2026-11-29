@@ -8,12 +8,27 @@
         "Bankauszüge",
         "Tagesabschlüsse"
       ],
-      "status": "inventory-required",
+      "status": "offline-adapter-awaiting-ci-and-live-host",
       "checks": [
         "file-hash-deduplication",
         "tenant-isolation",
         "multi-page-extraction",
         "review-before-write"
+      ],
+      "adapter": "unternehmenszentrale/markitdown/worker.py",
+      "invocation": "unternehmenszentrale/cli-anything/enterprise_cli.py document",
+      "consumer_scope": [
+        "gastropilot",
+        "judith-ai",
+        "friedrich",
+        "future-customers"
+      ],
+      "live_requirements": [
+        "authenticated-tenant-runner",
+        "business-authorization",
+        "existing-ocr-fallback",
+        "review-before-write",
+        "per-business-storage-access"
       ]
     },
     {
