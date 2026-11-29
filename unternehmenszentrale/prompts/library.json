@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "license": "CC0-1.0",
+  "origin": "Eigene generische Vorlagen nach Prompts.chat-Bibliotheksprinzip; keine fremden Prompts kopiert",
+  "prompts": [
+    {
+      "id": "reuse-first",
+      "purpose": "Wiederverwendung",
+      "text": "Prüfe vorhandene Module und belegte Erkenntnisse vor jeder Neuentwicklung. Nutze bestehende Schnittstellen. Dokumentiere Quelle, Test und tatsächlichen Produktivstatus."
+    },
+    {
+      "id": "release-check",
+      "purpose": "Freigabeprüfung",
+      "text": "Prüfe Sicherheitsgrenzen, Mandantentrennung und relevante Funktionstests mit synthetischen Daten. Aktiviere nur erfolgreich geprüfte Änderungen. Melde fehlende Nachweise ausdrücklich."
+    },
+    {
+      "id": "document-review",
+      "purpose": "Belegprüfung",
+      "text": "Vergleiche extrahierte Beträge, Datum und Belegnummer mit dem Original. Prüfe Summen und Doppelbuchungen. Bei Unsicherheit keine Buchung auslösen."
+    },
+    {
+      "id": "cost-control",
+      "purpose": "Kostenkontrolle",
+      "text": "Bevorzuge vorhandene lokale Funktionen. Ohne nachgewiesene kostenlose Nutzung oder genehmigte technische Kostensperre keine externen kostenpflichtigen Aufrufe."
+    }
+  ]
+}

@@ -49,9 +49,43 @@ def main(argv=None):
     parser.add_argument("--json", action="store_true", help="Maschinenlesbare Ausgabe")
     sub = parser.add_subparsers(dest="command", required=True)
     sub.add_parser("list", help="Zugelassene Projekte")
+    composio = sub.add_parser("composio", help="Synthetische Composio-Sicherheitsprüfung ohne Netzwerk")
+    composio.add_argument("--check", action="store_true", required=True)
+    document = sub.add_parser("document", help="Offline-Dokumentkonvertierung, nur auf autorisiertem Host")
+    document.add_argument("--workspace", required=True)
+    document.add_argument("--tenant", required=True)
+    document.add_argument("--input", required=True)
     check = sub.add_parser("check", help="Synthetische lokale Tests ausführen")
     check.add_argument("--project", required=True, choices=PROJECTS)
     args = parser.parse_args(argv)
+    if args.command == "composio":
+        policy = ROOT / "unternehmenszentrale/composio/policy.py"
+        with tempfile.TemporaryDirectory(prefix="composio-check-") as home:
+            child = subprocess.run(
+                [sys.executable, str(policy), "--check"], cwd=ROOT,
+                env={"PATH": os.environ.get("PATH", ""), "HOME": home, "PYTHONNOUSERSITE": "1"},
+                capture_output=True, text=True, timeout=30, check=False,
+            )
+        print(child.stdout, end="")
+        if child.stderr:
+            print(child.stderr, end="", file=sys.stderr)
+        return child.returncode
+    if args.command == "document":
+        # Reuse the single centralized Python converter. Never inherit account secrets.
+        worker = ROOT / "unternehmenszentrale/markitdown/worker.py"
+        with tempfile.TemporaryDirectory(prefix="document-cli-") as home:
+            child = subprocess.run(
+                [sys.executable, str(worker), "--workspace", args.workspace,
+                 "--tenant", args.tenant, "--input", args.input],
+                cwd=ROOT,
+                env={"PATH": os.environ.get("PATH", ""), "HOME": home, "PYTHONNOUSERSITE": "1"},
+                capture_output=True, text=True, timeout=120, check=False,
+            )
+        if child.stdout:
+            print(child.stdout, end="")
+        if child.stderr:
+            print(child.stderr, end="", file=sys.stderr)
+        return child.returncode
     if args.command == "list":
         value = {"projects": list(PROJECTS)}
     else:

@@ -43,3 +43,28 @@ Stand: 27.11.2026. Dies ist ein **lesbarer Auszug** aus der geschützten Zentral
 |---|---|---|---|
 | Browser laden Social-Module nur mit passendem JavaScript-MIME-Typ. Hostinger lieferte .mjs als text/plain; die Anmeldung scheiterte vor jedem Supabase-Aufruf. App-Einstieg und lokales Auth-Modul auf .js umgestellt; SW-Cache v4. | GastroPilot Social | Live-Dateiantworten und Hostinger-Deploy, 28.11.2026 | Login-Seite live ohne Modulfehler; kein Passwort eingegeben, echter Auth-Login und iPhone-Abnahme offen |
 | Ein lokaler Supabase-Auth-Client kann Passwort-Login, User-Abfrage, Refresh und Logout über die vorhandenen Auth-Endpunkte ausführen, ohne CDN-Abhängigkeit oder persistente Token-Speicherung. | GastroPilot Social | auth.test.mjs, Social CI Run #36, 28.11.2026 | Vier synthetische Auth-Tests plus Projekt-CI erfolgreich; reale Anmeldung nicht getestet |
+
+
+## Zentraler Browser-Teststandard – 29.11.2026
+- Bestehende Suite `qa/playwright/` und Workflow `.github/workflows/central-playwright.yml` aus PR #240 bei jedem neuen Projekt zuerst prüfen und wiederverwenden.
+- Nachweis: CI-Lauf 46246571095, 14 bestanden, 16 übersprungen; vier öffentliche Websites, Desktop und mobile Chromium-Emulation. Ubuntu 24.04 statt ubuntu-latest verwenden (Installationsfehler unter 26.04).
+- PR #241 erweitert WebKit und PR-Abdeckung; Erfolg und Merge separat prüfen. App-URLs, isolierte Testkonten, Pflichtstatuscheck und echte iPhone-Kamera bleiben offen. Keine vollständige Freigabe aus Smoke-Tests ableiten.
+
+## Zentraler Dokumentkonverter – 29.11.2026
+
+- Wiederverwendbare, lokale Microsoft-MarkItDown-Integration auf Branch `feature/central-markitdown`: `unternehmenszentrale/markitdown/worker.py`, Einstieg über vorhandenes `uz-cli document` statt zweiten Befehlssystems.
+- Vorhandene `bank-import.js`, `analyze-receipt`, `judith-mail-invoice` und ihre OCR-, Buchungs- und Duplikatregeln bleiben unverändert. PDF, Word, Excel, CSV und weitere Office-/Textformate können in Markdown konvertiert werden, sobald ein autorisierter Python-Worker installiert ist.
+- Datenschutzstandard: nur lokaler Tenant-Inbox/Outbox-Pfad, kein fremder Mandantenpfad, keine URL-Konvertierung, Plugins und kostenpflichtige KI deaktiviert; Ausgaben sind immer `import_allowed=false` und vor Zahlen-/Tabellenübernahme prüfpflichtig.
+- **Nachweisstatus (29.11.2026):** PR #242 in `main` gemergt (Commit `8ccbec32`); GitHub Actions [MarkItDown CI](https://github.com/MarkusRuess/gastropilot-app/actions/runs/46247780868) mit 4 erfolgreichen synthetischen Tests; bestehende Unternehmenszentrale- und CLI-Workflows erfolgreich. `lxml==6.1.3` ist wegen eines reproduzierten DOCX-Fehlers bei 6.2.0 fixiert. Der wiederverwendbare Baustein wurde zusätzlich in `public.central_knowledge` als `shared`/`verified` mit `proof_status=synthetic_test` geschrieben und durch Read-back bestätigt. **Nicht nachgewiesen:** dauerhafter produktiver Python-Host, authentifizierte App-Anbindung, echte Betriebskonten und Live-OCR-Fallback. Keine automatische Buchung.
+
+## Composio – zusätzliche Schnittstellen (29.11.2026)
+
+- [GitHub Issue #239](https://github.com/MarkusRuess/gastropilot-app/issues/239), zentraler Offline-Policy-Adapter unter `unternehmenszentrale/composio/policy.py`, Einstieg über vorhandenes `uz-cli --json composio --check`. Keine Dopplung vorhandener MCP und keine zusätzlichen kostenpflichtigen KI-Aufrufe.
+- Composio SDK-Quellcode laut Upstream MIT; Python 3.11+, Node 22+, kostenlose Plattformstufe laut Anbieter vorhanden, Premium-/Instant-Tools können dennoch abrechenbar sein.
+- Unternehmenstrennung: bestehende RLS/Authentifizierung ist Voraussetzung, synthetischer Prüfadapter vergleicht Mandant und authentifizierten Mandanten und blockiert externe Übertragungen. Er **ersetzt keine echte Authentifizierung**.
+- **Nachweisstatus 29.11.2026:** [PR #243](https://github.com/MarkusRuess/gastropilot-app/pull/243) in `main` gemergt (Commit `4be175e0`), [Composio-CI](https://github.com/MarkusRuess/gastropilot-app/actions/runs/46249374785) mit **7/7 synthetischen Tests erfolgreich**; bestehende Unternehmenszentrale-/CLI-/MarkItDown-Workflows ebenfalls erfolgreich. Geschütztes `public.central_knowledge`: Eintrag als `shared`/`verified` mit `proof_status=synthetic_test` geschrieben und durch direkten SQL-Read-back bestätigt. **Kein SDK/OAuth-Livebetrieb:** Composio-API-Zugang, pro Betrieb OAuth, DPA/Datenschutzprüfung, technische Kosten-/Tool-Allowlist-Sperre fehlen. Keine Live-Anbindung und keine externen Kundendatenaufrufe. Dokumentation `unternehmenszentrale/composio/README.md`.
+
+## Hermes Agent – Bestandsprüfung 29.11.2026
+- Offizielles Projekt [NousResearch/hermes-agent](https://github.com/NousResearch/hermes-agent) identifiziert; MIT-Lizenz bestätigt. Sicherheitskritische, eigenständig ausführende Agent-Funktion nicht ohne isolierte Laufzeit und verlässliche Kostenkontrolle freigeben.
+- Hostinger-Abfrage `vps_virtual-machines_list` ergab `[]`; ein bereits vorhandener dauerhafter Agent-Host oder eine kostenlose, gesicherte Modellanbindung ist nicht nachgewiesen. Installations- und Live-Test daher offen. Vorhandene GitHub Actions, MCP-Verbindungen und Tagesautomatisierung bleiben vorrangig.
+- **Nachweisstatus:** Upstream-Quelle und Hostinger-Bestand geprüft; keine Hermes-Installation oder produktive Funktion bestätigt.
