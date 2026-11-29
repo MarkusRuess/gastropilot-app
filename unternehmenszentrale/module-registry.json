@@ -8,7 +8,7 @@
         "Bankauszüge",
         "Tagesabschlüsse"
       ],
-      "status": "offline-adapter-awaiting-ci-and-live-host",
+      "status": "inventory-required",
       "checks": [
         "file-hash-deduplication",
         "tenant-isolation",
@@ -29,7 +29,8 @@
         "existing-ocr-fallback",
         "review-before-write",
         "per-business-storage-access"
-      ]
+      ],
+      "adapter_status": "offline-adapter-awaiting-ci-and-live-host"
     },
     {
       "id": "mail-classification",
