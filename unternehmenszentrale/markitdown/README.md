@@ -1,7 +1,7 @@
 # Microsoft MarkItDown: kostenfreier gemeinsamer Offline-Adapter
 
 Originalprojekt: https://github.com/microsoft/markitdown · MIT-Lizenz · Python 3.10–3.14.
-Installationsversion in `requirements.txt` festgelegt.
+Installationsversion in `requirements.txt` festgelegt. `lxml==6.1.3` behebt den im CI real nachgewiesenen DOCX-Konvertierungsfehler mit lxml 6.2.0.
 
 ## Installation (nur auf autorisiertem, isoliertem Python-Host)
 ```bash
