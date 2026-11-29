@@ -956,7 +956,7 @@ function vat(x){const v=x?.vat_breakdown||x?.tax_breakdown||((x?.vat_10_gross!==
 function netFromVerifiedTax(raw,gross){if(!raw||gross===null)return null;const source=raw.vat_breakdown||raw.tax_breakdown;const entries=Array.isArray(source)?source:source&&typeof source==='object'?Object.values(source):[];if(!entries.length)return null;let g=0,n=0;for(const part of entries){const rate=N(part.rate),pg=N(part.gross),pn=N(part.net);if(pg===null||pn===null||rate===null||![0,10,13,20].includes(rate)||Math.abs(pg-pn*(1+rate/100))>.06)return null;g+=pg;n+=pn;}return Math.abs(g-gross)<.06?Math.round(n*100)/100:null;}
 document.getElementById('dailyPhotoOpen').addEventListener('click',()=>{
  if(busy){E('businessSwitchStatus').textContent='Bitte den laufenden Upload zuerst abschließen.';return;}
- document.querySelector('#quickNav button[data-target="intake"]')?.click();
+ E('gpUploadShortcut').click();
  E('intake').scrollIntoView({behavior:'smooth',block:'start'});
  E('cameraInput').click();
 });
@@ -969,6 +969,7 @@ function showMobilePanel(id){
 }
 let archiveData=[];
 async function loadWholeArchive(){
+ const business=BID, account=user?.id;
  E('archiveState').textContent='Alle Bereiche werden geladen …';
  try{
   const specs=[
@@ -981,10 +982,11 @@ async function loadWholeArchive(){
   ];
   const results=await Promise.all(specs.map(async([type,table,fields])=>{
    let all=[],from=0;for(let page=0;page<20;page++){
-    const q=await db.from(table).select(fields).eq('business_id',BID).range(from,from+999);
+    const q=await db.from(table).select(fields).eq('business_id',business).range(from,from+999);
     if(q.error)throw Error(table+': '+q.error.message);all.push(...(q.data||[]));if((q.data||[]).length<1000)break;from+=1000;
    }return {type,table,rows:all};
   }));
+  if(business!==BID||account!==user?.id)return;
   const invoiceDocs=(results.find(result=>result.table==='documents')?.rows||[]).filter(row=>row.document_type==='invoice');
   renderPurchaseAssignment(invoiceDocs,results.find(result=>result.table==='expenses')?.rows||[]);
   const invoiceDocumentIds=new Set(invoiceDocs.map(row=>row.id));
@@ -1003,7 +1005,7 @@ async function loadWholeArchive(){
   E('archiveTotals').replaceChildren();for(const [key,label] of [['bonit','BONit Belege'],['invoice','Lieferantenbelege'],['supplier_stats','Lieferantenstatistik'],['spreadsheet','Excel-Dateien'],['analysis','Judith Gesamtanalyse'],['price_reference','EK-Preisfotos'],['bank','Bankbuchungen'],['personnel','Personalunterlagen & Kosten'],['expense','Kostenbuchungen'],['other','Ungeklärte Fotos']])tile(E('archiveTotals'),label,String(archiveData.filter(x=>x.type===key).length));
   showArchive();
   E('archiveState').textContent=archiveData.length+' archivierte Datensätze aus allen Zeiträumen geladen. Bankbuchungen und Rechnungen sind getrennte Quellen, keine addierte Kostenrechnung.';
- }catch(err){E('archiveState').textContent='Archivabruf fehlgeschlagen: '+err.message;}
+ }catch(err){if(business===BID&&account===user?.id)E('archiveState').textContent='Archivabruf fehlgeschlagen: '+err.message;}
 }
 async function reanalyzeInvoice(documentId,button){
  if(button.disabled)return;button.disabled=true;E('archiveState').textContent='Originalrechnung wird erneut nach Produkt, Menge und Preis gelesen …';
@@ -2434,6 +2436,7 @@ async function autoArchive(doc,sourceFile,paymentStatus,intake=null,extraIntakes
   }
   if(kind==='invoice'&&intake)await autoBookInvoiceExpense(x,intake.id);
  }catch(e){if(!intake&&paths.length)await db.storage.from('invoice-originals').remove(paths);throw e;}
+ if(kind==='cash_report')doc.archive_original_files=x.original_files;
  return 'gespeichert';
 }
 async function finishCashReport(documentId,ocrImages){
@@ -2455,6 +2458,11 @@ async function finishCashReport(documentId,ocrImages){
 }
 async function invoiceAlreadyArchived(doc){if(doc.document_type!=='invoice'||!doc.supplier||!doc.invoice_number)return false;const {data,error}=await db.from('documents').select('id').eq('business_id',BID).eq('document_type','invoice').eq('supplier',doc.supplier).eq('invoice_number',doc.invoice_number).limit(1);if(error)throw error;return !!data?.length;}
 function showArchivedDuplicate(file){E('review').replaceChildren();const notice=document.createElement('div');notice.className='status';notice.setAttribute('role','alert');notice.style.cssText='padding:18px;border:2px solid #c48b32;border-radius:12px;background:#fff7e6;color:#5b3a08;font-weight:750';notice.textContent='⚠ Rechnung bereits im Archiv – keine erneute Buchung. '+(file?.name||'');E('review').append(notice);E('uploadStatus').textContent='Bereits im Archiv · keine Doppelbuchung.';}
+function showUploadDecision(prompt){
+ const intake=E('intake');
+ if(!intake.getClientRects().length)E('gpUploadShortcut').click();
+ prompt.scrollIntoView({behavior:'smooth',block:'center'});
+}
 function chooseInvoicePayment(doc,sourceFile){
  return new Promise(resolve=>{
   const wrap=document.createElement('div');wrap.className='review';const h=document.createElement('h3');h.textContent='Lieferantenrechnung erkannt';wrap.append(h);
@@ -2468,6 +2476,7 @@ function chooseInvoicePayment(doc,sourceFile){
   function choose(value,button){selected=value;open.classList.toggle('selected',button===open);paid.classList.toggle('selected',button===paid);open.setAttribute('aria-pressed',String(button===open));paid.setAttribute('aria-pressed',String(button===paid));save.disabled=false;}
   open.onclick=()=>choose('offen',open);paid.onclick=()=>choose('bezahlt',paid);save.onclick=()=>{if(selected)resolve(selected);};later.onclick=()=>resolve(null);
   choices.append(open,paid);wrap.append(choices,save,later);E('review').replaceChildren(wrap);E('uploadStatus').textContent='Rechnung erkannt · Zahlungsstatus auswählen: '+sourceFile.name;
+  showUploadDecision(wrap);
  });
 }
 function archiveInvoiceWithUnclearDate(doc){if(doc.document_type!=='invoice'||validCalendarDate(doc.date))return false;const original=doc.date||'';doc.invoice_date_original=original;doc.date=new Date().toLocaleDateString('en-CA',{timeZone:'Europe/Vienna'});doc.archive_date_is_placeholder=true;doc.needs_review=true;doc.import_warning='Rechnungsdatum ungültig ('+original+'). '+doc.date+' ist nur technisches Archivdatum, kein bestätigtes Rechnungsdatum. Datum prüfen.';return true;}
@@ -2483,6 +2492,7 @@ function chooseDocumentDate(doc,sourceFile){
   const later=document.createElement('button');later.type='button';later.textContent='Später prüfen';later.onclick=()=>resolve(null);
   wrap.append(title,detail,label,save,later);E('review').replaceChildren(wrap);
   E('uploadStatus').textContent='Original gesichert · Belegdatum auswählen: '+sourceFile.name;
+  showUploadDecision(wrap);
  });
 }
 function handkassePeriod(name){
@@ -2495,23 +2505,26 @@ function handkassePeriod(name){
  return {start,end};
 }
 async function secureOriginal(file){
+ const business=BID, account=user.id;
  const digest=Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',await file.arrayBuffer())),b=>b.toString(16).padStart(2,'0')).join('');
- const {data:prior,error:lookupError}=await db.from('documents').select('id,storage_path,status,document_type,extracted_data').eq('business_id',BID).contains('extracted_data',{source_sha256:digest}).order('created_at',{ascending:false}).limit(1);
+ const {data:prior,error:lookupError}=await db.from('documents').select('id,storage_path,status,document_type,extracted_data').eq('business_id',business).contains('extracted_data',{source_sha256:digest}).order('created_at',{ascending:false}).limit(1);
  if(lookupError)throw lookupError;
  if(prior?.length)return {...prior[0],alreadyRecognized:prior[0].document_type!=='other'||['reviewed','auto_imported'].includes(prior[0].status)};
  const ext=isSpreadsheet(file)?(String(file.name).toLowerCase().endsWith('.xls')?'xls':'xlsx'):file.type==='application/pdf'?'pdf':file.type==='image/png'?'png':file.type==='image/webp'?'webp':'jpg';
- const path=BID+'/'+crypto.randomUUID()+'.'+ext;
+ const path=business+'/'+crypto.randomUUID()+'.'+ext;
  const upload=await db.storage.from('invoice-originals').upload(path,file,{contentType:isSpreadsheet(file)?(ext==='xls'?'application/vnd.ms-excel':'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'):file.type,upsert:false});
  if(upload.error)throw Error('Originaldatei konnte nicht hochgeladen werden: '+upload.error.message);
  const period=file.type==='application/pdf'?handkassePeriod(file.name):null;
  const today=new Date().toLocaleDateString('en-CA',{timeZone:'Europe/Vienna'});
  const metadata={source_sha256:digest,original_name:file.name,original_files:[path],import_method:'automatic',...(period?{period_start:period.start,period_end:period.end,document_class:'monthly_cash_ledger',import_warning:'Monatliche Handkasse: Zeitraum automatisch aus Dateiname erkannt; Einzelbuchungen noch zur Prüfung.'}:{import_warning:'Original gesichert; Erkennung ausstehend.'})};
- const {data,error}=await db.from('documents').insert({business_id:BID,uploaded_by:user.id,document_type:'other',document_date:period?.end||today,storage_path:path,status:period?'reviewed':'pending',extracted_data:metadata}).select('id,storage_path,status,document_type,extracted_data').single();
+ const {data,error}=await db.from('documents').insert({business_id:business,uploaded_by:account,document_type:'other',document_date:period?.end||today,storage_path:path,status:period?'reviewed':'pending',extracted_data:metadata}).select('id,storage_path,status,document_type,extracted_data').single();
  if(error){await db.storage.from('invoice-originals').remove([path]);throw error;}
  return {...data,periodArchived:!!period};
 }
 async function recognizePhotoGroup(files,intakes){
  if(files.length<2||!files.every(file=>file.type.startsWith('image/'))||files.every(file=>intakes.get(file)?.alreadyRecognized))return null;
+ const originalPaths=files.map(file=>intakes.get(file)?.storage_path);
+ if(originalPaths.some(path=>!path)||new Set(originalPaths).size!==files.length)throw Error('Ein Foto wurde mehrfach ausgewählt. Bitte jede Belegseite einmal auswählen.');
  E('uploadStatus').textContent=files.length+' gesicherte Fotos werden als zusammengehörende Belegseiten gelesen …';
  const images=[];
  for(const [imageIndex,file] of files.entries()){E('uploadStatus').textContent='Fotos vorbereiten '+(imageIndex+1)+'/'+files.length+' · '+file.name;await new Promise(resolve=>setTimeout(resolve,0));const blob=await withTimeout(BID==='6a5484d1-daf6-4263-897d-24cdf536aa29'?image(file,true):pages(file).then(parts=>parts[0]),90000,'Foto konnte nicht vorbereitet werden; Original bleibt gesichert.');images.push({image_base64:await b64(blob),mime_type:'image/jpeg'});await new Promise(resolve=>setTimeout(resolve,0));}
@@ -2548,7 +2561,13 @@ async function recognizePhotoGroup(files,intakes){
     if(!paymentStatus)throw Error('Zahlungsstatus offen; Originale bleiben im Archiv.');
    }
    const outcome=await autoArchive(doc,entries.map(entry=>entry.file),paymentStatus,primary.intake,entries.filter(entry=>entry!==primary).map(entry=>entry.intake));
-   if(doc.document_type==='cash_report'&&outcome!=='bereits vorhanden')await finishCashReport(doc.archive_document_id||primary.intake?.id,images);
+   if(doc.document_type==='cash_report'&&outcome!=='bereits vorhanden'){
+    const imageByPath=new Map(doc.image_indices.map(number=>[originalPaths[number-1],images[number-1]]));
+    const archivedImages=doc.archive_original_files?.map(path=>imageByPath.get(path));
+    // Previous attempts may already have secured additional pages. In that case
+    // let the backend load the complete set of archived originals.
+    await finishCashReport(doc.archive_document_id||primary.intake?.id,archivedImages?.every(Boolean)?archivedImages:undefined);
+   }
    if(outcome==='bereits vorhanden')duplicate++;else saved++;
    queue=queue.filter(file=>!entries.some(entry=>entry.file===file));
    E('review').replaceChildren();
@@ -2556,14 +2575,14 @@ async function recognizePhotoGroup(files,intakes){
    failed++;const message=error.message||String(error);errors.push(entries.map(entry=>entry.file.name).join(', ')+': '+message);
    for(const entry of entries.filter(entry=>entry.intake?.document_type==='other'&&!entry.intake?.extracted_data?.duplicate_of)){
     const old=entry.intake.extracted_data||{};
-    await db.from('documents').update({status:'error',extracted_data:{...old,recognition_candidate:doc,import_warning:message}}).eq('id',entry.intake.id).eq('business_id',BID).eq('document_type','other');
+    await withTimeout(db.from('documents').update({status:'error',extracted_data:{...old,recognition_candidate:doc,import_warning:message}}).eq('id',entry.intake.id).eq('business_id',BID).eq('document_type','other'),10000,'Archivstatus konnte nicht aktualisiert werden.').catch(error=>console.warn(error));
    }
   }
  }
  return {saved,duplicate,failed,errors};
 }
 async function retrySavedPhotoGroup(){
- if(busy||!user)return;busy=true;E('review').replaceChildren();
+ if(busy||!user)return;busy=true;drawQueue();E('review').replaceChildren();
  try{
   E('uploadStatus').textContent='Gesicherte Fotos werden gesucht …';
   const since=new Date(Date.now()-48*60*60*1000).toISOString();
@@ -2588,9 +2607,10 @@ async function retrySavedPhotoGroup(){
    queue=files;busy=false;await process();return;
   }
   const result=await recognizePhotoGroup(files,intakes);
+  if(!result)throw Error('Keine zusammengehörenden Bildseiten zur erneuten Erkennung gefunden.');
   E('uploadStatus').textContent=result.saved+' Dokument(e) erkannt · '+result.duplicate+' bereits vorhanden · '+result.failed+' zur Prüfung.';
   for(const message of result.errors){const p=document.createElement('p');p.className='warning';p.textContent=message;E('review').append(p);}
-  await refresh();await loadWholeArchive();
+  uploadArchiveDirty.add(BID);
  }catch(error){E('uploadStatus').textContent='Wiederaufnahme: '+await uploadFailureMessage(error); const p=document.createElement('p');p.className='warning';p.textContent=E('uploadStatus').textContent;E('review').append(p);}
  finally{
   busy=false;
@@ -2653,9 +2673,9 @@ async function uploadFailureMessage(error){
 }
 async function loadRecentUploads(){
  const host=E('uploadReceipts');if(!host||!BID)return;
- const business=BID;
+ const business=BID, account=user?.id;
  const {data,error}=await db.from('documents').select('id,created_at,storage_path,document_type,status,supplier,invoice_number,extracted_data').eq('business_id',business).order('created_at',{ascending:false}).limit(12);
- if(business!==BID)return;
+ if(business!==BID||account!==user?.id)return;
  if(error){host.textContent='Uploadbestätigungen konnten nicht geladen werden: '+error.message;return;}
  host.replaceChildren();
  if(!data?.length)return;
@@ -2832,6 +2852,10 @@ async function importPayrollPdf(file,intake){
  return {kind,employees:rows.length};
 }
 
+const uploadArchiveDirty=new Set();
+window.addEventListener('gp:archive-open',()=>{
+ if(!busy&&uploadArchiveDirty.delete(BID))void loadWholeArchive();
+});
 async function process(){
  if(busy||!queue.length)return;if(!user){E('uploadStatus').textContent='Bitte anmelden.';return;}
  busy=true;drawQueue();E('review').replaceChildren();const files=[...queue];let saved=0,duplicate=0,failed=0,secured=0,spreadsheetSaved=0,xlsxBooked=0,xlsxDuplicates=0,xlsxReview=0,xlsxTotal=0;const errors=[],intakes=new Map();
@@ -2844,24 +2868,28 @@ async function process(){
     if(!intake.alreadyRecognized)secured++;
    }catch(e){failed++;errors.push(file.name+': '+(e.message||String(e)));}
   }
-  try{await withTimeout(loadRecentUploads(),15000,'Archivliste lädt zu lange.')}catch(error){E('uploadStatus').textContent='Originale gesichert; Archivliste wird später aktualisiert.';}
+  if(files.length>1&&files.every(file=>file.type.startsWith('image/'))&&intakes.size!==files.length){
+   E('uploadStatus').textContent='Fotos unvollständig gesichert. Bitte die gesamte Auswahl erneut verarbeiten.';
+   for(const message of errors){const warning=document.createElement('p');warning.className='warning';warning.textContent=message;E('review').append(warning);}
+   return;
+  }
   if(intakes.size===files.length&&files.length>1&&!files.some(f=>payrollFileKind(f.name))){
    try{
     const grouped=await recognizePhotoGroup(files,intakes);
     if(grouped){saved+=grouped.saved;duplicate+=grouped.duplicate;failed+=grouped.failed;errors.push(...grouped.errors);
      E('uploadStatus').textContent=saved+' Dokument(e) aus '+files.length+' Seiten erkannt · '+failed+' zur Prüfung.';
      for(const msg of errors){const p=document.createElement('p');p.className='warning';p.textContent=msg;E('review').append(p);}
-     try{await withTimeout(refresh(),30000,'Dashboard-Aktualisierung dauert zu lange.')}catch(error){E('uploadStatus').textContent+=' · Dashboard später aktualisieren.';}try{await withTimeout(loadWholeArchive(),15000,'Archivansicht dauert zu lange.')}catch(error){}return;
+     return;
     }
    }catch(error){
     const message=await uploadFailureMessage(error);
     for(const intake of intakes.values()){
      if(intake.document_type!=='other'||intake.alreadyRecognized)continue;
-     await db.from('documents').update({status:'error',extracted_data:{...(intake.extracted_data||{}),import_warning:message}}).eq('id',intake.id).eq('business_id',BID).eq('document_type','other').eq('status','pending');
+     await withTimeout(db.from('documents').update({status:'error',extracted_data:{...(intake.extracted_data||{}),import_warning:message}}).eq('id',intake.id).eq('business_id',BID).eq('document_type','other').eq('status','pending'),10000,'Archivstatus konnte nicht aktualisiert werden.').catch(error=>console.warn(error));
     }
     E('uploadStatus').textContent='⚠ '+files.length+' Originale gesichert · Erkennung fehlgeschlagen. '+message;
     const p=document.createElement('p');p.className='warning';p.textContent='Gesicherte Fotos können später über „Gesicherte Fotos gemeinsam erkennen“ erneut gelesen werden.';E('review').append(p);
-    try{await withTimeout(refresh(),30000,'Dashboard-Aktualisierung dauert zu lange.')}catch(error){}try{await withTimeout(loadWholeArchive(),15000,'Archivansicht dauert zu lange.')}catch(error){}return;
+    return;
    }
   }
   for(const [fileIndex,file] of files.entries()){
@@ -2919,15 +2947,15 @@ async function process(){
    }catch(e){
     failed++;const message=await uploadFailureMessage(e);
     errors.push(file.name+': '+message+(intake?' Original ist im Archiv gesichert.':''));
-    if(intake)await db.from('documents').update({status:'error',extracted_data:{...(intake.extracted_data||{}),recognition_candidate:candidate,import_warning:message}}).eq('id',intake.id).eq('business_id',BID).eq('document_type','other');
+    if(intake)await withTimeout(db.from('documents').update({status:'error',extracted_data:{...(intake.extracted_data||{}),recognition_candidate:candidate,import_warning:message}}).eq('id',intake.id).eq('business_id',BID).eq('document_type','other'),10000,'Archivstatus konnte nicht aktualisiert werden.').catch(error=>console.warn(error));
     E('review').replaceChildren();
    }
   }
   E('uploadStatus').textContent=(failed===0&&(saved>0||duplicate>0)?'✓ Verarbeitung abgeschlossen · ':'')+saved+' verarbeitet und archiviert · '+duplicate+' bereits vorhanden (keine Doppelbuchung) · '+failed+' zur Prüfung. '+(spreadsheetSaved?spreadsheetSaved+' XLSX eingelesen · '+xlsxBooked+' Rechnungen · '+EUR(xlsxTotal)+' automatisch gebucht · '+xlsxDuplicates+' Duplikate übersprungen · '+xlsxReview+' Tabellen zur Prüfung. ':'')+(secured?'Originale wurden vor der Erkennung gesichert.':'');
   if(failed===0&&saved>0&&duplicate===0){E('review').replaceChildren();E('intake').scrollIntoView({behavior:'smooth',block:'start'});}
   for(const msg of errors){const p=document.createElement('p');p.className='warning';p.textContent=msg;E('review').append(p);}
-  if(secured||saved||duplicate){await refresh();await loadWholeArchive();}
  }finally{
+  if(intakes.size)uploadArchiveDirty.add(BID);
   // Always release the UI first. Archive refresh must never keep the entire app locked.
   busy=false;
   drawQueue();
@@ -3135,6 +3163,7 @@ function openArea(name){
  detail.hidden=false;
  document.querySelectorAll('#gpCockpitNav [data-gp-area]').forEach(b=>b.setAttribute('aria-current',String(b.dataset.gpArea===name)));
  detail.scrollIntoView({behavior:'smooth',block:'start'});
+ if(name==='archive')window.dispatchEvent(new Event('gp:archive-open'));
 }
 window.addEventListener('gp:stock-open',()=>{if(!document.body.classList.contains('gp-judith-design'))openArea('stock');});
 function home(){area=null;document.body.classList.remove('gp-article-area-active','gp-shopping-area-active');setDailyCalendarVisibility(false);const d=el('gpMockupDetail');if(d)d.hidden=true;document.querySelectorAll('#gpCockpitNav [data-gp-area]').forEach(b=>b.setAttribute('aria-current','false'));window.scrollTo({top:0,behavior:'smooth'});}

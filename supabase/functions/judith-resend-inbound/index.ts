@@ -87,11 +87,19 @@ Deno.serve(async(req)=>{
 
  // Receipt acknowledgement: only customer inquiries, never invoices, newsletters or automated senders.
  // The unique message_id ledger is claimed BEFORE contacting Resend: parallel webhook retries cannot duplicate sends.
+ // Production has paused automatic mail. A deployment must preserve that state.
+ if(Deno.env.get("JUDITH_AUTOMATIC_MAIL_ENABLED")!=="true")return reply({ok:true,stored:true,automatic_mail_paused:true,attachments_saved:attachmentCount});
  const senderAddress=(sender.match(/<([^<>]+@[^<>]+)>/)?.[1]||sender).trim().toLowerCase();
  if(/^KI-KONTROLLE\s*·/i.test(subject)&&senderAddress.endsWith("@mail.judithwalli.at"))return reply({ok:true,stored:true,internal_control:true});
  // Replies to the acknowledgement are forwarded as updates to the secretary, without another auto-reply.
+ const headers=Object.fromEntries(Object.entries(message.headers||{}).map(([key,value])=>[key.toLowerCase(),String(value)]));
+ const automated=/no-?reply|do-?not-?reply|mailer-daemon|postmaster|newsletter|notification/i.test(senderAddress)
+  ||/@(?:[a-z0-9-]+\.)*judithwalli\.at$/i.test(senderAddress)
+  ||!!headers["list-unsubscribe"]||!!headers["list-id"]
+  ||/^(?:bulk|list|junk)$/i.test(headers.precedence?.trim()||"")
+  ||(!!headers["auto-submitted"]&&!/^no$/i.test(headers["auto-submitted"].trim()));
  const isCakeReply=/^\s*(?:re|aw|wg)\s*:\s*wir haben die anfrage erhalten\s*$/i.test(subject);
- if(isCakeReply&&!senderAddress.endsWith("@judithwalli.at")&&!senderAddress.endsWith("@mail.judithwalli.at")){
+ if(isCakeReply&&!automated){
   const {error:replyClaimError}=await db.from("judith_ai_mail_acknowledgements").insert({message_id:stored.id,recipient_email:"office@judithwalli.at",status:"reserved"});
   if(!replyClaimError){
    const esc=(x:string)=>String(x||"").replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
@@ -114,9 +122,13 @@ Deno.serve(async(req)=>{
   return reply({ok:true,stored:true,customer_reply:true,secretary_notification:true,attachments_saved:attachmentCount});
  }
 
- const automated=/no-?reply|do-?not-?reply|mailer-daemon|postmaster|newsletter|notification/i.test(senderAddress);
  const invoiceLike=invoiceAttachments.length>0||/rechnung|invoice|faktura|mahnung|beleg|gutschrift/i.test(subject);
- const inquiryLike=/anfrage|torte|hochzeit|bestellung|kuchen|angebot|geburtstag|feier/i.test(subject);
+ const currentBody=body.split(/\r?\n(?:\s*>|Am .{5,120} schrieb|On .{5,120} wrote|Von:|From:|-----Original Message-----)/i)[0].slice(0,12000);
+ const cakeProduct=/torte|kuchen|\b(?:sacher|esterházy|esterhazy)\b/i;
+ const marketing=/newsletter|werbeaktion|marketing.tipps|suchmaschinenoptimierung|wpforms.*(?:zusammenfassung|summary)/i.test(subject);
+ const inquiryLike=!marketing&&!/^\s*(?:(?:re|aw|wg|fw|fwd)\s*:|KI-KONTROLLE\b|Wir haben die Anfrage erhalten\s*$)/i.test(subject)
+  &&(/anfrage|torte|hochzeit|bestellung|kuchen|angebot|geburtstag|feier/i.test(subject)
+   ||cakeProduct.test(subject+" "+currentBody)&&/bestell|abhol|anfrag|hätt[eä]|haette|möchte|moechte|personen|portionen/i.test(currentBody));
  if(inquiryLike&&!invoiceLike&&!automated&&/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(senderAddress)&&!senderAddress.endsWith("@judithwalli.at")){
   const from=Deno.env.get("JUDITH_MAIL_FROM");
   if(from){
@@ -138,7 +150,7 @@ Deno.serve(async(req)=>{
     let acknowledgementHtml="<!doctype html><html lang=\"de\"><head><meta charset=\"UTF-8\"><meta name=\"viewport\" content=\"width=device-width, initial-scale=1\"></head><body style=\"margin:0;background:#ffffff;font-family:Arial,sans-serif;color:#444444\"><table role=\"presentation\" width=\"100%\" cellspacing=\"0\" cellpadding=\"0\"><tr><td align=\"center\" style=\"padding:16px\"><table role=\"presentation\" width=\"100%\" cellspacing=\"0\" cellpadding=\"0\" style=\"max-width:600px;border:8px solid #f7dce2;border-radius:20px;background:#ffffff\"><tr><td align=\"center\" style=\"padding:28px 18px\"><img src=\"https://judithwalli.at/wp-content/uploads/2019/09/judithunddietorten300px-300x300.png\" width=\"120\" height=\"120\" alt=\"Judith und die Torten\" style=\"display:block;margin:0 auto;border:0\"><p style=\"font-size:11px;letter-spacing:2px;color:#ae6879;margin:20px 0\">MEISTERKONDITOREI · BADEN BEI WIEN</p><div style=\"border-top:1px solid #e9b9c4\"></div><h1 style=\"font-size:23px;line-height:1.35;color:#a84f66;margin:26px 0 20px\">Vielen lieben Dank für die Anfrage!</h1><p style=\"font-size:16px;line-height:1.65\">Wir freuen uns sehr über das Interesse an unseren handgefertigten Produkten.</p><p style=\"font-size:16px;line-height:1.65\">Die Anfrage ist gut bei uns angekommen.<br>Wir melden uns so bald wie möglich persönlich zurück.</p><p style=\"font-size:16px;line-height:1.65;margin:26px 0\">Ganz liebe Grüße aus der Backstube<br><strong style=\"font-style:italic;color:#a84f66\">Judith Walli &amp; Team</strong></p><div style=\"border-top:1px solid #e9b9c4\"></div><p style=\"font-size:14px;line-height:1.8;margin:20px 0 0\"><a style=\"color:#a84f66\" href=\"tel:+432252266066\">02252 266066</a><br><a style=\"color:#a84f66\" href=\"mailto:office@judithwalli.at\">office@judithwalli.at</a><br><a style=\"color:#a84f66\" href=\"https://www.judithwalli.at/\">www.judithwalli.at</a></p></td></tr></table></td></tr></table></body></html>";
     if(askPhone){acknowledgement=acknowledgement.replace("\n\nGanz liebe Grüße","\n\nDamit wir die Tortenwünsche auch persönlich besprechen können, bitten wir noch um Bekanntgabe einer Telefonnummer.\n\nGanz liebe Grüße");acknowledgementHtml=acknowledgementHtml.replace('<p style="font-size:16px;line-height:1.65;margin:26px 0">Ganz liebe Grüße','<p style="font-size:16px;line-height:1.65">Damit wir die Tortenwünsche auch persönlich besprechen können, bitten wir noch um Bekanntgabe einer Telefonnummer.</p><p style="font-size:16px;line-height:1.65;margin:26px 0">Ganz liebe Grüße')}
     // Ask only for missing cake inquiry details; never quote prices or confirm availability.
-    const cakeInquiry=/torte|hochzeit|kuchen|geburtstag/i.test(subject+" "+body);
+    const cakeInquiry=cakeProduct.test(subject+" "+currentBody)||/hochzeit|geburtstag/i.test(subject+" "+currentBody);
     const parseRequestedDate=(input:string)=>{
      const source=input.toLowerCase();
      for(const m of source.matchAll(/\b(\d{6}|\d{8})\b/g)){const raw=m[1],day=+raw.slice(0,2),month=+raw.slice(2,4),year=raw.length===6?2000+ +raw.slice(4,6):+raw.slice(4,8);const d=new Date(Date.UTC(year,month-1,day));if(d.getUTCFullYear()===year&&d.getUTCMonth()===month-1&&d.getUTCDate()===day)return d.toLocaleDateString("de-AT",{day:"2-digit",month:"2-digit",year:"numeric",timeZone:"UTC"});}
@@ -151,16 +163,16 @@ Deno.serve(async(req)=>{
      if(questions.length){const extra=questions.join(" ");acknowledgement=acknowledgement.replace("\n\nGanz liebe Grüße","\n\n"+extra+"\n\nGanz liebe Grüße");acknowledgementHtml=acknowledgementHtml.replace('<p style="font-size:16px;line-height:1.65;margin:26px 0">Ganz liebe Grüße','<p style="font-size:16px;line-height:1.65">'+extra+'</p><p style="font-size:16px;line-height:1.65;margin:26px 0">Ganz liebe Grüße')}
     }
 
+    const cleanBody=currentBody.replace(/https?:\/\/[^\s]+/g," ");
+    const senderName=(sender.match(/^\s*([^<]+?)\s*<[^<>]+>\s*$/)?.[1]||"").replace(/^["']|["']$/g,"").trim();
+    const signatureName=(cleanBody.match(/(?:Liebe Grüße|Viele Grüße|Mit freundlichen Grüßen|Liebe Grüsse|Ganz liebe Grüße)[,\s\S]{0,100}?\n\s*([A-ZÄÖÜ][^\n]{1,50})\s*$/i)||[])[1]||"";
+    const senderLocalPart=senderAddress.split("@")[0].toLowerCase();
+    const genericMailbox=/^(office|info|kontakt|contact|mail|post|service|support|admin|buchhaltung|bestellung|sekretariat)$/i.test(senderLocalPart);
+    const trustedSenderName=genericMailbox||/^judith walli$/i.test(senderName)?"":senderName;
+    const customerName=signatureName||trustedSenderName;
+    const phoneMatch=extractPhone(cleanBody);
     if(cakeInquiry){
      const esc=(x)=>String(x||"").replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
-     const cleanBody=body.replace(/https?:\/\/[^\s]+/g," ");
-     const senderName=(sender.match(/^\s*([^<]+?)\s*<[^<>]+>\s*$/)?.[1]||"").replace(/^["']|["']$/g,"").trim();
-     const signatureName=(cleanBody.match(/(?:Liebe Grüße|Viele Grüße|Mit freundlichen Grüßen|Liebe Grüsse|Ganz liebe Grüße)[,\s\S]{0,100}?\n\s*([A-ZÄÖÜ][^\n]{1,50})\s*$/i)||[])[1]||"";
-     const senderLocalPart=senderAddress.split("@")[0].toLowerCase();
-     const genericMailbox=/^(office|info|kontakt|contact|mail|post|service|support|admin|buchhaltung|bestellung|sekretariat)$/i.test(senderLocalPart);
-     const trustedSenderName=genericMailbox||/^judith walli$/i.test(senderName)?"":senderName;
-     const customerName=signatureName||trustedSenderName;
-     const phoneMatch=extractPhone(cleanBody);
      const dateValue=parseRequestedDate(subject+" "+body);
      const peopleMatch=(subject+" "+body).match(/\b(\d{1,3})\s*(personen|person|pax|gäste|stücke|portionen|kinder|erwachsene)\b/i);
      const colorMatch=(subject+" "+body).match(/\b(rosa|pink|weiß|weiss|rot|blau|grün|gruen|gelb|lila|violett|gold|silber|schwarz)\b/i);
@@ -196,7 +208,7 @@ Deno.serve(async(req)=>{
      // Internal control copy: only after successful customer acknowledgement.
      if(sent.ok&&cakeInquiry){
       try{
-       const controlText="Neue Tortenanfrage – automatische Kundenantwort versendet.\n\nKundenname: "+(customerName||"Nicht angegeben")+"\nKunden-E-Mail: "+senderAddress+"\nTelefonnummer: "+(phoneMatch?.[1]?.trim()||(phoneKnown?"Vorhanden – bitte Originalnachricht prüfen":askPhone?"Fehlt – nachgefragt":"Noch zu prüfen"))+"\nBetreff: "+subject+"\n\nOriginalnachricht:\n"+body.slice(0,20000)+"\n\nVersendete Kundenantwort:\n"+acknowledgement+"\n\nAufgabe: Termin und Tortenwunsch prüfen. Keine Bestellung bestätigt.";
+       const controlText="Neue Tortenanfrage – automatische Kundenantwort versendet.\n\nKundenname: "+(customerName||"Nicht angegeben")+"\nKunden-E-Mail: "+senderAddress+"\nTelefonnummer: "+(phoneMatch?.trim()||(phoneKnown?"Vorhanden – bitte Originalnachricht prüfen":askPhone?"Fehlt – nachgefragt":"Noch zu prüfen"))+"\nBetreff: "+subject+"\n\nOriginalnachricht:\n"+body.slice(0,20000)+"\n\nVersendete Kundenantwort:\n"+acknowledgement+"\n\nAufgabe: Termin und Tortenwunsch prüfen. Keine Bestellung bestätigt.";
        const controlEsc=(x:string)=>String(x||"").replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
        const controlName=customerName||"Nicht angegeben";
        const controlDate=parseRequestedDate(subject+" "+body)||"Offen";
@@ -205,7 +217,7 @@ Deno.serve(async(req)=>{
        const controlCakeMatch=(subject+" "+body).match(/\b(batman|spiderman|einhor[nr]|paw\s*patrol)\s*(?:-\s*)?torte\b/i)|| (subject+" "+body).match(/\b(sponsion(?:sfeier)?|matura|promotion|hochzeit|geburtstag|taufe|kommunion|firmung)\b/i)|| (subject+" "+body).match(/\b(hochzeitstorte|geburtstagstorte|sachertorte|tauftorte|kommunionstorte|firmungstorte|motivtorte|torte)\b/i);
        const controlCake=controlCakeMatch?.[0]||"Bitte prüfen";
        const controlFlavor=(subject+" "+body).match(/\b(sacher(?:torte)?|schokolade|vanille|erdbeer(?:e)?|himbeer(?:e)?|zitrone|mohn|nuss|haselnuss|marille|apfel|topfen)\b/i)?.[0]||"Offen";
-       const controlPhone=phoneMatch?.[1]?.trim()||(phoneKnown?"Vorhanden – Originalnachricht/Kundenstamm prüfen":askPhone?"Fehlt – beim Kunden nachgefragt":"Noch zu prüfen");
+       const controlPhone=phoneMatch?.trim()||(phoneKnown?"Vorhanden – Originalnachricht/Kundenstamm prüfen":askPhone?"Fehlt – beim Kunden nachgefragt":"Noch zu prüfen");
        const cell=(label,value)=>'<tr><td style="padding:9px 10px;border-bottom:1px solid #f1dce2;color:#75545d;width:38%;vertical-align:top">'+controlEsc(label)+'</td><td style="padding:9px 10px;border-bottom:1px solid #f1dce2;color:#44383b">'+controlEsc(value)+'</td></tr>';
        const controlRows=cell("Kundenname",controlName)+cell("Kunden-E-Mail",senderAddress)+cell("Telefonnummer",controlPhone)+cell("Abholdatum",controlDate)+cell("Tortenwunsch",controlCake)+cell("Farbe",controlColor)+cell("Geschmack",controlFlavor)+cell("Personenanzahl",controlPeople);
        const controlHtml='<!doctype html><html lang="de"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1"></head><body style="margin:0;background:#fff;font-family:Arial,sans-serif;color:#444"><table role="presentation" width="100%" cellspacing="0" cellpadding="0"><tr><td align="center" style="padding:16px"><table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="max-width:650px;border:8px solid #f7dce2;border-radius:20px;background:#fff"><tr><td align="center" style="padding:28px 20px"><img src="https://judithwalli.at/wp-content/uploads/2019/09/judithunddietorten300px-300x300.png" width="120" height="120" alt="Judith und die Torten" style="display:block;border:0;margin:0 auto"><p style="font-size:11px;letter-spacing:2px;color:#ae6879;margin:20px 0">MEISTERKONDITOREI · BADEN BEI WIEN</p><div style="border-top:1px solid #e9b9c4"></div><h1 style="font-size:22px;color:#a84f66;margin:25px 0 10px">Neue Tortenanfrage</h1><p style="display:inline-block;background:#fcf1f5;border:1px solid #efd5dd;border-radius:6px;padding:9px 14px;color:#a84f66;font-weight:bold">KI-KONTROLLE · BITTE BEARBEITEN</p><p style="font-size:15px;line-height:1.6">Die automatische Kundenantwort wurde versendet. Bitte Anfrage prüfen und persönlich weiterbearbeiten.</p><table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="border-collapse:collapse;background:#fcf1f5;border:1px solid #efd5dd"><tr><td colspan="2" style="padding:13px 10px;color:#a84f66;font-weight:bold;font-size:17px">Kundendaten & Tortenwunsch</td></tr>'+controlRows+'</table><h2 style="font-size:17px;color:#a84f66;text-align:left;margin:24px 0 8px">Versendete Kundenantwort</h2><div style="white-space:pre-wrap;text-align:left;background:#fcf1f5;border:1px solid #efd5dd;border-radius:8px;padding:14px;font-size:14px;line-height:1.55">controlEsc(acknowledgement)</div><h2 style="font-size:17px;color:#a84f66;text-align:left;margin:24px 0 8px">Originalnachricht</h2><div style="white-space:pre-wrap;text-align:left;background:#fafafa;border:1px solid #eee;border-radius:8px;padding:14px;font-size:14px;line-height:1.55">'+controlEsc(body.slice(0,12000))+'</div><p style="font-size:14px;line-height:1.6;text-align:left;margin-top:20px"><strong>Aufgabe:</strong> Abholdatum, Verfügbarkeit und Tortenwunsch prüfen. Fehlende Angaben beim Kunden erfragen. Keine Bestellung oder Preiszusage bestätigt.</p><div style="border-top:1px solid #e9b9c4;margin-top:22px"></div><p style="font-size:13px;line-height:1.8;color:#a84f66">Judith Walli & Team<br>02252 266066 · office@judithwalli.at<br>www.judithwalli.at</p></td></tr></table></td></tr></table></body></html>';
