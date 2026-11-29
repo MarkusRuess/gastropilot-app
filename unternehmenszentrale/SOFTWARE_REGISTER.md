@@ -7,7 +7,7 @@ Verbindliche Nutzervorgabe: bestehende Infrastruktur zuerst; keine Zusatzkosten,
 | MarkItDown | Dokumente | 0.1.9, lxml 6.1.3, PR 242, CI 46247780868; Python-Produktivhost offen |
 | Firecrawl | Website-Analyse | Lizenz, lokaler Betrieb und Ressourcenbedarf prüfen |
 | Composio | Ergänzende Social-, Mail- und Kalender-Schnittstellen | [Issue #239](https://github.com/MarkusRuess/gastropilot-app/issues/239), MIT, SDK Node 22+/Python 3.11+; lokaler mandantengetrennter, kostenloser **Policy-Adapter** und CLI-Tests als PR geplant; echte SDK-/OAuth-Integration mangels autorisiertem Konto, DPA-Nachweis und Aufruf-/Kostensperre **blockiert**. Direkte MCP bevorzugen. |
-| Hermes Agent | Automatisierung | Projektidentität, Lizenz, Ausführungsumgebung prüfen |
+| Hermes Agent | Automatisierung | Offizielles Projekt `NousResearch/hermes-agent`, MIT-Lizenz verifiziert (29.11.). Kein VPS im verbundenen Hostinger-Konto (Abfrage lieferte `[]`); Agent-Laufzeit und verlässliche kostenfreie Modellanbindung nicht nachgewiesen. Keine Installation oder produktive Agent-Ausführung; bestehende GitHub Actions/Automations weiter nutzen. |
 | Remotion | Video | Lizenz insbesondere kommerzielle Nutzung prüfen |
 | Claude Code | Codeprüfung | Kosten und vorhandene Alternativen prüfen |
 | Obsidian | Wissen | Redundanz zu geschützter Wissensdatenbank prüfen |
