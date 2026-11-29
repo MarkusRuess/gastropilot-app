@@ -5,6 +5,7 @@ export default defineConfig({
  use: { trace: 'retain-on-failure', screenshot: 'only-on-failure', video: 'off' },
  projects: [
   { name: 'desktop', use: { ...devices['Desktop Chrome'] } },
-  { name: 'mobile', use: { ...devices['iPhone 13'], browserName: 'chromium' } }
+  { name: 'mobile', use: { ...devices['iPhone 13'], browserName: 'chromium' } },
+  { name: 'webkit', use: { ...devices['iPhone 13'], browserName: 'webkit' } }
  ]
 });

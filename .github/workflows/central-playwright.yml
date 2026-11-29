@@ -1,27 +1,20 @@
 name: Central Playwright QA
 on:
+  workflow_call:
   workflow_dispatch:
   pull_request:
-    paths:
-      - 'qa/playwright/**'
-      - '.github/workflows/central-playwright.yml'
+    branches: [main]
 permissions:
   contents: read
 jobs:
   browser-smoke:
     runs-on: ubuntu-24.04
-    timeout-minutes: 15
+    container:
+      image: mcr.microsoft.com/playwright:v1.58.2-noble@sha256:6446946a1d9fd62d9ae501312a2d76a43ee688542b21622056a372959b65d63d
+    timeout-minutes: 10
     defaults:
       run:
         working-directory: qa/playwright
-    env:
-      QA_URL_JUDITH: ${{ vars.QA_URL_JUDITH }}
-      QA_URL_FRIEDRICH: ${{ vars.QA_URL_FRIEDRICH }}
-      QA_URL_MARKUS: ${{ vars.QA_URL_MARKUS }}
-      QA_URL_GENUSSWELT: ${{ vars.QA_URL_GENUSSWELT }}
-      QA_URL_GASTROPILOT: ${{ vars.QA_URL_GASTROPILOT }}
-      QA_URL_JUDITH_AI: ${{ vars.QA_URL_JUDITH_AI }}
-      QA_URL_SOCIAL: ${{ vars.QA_URL_SOCIAL }}
     steps:
       - uses: actions/checkout@v4
         with:
@@ -29,12 +22,11 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
-      - run: npm install --no-audit --no-fund
-      - run: npx playwright install --with-deps chromium
-      - run: npm test
+      - run: npm ci --no-audit --no-fund
+      - run: npm run test:app
       - if: failure()
         uses: actions/upload-artifact@v4
         with:
-          name: playwright-failures
+          name: playwright-app-failures
           path: qa/playwright/test-report/
           retention-days: 3
