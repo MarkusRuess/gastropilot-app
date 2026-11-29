@@ -2,9 +2,7 @@ name: Central Playwright QA
 on:
   workflow_dispatch:
   pull_request:
-    paths:
-      - 'qa/playwright/**'
-      - '.github/workflows/central-playwright.yml'
+    branches: [main]
 permissions:
   contents: read
 jobs:
@@ -30,7 +28,7 @@ jobs:
         with:
           node-version: '22'
       - run: npm install --no-audit --no-fund
-      - run: npx playwright install --with-deps chromium
+      - run: npx playwright install --with-deps chromium webkit
       - run: npm test
       - if: failure()
         uses: actions/upload-artifact@v4
