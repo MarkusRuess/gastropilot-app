@@ -420,7 +420,10 @@ document.getElementById('load-inbox').addEventListener('click',async()=>{
    if((/druck\.at|kundencenter@druck\.at/.test(sender)||/druck\.at/.test(subject))&&/verschiebung|liefertermin|auftragsbestätigung|produktionsverzögerung|fertigstellung/.test(text.slice(0,2000)))return 'unclear';
    const salesSubject=/torte|hochzeit|geburtstag|cake.?pop|keks|weihnachtskeks|praline|petit.four|brötchen|baguette|catering|dessert|mehlspeise|zuckerpapier|lieferung|anlieferung|abholung|angebot|bestell|anfrage|wunschtermin|auftrag|preisvorschlag|firmenfeier/.test(subject);
    const salesBody=/torte|cake.?pop|keks|praline|brötchen|catering|zuckerpapier|wunschtermin|anlieferung|abholtermin|hochzeit|geburtstag|gäste|bestellmenge|stückzahl|preisvorschlag/.test(body);
-   const salesConversation=website||salesSubject||reply&&salesBody;
+   const currentBody=body.split(/\r?\n(?:\s*>|am .{5,120} schrieb|on .{5,120} wrote|von:|from:|-----original message-----)/i)[0];
+   const shortCakeOrder=/\b(?:sacher|esterházy|esterhazy)\b/.test(subject+' '+currentBody)
+    &&/bestell|abhol|anfrag|hätt[eä]|haette|möchte|moechte|personen|portionen/.test(currentBody);
+   const salesConversation=website||salesSubject||reply&&salesBody||shortCakeOrder;
    const invoiceSubject=/rechnung|invoice|gutschrift|mahnung|zahlungserinnerung|zahlungsavis|faktura/.test(subject);
    if(invoiceSubject&&!salesConversation)return 'invoices';
    // Marketers may mention cakes or Judith; marketing intent takes precedence unless it is an actual reply/form.
