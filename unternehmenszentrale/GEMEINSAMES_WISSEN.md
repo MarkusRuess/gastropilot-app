@@ -49,3 +49,10 @@ Stand: 27.11.2026. Dies ist ein **lesbarer Auszug** aus der geschützten Zentral
 - Bestehende Suite `qa/playwright/` und Workflow `.github/workflows/central-playwright.yml` aus PR #240 bei jedem neuen Projekt zuerst prüfen und wiederverwenden.
 - Nachweis: CI-Lauf 46246571095, 14 bestanden, 16 übersprungen; vier öffentliche Websites, Desktop und mobile Chromium-Emulation. Ubuntu 24.04 statt ubuntu-latest verwenden (Installationsfehler unter 26.04).
 - PR #241 erweitert WebKit und PR-Abdeckung; Erfolg und Merge separat prüfen. App-URLs, isolierte Testkonten, Pflichtstatuscheck und echte iPhone-Kamera bleiben offen. Keine vollständige Freigabe aus Smoke-Tests ableiten.
+
+## Zentraler Dokumentkonverter – 29.11.2026
+
+- Wiederverwendbare, lokale Microsoft-MarkItDown-Integration auf Branch `feature/central-markitdown`: `unternehmenszentrale/markitdown/worker.py`, Einstieg über vorhandenes `uz-cli document` statt zweiten Befehlssystems.
+- Vorhandene `bank-import.js`, `analyze-receipt`, `judith-mail-invoice` und ihre OCR-, Buchungs- und Duplikatregeln bleiben unverändert. PDF, Word, Excel, CSV und weitere Office-/Textformate können in Markdown konvertiert werden, sobald ein autorisierter Python-Worker installiert ist.
+- Datenschutzstandard: nur lokaler Tenant-Inbox/Outbox-Pfad, kein fremder Mandantenpfad, keine URL-Konvertierung, Plugins und kostenpflichtige KI deaktiviert; Ausgaben sind immer `import_allowed=false` und vor Zahlen-/Tabellenübernahme prüfpflichtig.
+- **Nachweisstatus:** Code und synthetischer GitHub-CI-Test eingerichtet; tatsächliche Testergebnisse, Installation auf Produktivhost, App-Anbindung, echte Kontentrennung und Live-OCR-Fallback sind separat zu prüfen. Diesen Stand nicht als fertige Live-Integration ausgeben.

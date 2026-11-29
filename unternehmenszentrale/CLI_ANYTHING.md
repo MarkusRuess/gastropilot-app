@@ -53,3 +53,13 @@ Der CLI-Harness führt ausschließlich drei im Code festgelegte, synthetische No
 ## Nächster konkreter Einsatz
 
 Der hier implementierte Prüf-Harness kann bereits drei Projekte ohne Work testen. Bei einer weiteren nachgewiesenen Lücke der vorhandenen MCP-Schnittstellen einen einzelnen zusätzlichen Befehl mit minimalem Umfang auf eigenem PR entwickeln und testen. Kein generischer Vollzugriff auf die Unternehmen.
+
+## Wiederverwendung des Microsoft-MarkItDown-Adapters (29.11.2026)
+
+Die bestehende `uz-cli` bekommt den Unterbefehl `document`; es wird **kein zweites** CLI-System angelegt. Beispiel auf autorisiertem Python-Host mit installierter `unternehmenszentrale/markitdown/requirements.txt`:
+
+```bash
+uz-cli --json document --workspace /private/documents --tenant judith --input rechnung.pdf
+```
+
+Der Aufruf ist ausschließlich ein sicherheitsbeschränkter, kostenfreier **Konvertierungsschritt**. Er ersetzt keine Authentifizierung, keine OCR und keine fachliche Rechnungsprüfung. Produktionsanbindung siehe `markitdown/README.md`. Keine Datenbankbuchung oder Übernahme aus Markdown.
