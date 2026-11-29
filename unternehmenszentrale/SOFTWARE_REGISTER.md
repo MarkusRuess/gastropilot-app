@@ -11,7 +11,7 @@ Verbindliche Nutzervorgabe: bestehende Infrastruktur zuerst; keine Zusatzkosten,
 | Remotion | Video | Upstream-Lizenz: kostenlose kommerzielle Nutzung für Einzelpersonen und Unternehmen bis 3 Mitarbeiter; keine gruppenweite kostenlose Berechtigung nachgewiesen. Nicht installiert. |
 | Claude Code | Codeprüfung | Offizielles Repository anthropics/claude-code geprüft; kein autorisierter kostenloser Modellzugang nachgewiesen. Nicht installiert. |
 | Obsidian | Wissen | Zurückgestellt wegen funktionaler Redundanz zu GitHub und geschütztem Supabase-Wissen; keine Installation. |
-| Prompts.chat | Promptbibliothek | Upstream f/prompts.chat LICENSE geprüft: MIT für Code, CC0 für Prompt-Daten. Bestehende Wissensbibliothek bevorzugen; kein zusätzlicher Webdienst installiert. |
+| Prompts.chat | Promptbibliothek | Vier eigene CC0-Vorlagen in main (PR #244), CI 46250629912 erfolgreich; Supabase synchronisiert. Kein externer Prompts.chat-Dienst installiert. |
 | Perplexity | Recherche | Bestehende Recherche bevorzugen; kein kostenfreier automatisierter API-Zugang nachgewiesen. Nicht installiert. |
 | JARVIS OS | Systemintegration | Eindeutige Projektidentität fehlt; keine Installation. |
 | Firecracker | Isolation | Apache-2.0; Linux/KVM oder geeignete Nitro-Umgebung erforderlich; kein autorisierter Host nachgewiesen. Nicht installiert. |
