@@ -9,6 +9,8 @@ permissions:
 jobs:
   browser-smoke:
     runs-on: ubuntu-24.04
+    container:
+      image: mcr.microsoft.com/playwright:v1.58.2-noble@sha256:6446946a1d9fd62d9ae501312a2d76a43ee688542b21622056a372959b65d63d
     timeout-minutes: 10
     defaults:
       run:
@@ -21,7 +23,6 @@ jobs:
         with:
           node-version: '22'
       - run: npm ci --no-audit --no-fund
-      - run: npx playwright install --with-deps chromium webkit
       - run: npm run test:app
       - if: failure()
         uses: actions/upload-artifact@v4
