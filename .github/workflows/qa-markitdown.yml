@@ -1,0 +1,25 @@
+name: Central MarkItDown offline checks
+on:
+  pull_request:
+    paths:
+      - 'unternehmenszentrale/markitdown/**'
+      - '.github/workflows/qa-markitdown.yml'
+      - 'unternehmenszentrale/cli-anything/enterprise_cli.py'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  conversion:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Install pinned Microsoft MarkItDown and offline format handlers
+        run: python -m pip install -r unternehmenszentrale/markitdown/requirements.txt
+      - name: Test real conversion using synthetic documents only
+        run: python -m unittest discover -s unternehmenszentrale/markitdown -p 'test_*.py' -v
