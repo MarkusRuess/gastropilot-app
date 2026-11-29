@@ -4,8 +4,8 @@ import { fileURLToPath } from 'node:url';
 const origin = 'http://gastropilot.test';
 const root = fileURLToPath(new URL('../../../', import.meta.url));
 const entrypoints = [
-  { path: '/index.html', heading: 'GastroPilot', protectedView: '#businessHome' },
-  { path: '/unternehmenszentrale/index.html', heading: 'KI Unternehmenszentrale · Wissensdatenbank', protectedView: '#app' },
+  { path: '/index.html', heading: 'GastroPilot', shell: '#login', protectedView: '#businessHome' },
+  { path: '/unternehmenszentrale/index.html', heading: 'KI Unternehmenszentrale · Wissensdatenbank', auth: '#login', protectedView: '#app' },
   { path: '/judith-ai/login.html', heading: 'Judith AI' },
 ];
 
@@ -30,13 +30,13 @@ test.beforeEach(async ({ page }) => {
   });
 });
 
-for (const { path, heading, protectedView } of entrypoints) {
+for (const { path, heading, shell, auth, protectedView } of entrypoints) {
   test(`@smoke renders signed-out app shell: ${heading}`, async ({ page }) => {
     const response = await page.goto(origin + path);
     expect(response?.status()).toBe(200);
-    await expect(page.getByRole('heading', { name: heading, exact: true })).toBeVisible();
-    await expect(page.locator('input[autocomplete="username"]')).toBeVisible();
-    await expect(page.locator('input[autocomplete="current-password"]')).toBeVisible();
+    await expect((shell ? page.locator(shell) : page).getByRole('heading', { name: heading, exact: true })).toBeVisible();
+    await expect((shell || auth ? page.locator(shell || auth) : page).locator('input[autocomplete="username"]')).toBeVisible();
+    await expect((shell || auth ? page.locator(shell || auth) : page).locator('input[autocomplete="current-password"]')).toBeVisible();
     if (protectedView) await expect(page.locator(protectedView)).toBeHidden();
   });
 }
