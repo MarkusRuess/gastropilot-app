@@ -4,7 +4,9 @@
   "type": "module",
   "scripts": {
     "test": "playwright test",
-    "test:smoke": "playwright test --grep @smoke"
+    "test:smoke": "playwright test --grep @smoke",
+    "test:app": "playwright test app-smoke.spec.mjs",
+    "test:public": "playwright test public-smoke.spec.mjs --workers=1"
   },
   "devDependencies": {
     "@playwright/test": "1.58.2"

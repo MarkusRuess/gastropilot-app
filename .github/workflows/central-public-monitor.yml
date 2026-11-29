@@ -1,0 +1,41 @@
+name: Public website browser monitor
+on:
+  schedule:
+    - cron: '40 6 * * *'
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: central-public-monitor
+  cancel-in-progress: false
+jobs:
+  browser-live:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    defaults:
+      run:
+        working-directory: qa/playwright
+    env:
+      QA_URL_JUDITH: ${{ vars.QA_URL_JUDITH }}
+      QA_URL_FRIEDRICH: ${{ vars.QA_URL_FRIEDRICH }}
+      QA_URL_MARKUS: ${{ vars.QA_URL_MARKUS }}
+      QA_URL_GENUSSWELT: ${{ vars.QA_URL_GENUSSWELT }}
+      QA_URL_GASTROPILOT: ${{ vars.QA_URL_GASTROPILOT }}
+      QA_URL_JUDITH_AI: ${{ vars.QA_URL_JUDITH_AI }}
+      QA_URL_SOCIAL: ${{ vars.QA_URL_SOCIAL }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: npm ci --no-audit --no-fund
+      - run: npx playwright install --with-deps chromium webkit
+      - run: npm run test:public
+      - if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: playwright-public-failures
+          path: qa/playwright/test-report/
+          retention-days: 3

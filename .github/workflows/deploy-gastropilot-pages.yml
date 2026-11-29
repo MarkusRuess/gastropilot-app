@@ -11,7 +11,12 @@ concurrency:
   group: pages
   cancel-in-progress: true
 jobs:
+  browser-check:
+    permissions:
+      contents: read
+    uses: ./.github/workflows/central-playwright.yml
   deploy:
+    needs: browser-check
     environment:
       name: github-pages
       url: ${{ steps.deployment.outputs.page_url }}
