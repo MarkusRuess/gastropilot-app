@@ -795,6 +795,16 @@ import {renderBusinessOverview,loadPersonnelAverage,JUDITH_PERSONNEL_REFERENCE,S
 const db=createClient('https://sjnwfwcpgwsavygewwzb.supabase.co','sb_publishable__tucXG-IQGUhibMqMSUzCw_5RnH_sbQ');
 let BID=null,authorizedBusinesses=[],switchingBusiness=false;const E=id=>document.getElementById(id),N=v=>v==null||v===''?null:Number(v),EUR=v=>v==null||!Number.isFinite(v)?'–':new Intl.NumberFormat('de-AT',{style:'currency',currency:'EUR'}).format(v),D=v=>v?.split('-').reverse().join('.')||'–';
 let user=null,busy=false,selected=null,queue=[];
+const uploadDrafts=new Map();
+function resetUploadPanel(files=[]){
+ queue=files;
+ E('cameraInput').value='';
+ E('fileInput').value='';
+ E('uploadStatus').textContent='';
+ E('review').replaceChildren();
+ E('uploadReceipts').replaceChildren();
+ drawQueue();
+}
 function renderTopBusinessNav(){
  const host=E('gpHeaderSwitch');host.replaceChildren();
  if(!user||!authorizedBusinesses.length){host.classList.add('hidden');return;}
@@ -2697,14 +2707,16 @@ async function loadRecentUploads(){
    const retry=document.createElement('button');retry.type='button';retry.textContent='Dieses Foto jetzt auslesen';retry.disabled=busy;
    retry.onclick=async()=>{
     if(busy)return;
-    retry.disabled=true;
+    if(queue.length){E('uploadStatus').textContent='Bitte zuerst die aktuelle Fotoauswahl verarbeiten oder leeren.';return;}
+    busy=true;retry.disabled=true;drawQueue();
+    let file;
     try{
-     const {data:blob,error:downloadError}=await db.storage.from('invoice-originals').download(row.storage_path);
+     const {data:blob,error:downloadError}=await withTimeout(db.storage.from('invoice-originals').download(row.storage_path),30000,'Archivfoto konnte nicht rechtzeitig geladen werden.');
      if(downloadError||!blob)throw downloadError||Error('Gesichertes Foto nicht verfügbar.');
-     const file=new File([blob],meta.original_name||'Originalfoto.jpg',{type:blob.type||'image/png'});
-     queue=[file];drawQueue();await process();
+     file=new File([blob],meta.original_name||'Originalfoto.jpg',{type:blob.type||'image/png'});
     }catch(error){E('uploadStatus').textContent='Foto konnte nicht erneut gelesen werden: '+await uploadFailureMessage(error);}
-    finally{retry.disabled=false;}
+    finally{busy=false;retry.disabled=false;drawQueue();}
+    if(file){queueFiles([file]);await process();}
    };
    left.append(retry);
   }
@@ -3003,11 +3015,24 @@ async function openBusiness(member){
  if(!authorizedBusinesses.some(x=>x.business_id===member.business_id))return;
  openingBusiness=true;
  try{
-  BID=member.business_id;localStorage.setItem(window.GastroPilotBusiness.key,BID);
+  if(BID!==member.business_id){
+   if(BID&&queue.length)uploadDrafts.set(BID,queue);
+   else if(BID)uploadDrafts.delete(BID);
+   BID=member.business_id;
+   resetUploadPanel(uploadDrafts.get(BID));
+   uploadDrafts.delete(BID);
+   archiveData=[];
+   E('allArchiveRows').replaceChildren();
+   E('archiveTotals').replaceChildren();
+   E('archiveState').textContent='';
+  }
+  localStorage.setItem(window.GastroPilotBusiness.key,BID);
   E('month').value=E('homeMonth').value;window.GastroPilotBusiness.render(authorizedBusinesses,BID);
   setBusinessHeader(member.businesses?.name);E('businessHome').classList.add('hidden');E('app').classList.remove('hidden');renderTopBusinessNav();
   showMobilePanel('monthlyReference');window.scrollTo(0,0);
-  await refresh();await loadWholeArchive();await loadRecentUploads();
+  await refresh();
+  void loadWholeArchive();
+  void loadRecentUploads().catch(error=>console.warn('Uploadbestätigungen konnten nicht geladen werden',error));
  }catch(error){E('businessSwitchStatus').textContent='Betrieb konnte nicht geladen werden: '+error.message;}
  finally{openingBusiness=false;/* Never start OCR or archive recovery while opening the business dashboard. Saved originals remain available through the explicit retry button. */}
 }
@@ -3034,7 +3059,7 @@ const retryButton=document.createElement('button');retryButton.type='button';ret
 const cardTables=()=>{document.querySelectorAll('#app table').forEach(table=>{const labels=[...table.querySelectorAll('thead th')].map(x=>x.textContent.trim());table.querySelectorAll('tbody tr').forEach(tr=>{[...tr.children].forEach((td,i)=>{if(!td.dataset.label)td.dataset.label=labels[i]||'';});});});};
 const cardObserver=new MutationObserver(cardTables);
 document.querySelectorAll('#app tbody').forEach(el=>cardObserver.observe(el,{childList:true,subtree:true}));
-cardTables();E('gpHeaderHome').onclick=()=>{if(user)void showHome()};E('backHome').onclick=showHome;E('homeMonth').onchange=showHome;function shiftHomeMonth(delta){const value=E('homeMonth').value;if(!/^\d{4}-\d{2}$/.test(value))return;const [year,month]=value.split('-').map(Number);const next=new Date(Date.UTC(year,month-1+delta,1)).toISOString().slice(0,7);if(next>new Date().toLocaleDateString('sv-SE',{timeZone:'Europe/Vienna'}).slice(0,7))return;E('homeMonth').value=next;void showHome();}E('homeMonthPrev').onclick=()=>shiftHomeMonth(-1);E('homeMonthNext').onclick=()=>shiftHomeMonth(1);const signOut=async()=>{await db.auth.signOut();user=null;authorizedBusinesses=[];sessionStorage.removeItem('gastropilot-open-business');E('app').classList.add('hidden');E('businessHome').classList.add('hidden');E('login').classList.remove('hidden');renderTopBusinessNav();};E('homeLogout').onclick=signOut;E('refresh').onclick=async()=>{await refresh();await loadWholeArchive();};E('month').onchange=()=>{monthSelectedDay=null;void refresh();};E('monthPrev').onclick=()=>moveOverviewMonth(-1);E('monthNext').onclick=()=>moveOverviewMonth(1);E('logout').onclick=signOut;enter().catch(e=>E('loginMsg').textContent='Anmeldung: '+e.message);
+cardTables();E('gpHeaderHome').onclick=()=>{if(user)void showHome()};E('backHome').onclick=showHome;E('homeMonth').onchange=showHome;function shiftHomeMonth(delta){const value=E('homeMonth').value;if(!/^\d{4}-\d{2}$/.test(value))return;const [year,month]=value.split('-').map(Number);const next=new Date(Date.UTC(year,month-1+delta,1)).toISOString().slice(0,7);if(next>new Date().toLocaleDateString('sv-SE',{timeZone:'Europe/Vienna'}).slice(0,7))return;E('homeMonth').value=next;void showHome();}E('homeMonthPrev').onclick=()=>shiftHomeMonth(-1);E('homeMonthNext').onclick=()=>shiftHomeMonth(1);const signOut=async()=>{if(busy)return;await db.auth.signOut();user=null;BID=null;uploadDrafts.clear();uploadArchiveDirty.clear();resetUploadPanel();authorizedBusinesses=[];sessionStorage.removeItem('gastropilot-open-business');E('app').classList.add('hidden');E('businessHome').classList.add('hidden');E('login').classList.remove('hidden');renderTopBusinessNav();};E('homeLogout').onclick=signOut;E('refresh').onclick=async()=>{await refresh();await loadWholeArchive();};E('month').onchange=()=>{monthSelectedDay=null;void refresh();};E('monthPrev').onclick=()=>moveOverviewMonth(-1);E('monthNext').onclick=()=>moveOverviewMonth(1);E('logout').onclick=signOut;enter().catch(e=>E('loginMsg').textContent='Anmeldung: '+e.message);
 let autoRefreshing=false;
 async function refreshVisibleDashboard(){if(!user||E('app').classList.contains('hidden')||document.hidden||busy||autoRefreshing)return;autoRefreshing=true;try{await refresh();}finally{autoRefreshing=false;}}
 // Daten werden beim Öffnen des Betriebs, beim Monatswechsel und über die manuelle Aktualisierung geladen.
