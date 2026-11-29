@@ -13,7 +13,7 @@ const key = Buffer.from('test-only-webhook-signing-key');
 const requestBody = JSON.stringify({type:'email.received', data:{email_id:'test-message'}});
 function request() {
   const id = 'fixture-event';
-  const timestamp = String(Math.floor(Date.now()/1000));
+  const timestamp = String(Math.floor(Date.parse('2026-11-29T14:01:00Z')/1000));
   const signature = createHmac('sha256',key).update(id+'.'+timestamp+'.'+requestBody).digest('base64');
   return new Request('https://local.invalid/inbound',{method:'POST',body:requestBody,headers:{
     'svix-id':id,'svix-timestamp':timestamp,'svix-signature':'v1,'+signature,
@@ -24,11 +24,11 @@ function fixture(message, enabled=false, options={}) {
   const env={
     RESEND_API_KEY:'test-key', RESEND_WEBHOOK_SECRET:'whsec_'+key.toString('base64'),
     SUPABASE_URL:'https://local.invalid', SUPABASE_SERVICE_ROLE_KEY:'test-service',
-    JUDITH_MAIL_FROM:'Test <test@example.invalid>', JUDITH_AUTOMATIC_MAIL_ENABLED:enabled?'true':undefined,
+    JUDITH_MAIL_FROM:'Test <test@example.invalid>', JUDITH_AUTOMATIC_MAIL_ENABLED:enabled?undefined:'false',
   };
   let handle;
   runInNewContext(source,{
-    TextEncoder, Date, URL, Request, Response, atob, btoa, crypto:webcrypto, console, setTimeout,
+    TextEncoder, Date:class extends Date{static now(){return Date.parse('2026-11-29T14:01:00Z');}}, URL, Request, Response, atob, btoa, crypto:webcrypto, console, setTimeout,
     Deno:{env:{get:key=>env[key]},serve: handler=>{handle=handler;}},
     createClient: ()=>({from(table){
       if(table==='judith_ai_mail_messages')return {
@@ -55,7 +55,7 @@ function fixture(message, enabled=false, options={}) {
       return {select:()=>({ilike:()=>({limit:async()=>({data:[]})})})};
     }}),
     async fetch(url, init) {
-      if(url==='https://api.resend.com/emails/receiving/test-message')return Response.json({from:'kunde@example.invalid',to:['test@example.invalid'],...message});
+      if(url==='https://api.resend.com/emails/receiving/test-message')return Response.json({from:'kunde@example.invalid',to:['test@example.invalid'],created_at:'2026-11-29T14:00:00Z',...message});
       if(url==='https://api.resend.com/emails/receiving/test-message/attachments')return Response.json({data:[]});
       assert.equal(url,'https://api.resend.com/emails');
       assert.equal(init.method,'POST');
@@ -68,7 +68,7 @@ function fixture(message, enabled=false, options={}) {
   return {handle, messages, ledger, sends};
 }
 const cake={subject:'Sacher',text:'Ich hätte gerne eine für 12 Personen und möchte sie abholen.'};
-test('The default intake saves the message and preserves the live sending pause', async()=>{
+test('The explicit pause stores messages without sending', async()=>{
   const f=fixture(cake);
   const result=await f.handle(request());
   assert.equal(result.status,200);
@@ -87,7 +87,10 @@ test('A short cake order is visible in sales and acknowledged exactly once on co
   assert.equal(customerSends.length,1);
   assert.equal(customerSends[0].key,'judith-ack-stored-document');
   assert.equal(f.ledger.values().next().value.status,'sent');
-  assert.equal(f.sends.filter(s=>s.key==='judith-control-stored-document').length,1);
+  assert.equal(f.sends.length,1);
+  assert.deepEqual(customerSends[0].body.bcc,['office@judithwalli.at']);
+  assert.match(customerSends[0].body.text,/Abholdatum: _+/);
+  assert.doesNotMatch(customerSends[0].body.text,/Personenanzahl: _+/);
 });
 for(const [label,message] of [
   ['cancellation',{subject:'Absage zur Hochzeitstorte',text:'Wir möchten stornieren.'}],
@@ -140,4 +143,13 @@ test('A reply that consists only of quoted text does not trigger a send',async()
   assert.equal((await f.handle(request())).status,200);
   assert.equal(f.messages.size,1);
   assert.equal(f.sends.length,0);
+});
+
+test('Pre-activation and undated mail are stored without sending',async()=>{
+  for(const created_at of ['2026-11-28T12:00:00Z',undefined]){
+    const f=fixture({...cake,created_at},true);
+    const result=await f.handle(request());
+    assert.equal((await result.json()).automatic_mail_skipped,true);
+    assert.equal(f.sends.length,0);
+  }
 });
