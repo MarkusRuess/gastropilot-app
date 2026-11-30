@@ -1,3 +1,6 @@
+## 2026-11-30 – Stundenumsätze Friedrich
+Betreiberfreigabe: vorhandener Stoßzeitenbereich zeigt 24 Monatsstunden, Summe und Spitzenstunde aus monthly_hourly_sales, ausschließlich Friedrich, lesend, mit Monats-/Mandantenwechsel-Schutz und Fehleranzeige. Bestehende Owner-RLS bestätigt. November: 24 Werte, 47.199 EUR per SQL bestätigt. Codecommit 84dcddca, zurückgelesen; CI, Pages und angemeldete Liveprüfung offen. Keine weiteren Datenänderungen, keine KI-Kosten. Zentrale Wissensabfrage ohne passende BONit-Regel.
+
 ## 2026-11-27 – Gemeinsamer Außenrahmen
 Nach Betreiber-Screenshot 13:41:35 unteren Kartenbereich mit weißem Außenrahmen, 12px Innenabstand und 20px Radius wie Wirtschaftsanalyse versehen. CSS-only Commit a5d0d9be zurückgelesen; keine Datenänderung. Liveprüfung offen.
 
