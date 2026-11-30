@@ -3155,7 +3155,7 @@ function gpRenderDailyCalendar(){
  if(valid)for(const row of gpLatest.days){const date=String(row.date||'').slice(0,10);const gross=Number(row.gross);if(date.startsWith(month)&&Number.isFinite(gross)&&gross>=0)map.set(date,(map.get(date)||0)+gross);}
  let html=['Mo','Di','Mi','Do','Fr','Sa','So'].map(w=>'<span class="gp-cal-weekday" role="columnheader">'+w+'</span>').join('');
  for(let i=0;i<offset;i++)html+='<span class="gp-cal-day gp-cal-empty" aria-hidden="true"></span>';
- for(let d=1;d<=daysInMonth;d++){const date=month+'-'+String(d).padStart(2,'0');const has=map.has(date);const amount=has?fmtEUR(map.get(date)):'—';html+='<button type="button" class="gp-cal-day" data-gp-date="'+date+'" data-state="'+(has?'has-data':'no-data')+'" aria-label="'+date+': '+(has?amount:'Kein erfasster Umsatz')+'"><b>'+d+'</b><strong>'+amount+'</strong></button>';}
+ for(let d=1;d<=daysInMonth;d++){const date=month+'-'+String(d).padStart(2,'0');const has=map.has(date);const amount=has?fmtEUR(map.get(date)):'—';const compact=has?new Intl.NumberFormat('de-AT',{maximumFractionDigits:0}).format(map.get(date))+' €':'—';html+='<button type="button" class="gp-cal-day" data-gp-date="'+date+'" data-state="'+(has?'has-data':'no-data')+'" aria-label="'+date+': '+(has?amount:'Kein erfasster Umsatz')+'"><b>'+d+'</b><strong>'+compact+'</strong></button>';}
  grid.innerHTML=html;
  info.textContent=valid?map.size+' Tage mit erfasstem Umsatz · Klick auf einen Tag für Details.':'Tagesumsätze werden geladen oder sind für diesen Monat noch nicht verfügbar.';
 }
@@ -4372,6 +4372,13 @@ body:not(.gp-judith-design) #gpMockupDetailBody #weeklyPurchase #gpPurchaseTabPa
 #businessHome #gpHomeExtra{box-sizing:border-box!important;margin:8px 0!important;padding:12px!important;background:#fff!important;border:1px solid #e8eaf0!important;border-radius:20px!important;box-shadow:0 4px 20px #13283d08!important}
 #businessHome #gpHomeExtra #homeCards.homeGrid{margin:0!important;padding:0!important;width:100%!important;gap:8px!important}
 #businessHome #gpHomeExtra:empty{display:none!important}
+</style><style id="gp-calendar-compact-20261130">
+#app #gpDailyCalendarPanel header{position:static!important;inset:auto!important;transform:none!important;display:flex!important;flex-wrap:wrap!important;gap:8px!important;width:100%!important;box-sizing:border-box!important;margin:0 0 12px!important}
+#app #gpDailyCalendarPanel header button{position:static!important;transform:none!important;white-space:normal!important}
+#app #gpDailyCalendarGrid{grid-template-columns:repeat(7,minmax(0,1fr))!important}
+#app #gpDailyCalendarGrid button.gp-cal-day{display:flex!important;flex-direction:row!important;justify-content:space-between!important;align-items:center!important;gap:4px!important;min-height:44px!important;padding:6px!important;overflow:visible!important}
+#app #gpDailyCalendarGrid button.gp-cal-day strong{width:auto!important;min-width:0!important;white-space:nowrap!important;overflow:visible!important;font-size:12px!important;letter-spacing:0!important;font-variant-numeric:tabular-nums!important}
+@media(max-width:1000px){#app #gpDailyCalendarGrid{grid-template-columns:repeat(2,minmax(0,1fr))!important;gap:6px!important}#app #gpDailyCalendarGrid .gp-cal-weekday,#app #gpDailyCalendarGrid .gp-cal-empty{display:none!important}#app #gpDailyCalendarGrid button.gp-cal-day{padding:8px!important}#app #gpDailyCalendarGrid button.gp-cal-day b{font-size:12px!important}#app #gpDailyCalendarGrid button.gp-cal-day strong{font-size:13px!important}}
 </style></body></html>
 
 
