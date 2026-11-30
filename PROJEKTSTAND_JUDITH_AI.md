@@ -491,3 +491,13 @@ Dezimalverarbeitung numerischer DB-Werte korrigiert; Hochzeitstag/Wiederholungs-
 - Testdatei: `unternehmenszentrale/judith-photo-order-workflow.test.mjs`; GitHub-Workflow `qa-unternehmenszentrale.yml` führt diese Tests automatisch mit `node --test unternehmenszentrale/*.test.mjs` aus.
 - Status bei dieser Dokumentation: Branch-Änderung vorbereitet; Tests/CI, Merge, Edge-Deployment, GitHub-Pages-Deployment und Live-Abnahme stehen noch aus. Ein echter Foto-Upload in der angemeldeten App bleibt für Ende-zu-Ende-Nachweis erforderlich.
 - Quelle/Datum: aktueller Code und Supabase-Schema des Projekts `sjnwfwcpgwsavygewwzb`, geprüft am 30.11.2026; Umsetzung in Branch `fix/judith-photo-inquiry-flow-20261130`.
+
+
+### Live-Abnahme der Foto-Anfrageänderung – 30.11.2026
+- PR #252 wurde in `main` gemergt: Commit `4aeadd10d3a5d25ec50b1daefc7a369df776b7e6`.
+- GitHub Pages Build und Deploy: erfolgreich; Browser-Smoke, Judith-, Kalender-, Archiv-, Registry-, Dokumentations- und Node-Test-Workflows: alle erfolgreich.
+- Supabase `judith-ai-photo-order`: Version 8, `ACTIVE`, `verify_jwt=true`; importiert den geprüften Workflow-Validator.
+- Budgetkontrolle nach Veröffentlichung erneut gelesen: allgemeine KI-Freigabe `false`, allgemeine Grenze 1.500 Cent; Foto-Freigabe `true`, Fotogrenze 1.500 Cent. Andere KI-Funktionen bleiben gesperrt.
+- Live-App (angemeldete Owner-Ansicht) geladen: Fotoeingang erreichbar; veröffentlichte Steuerelemente „Als offene Anfrage speichern“ und „Auftrag verbindlich bestätigen“ vorhanden.
+- Testnachweis: acht synthetische Status-/Eingabeprüfungen im zentralen Node-Test; bestehende Foto-Speicher-/Preisberater-Integration, Kalender- und Archivbrowserprüfungen grün. Zentrale Wissensdatenbank aktualisiert: `Judith AI Fotoanfragen: Anfrage versus bestätigter Auftrag`, business-scope, Quelle Commit `4aeadd10...`, Datum 30.11.2026, Nachweis `synthetic_test`.
+- **Restgrenze:** Ein echtes Foto wurde nicht durch die Produktions-KI geschickt. Der Cloud-Browser-Dateiauswahldialog öffnete sich im dokumentierten Uploadtest nicht; dadurch wurde kein Provider-Aufruf und kein produktiver Auftrag ausgelöst. Die Funktion ist veröffentlicht und UI-seitig live geprüft; ein vollständiger Foto-Extraktions-E2E-Lauf ist noch nicht belegt.
