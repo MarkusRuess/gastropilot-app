@@ -2131,6 +2131,26 @@ async function refresh(){void loadLedgerComparison();if(E('recipeCostTile')&&!E(
  tile(E('operating'),'Stoßzeiten',M?.peak_hour?.time||'Stundendaten prüfen');
  tile(E('operating'),'Frühwarnung',(M?M.net:net)===null?'Nettoumsatz unvollständig':personnelCost!==null&&personnelCost/(M?M.net:net)>.35?'Personalquote über 35 %':'Datenlage prüfen');
  E('hours').textContent=M?.peak_hour?(isSep?'September':'August')+': stärkste Stunde '+M.peak_hour.time+' mit '+EUR(M.peak_hour.value)+'.':'Stundenumsätze sind in den vorhandenen Tagesdaten noch nicht zuverlässig normalisiert. Keine geschätzten Stoßzeiten.';
+ if(BID==='6a5484d1-daf6-4263-897d-24cdf536aa29'){
+  const host=E('hours'), month=currentMonth, business=BID, token=String(Number(host.dataset.hourRequest||0)+1);
+  host.dataset.hourRequest=token;host.textContent='Stundenumsätze werden geladen …';
+  void (async()=>{
+   const active=()=>BID===business&&E('month').value===month&&host.dataset.hourRequest===token;
+   try{
+    const {data,error}=await db.from('monthly_hourly_sales').select('hour_of_day,gross_revenue').eq('business_id',business).eq('month',month+'-01').order('hour_of_day');
+    if(!active())return;
+    if(error)throw error;
+    if(!data?.length){host.textContent='Für diesen Monat sind keine Stundenumsätze hinterlegt.';return;}
+    const rows=data.map(r=>({h:Number(r.hour_of_day),v:Number(r.gross_revenue)}));
+    if(rows.length!==24||rows.some((r,i)=>r.h!==i||!Number.isFinite(r.v)||r.v<0)){host.textContent='Stundenstatistik unvollständig – bitte Monatsbericht prüfen.';return;}
+    const total=rows.reduce((s,r)=>s+Math.round(r.v*100),0)/100, peak=rows.reduce((a,b)=>b.v>a.v?b:a), label=h=>String(h).padStart(2,'0')+':00';
+    host.replaceChildren();const summary=document.createElement('p');summary.textContent='BONit Monatsbericht · '+EUR(total)+' · stärkste Stunde '+label(peak.h)+'–'+label((peak.h+1)%24)+' ('+EUR(peak.v)+')';host.append(summary);
+    const chart=document.createElement('div');chart.style.cssText='display:grid;gap:5px;font-size:12px;color:inherit';
+    for(const r of rows){const line=document.createElement('div');line.style.cssText='display:grid;grid-template-columns:42px minmax(0,1fr) 95px;align-items:center;gap:8px';const time=document.createElement('span');time.textContent=label(r.h);const track=document.createElement('div');track.style.cssText='height:9px;background:#e8eeea;border-radius:5px;overflow:hidden';const bar=document.createElement('div');bar.style.cssText='height:100%;background:#578c79;border-radius:5px;width:'+(peak.v?100*r.v/peak.v:0)+'%';track.append(bar);const amount=document.createElement('span');amount.style.textAlign='right';amount.textContent=EUR(r.v);line.append(time,track,amount);chart.append(line);}
+    host.append(chart);
+   }catch(e){if(active())host.textContent='Stundenumsätze konnten nicht geladen werden.';}
+  })();
+ }
  E('costs').replaceChildren();
  if(M?.post_personnel){tile(E('costs'),'Nach Personal verbleibend',EUR(M.post_personnel.remaining));tile(E('costs'),'Anteil nach Personal',Number(M.post_personnel.share).toFixed(2).replace('.',',')+' %');}
  for(const [label,value] of [
