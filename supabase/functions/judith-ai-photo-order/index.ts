@@ -63,7 +63,7 @@ Deno.serve(async(req:Request)=>{
   const details=decision.details,occasion=String(body.occasion||"Tortenauftrag").trim().slice(0,180);
   // Fehlende oder unleserliche Kontaktdaten dürfen die Anfrage nicht blockieren.
   const qty=Math.max(1,Math.min(100,Number.parseInt(String(body.quantity||"1"))||1));const price=String(body.price||"").trim();
-  const description=details+(rawEmail&&!email?"\nE-Mail laut Foto (ungültig, bitte prüfen): "+rawEmail:"")+( !phone&&!email?"\nKontaktangaben fehlen – bitte nachtragen":"")+"\nStückzahl: "+qty+(price?"\nPreis laut Foto: "+price+" €":"")+"\nErfasst von: "+(user.email||user.id);
+  const description=details+(rawEmail&&!email?"\nE-Mail laut Foto (ungültig, bitte prüfen): "+rawEmail:"")+( !phone&&!email?"\nKontaktangaben fehlen – bitte nachtragen":"")+"\nStückzahl: "+qty+(price?"\nVereinbarter Preis brutto: "+price+" €":"")+"\nErfasst von: "+(user.email||user.id);
   let customerId:string|undefined;
   if(email){const {data:existing}=await db.from("judith_ai_customers").select("id").eq("email",email).maybeSingle();customerId=existing?.id;}
   if(!customerId&&phone){const {data:existing}=await db.from("judith_ai_customers").select("id").eq("phone",phone).maybeSingle();customerId=existing?.id;}
