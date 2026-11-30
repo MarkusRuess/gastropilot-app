@@ -1,6 +1,7 @@
 import "jsr:@supabase/functions-js/edge-runtime.d.ts";
 import {createClient} from "npm:@supabase/supabase-js@2.57.0";
 import {guardedPhotoOrderFetch} from "./budget-guard.mjs";
+import {photoOrderDecision} from "./workflow.mjs";
 const cors={"Access-Control-Allow-Origin":"https://markusruess.github.io","Access-Control-Allow-Headers":"authorization, apikey, content-type","Access-Control-Allow-Methods":"POST, OPTIONS"};
 Deno.serve(async(req:Request)=>{
  const send=(v:unknown,status=200)=>new Response(JSON.stringify(v),{status,headers:{...cors,"Content-Type":"application/json","Cache-Control":"no-store"}});
@@ -56,18 +57,18 @@ Deno.serve(async(req:Request)=>{
    if(draft.inquiry_id)return send({ok:true,id:draft.inquiry_id,price_linked:true});
   }
 
-  const name=String(body.name||"").trim().slice(0,180),phone=String(body.phone||"").trim().slice(0,80),rawEmail=String(body.email||"").trim().toLowerCase().slice(0,200),email=/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(rawEmail)?rawEmail:"",date=String(body.date||"");
-  const details=String(body.details||"").trim().slice(0,4000),occasion=String(body.occasion||"Tortenauftrag").trim().slice(0,180);
-  if(!name||!/^\d{4}-\d{2}-\d{2}$/.test(date)||!details)return send({error:"Name, Datum und Tortenbeschreibung sind erforderlich"},400);
-  // Fehlende oder unleserliche Kontaktdaten dürfen den Auftrag nicht blockieren.
-  
+  const decision=photoOrderDecision(body);
+  if(!decision.ok)return send({error:decision.error},400);
+  const name=decision.name,phone=String(body.phone||"").trim().slice(0,80),rawEmail=String(body.email||"").trim().toLowerCase().slice(0,200),email=/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(rawEmail)?rawEmail:"",date=decision.date;
+  const details=decision.details,occasion=String(body.occasion||"Tortenauftrag").trim().slice(0,180);
+  // Fehlende oder unleserliche Kontaktdaten dürfen die Anfrage nicht blockieren.
   const qty=Math.max(1,Math.min(100,Number.parseInt(String(body.quantity||"1"))||1));const price=String(body.price||"").trim();
-  const description=details+(rawEmail&&!email?"\nE-Mail laut Foto (ungültig, bitte prüfen): "+rawEmail:"")+( !phone&&!email?"\nKontaktangaben fehlen – bitte nachtragen":"")+"\nStückzahl: "+qty+(price?"\nVereinbarter Preis brutto: "+price+" €":"")+"\nErfasst von: "+(user.email||user.id);
+  const description=details+(rawEmail&&!email?"\nE-Mail laut Foto (ungültig, bitte prüfen): "+rawEmail:"")+( !phone&&!email?"\nKontaktangaben fehlen – bitte nachtragen":"")+"\nStückzahl: "+qty+(price?"\nPreis laut Foto: "+price+" €":"")+"\nErfasst von: "+(user.email||user.id);
   let customerId:string|undefined;
   if(email){const {data:existing}=await db.from("judith_ai_customers").select("id").eq("email",email).maybeSingle();customerId=existing?.id;}
   if(!customerId&&phone){const {data:existing}=await db.from("judith_ai_customers").select("id").eq("phone",phone).maybeSingle();customerId=existing?.id;}
   if(!customerId){const {data:created,error:ce}=await db.from("judith_ai_customers").insert({name,phone:phone||null,email:email||null}).select("id").single();if(ce)return send({error:"Kunde konnte nicht gespeichert werden"},500);customerId=created.id;}
-  const row:any={customer_id:customerId,requested_date:date,occasion,details:description,status:"confirmed"};
+  const row:any={customer_id:customerId,requested_date:date,occasion,details:description,status:decision.status};
   if(draftId)row.price_draft_id=draftId;
   const query=db.from("judith_ai_inquiries");
   const {data:createdOrder,error:oe}=await (draftId?query.upsert(row,{onConflict:"price_draft_id",ignoreDuplicates:true}):query.insert(row)).select("id").maybeSingle();
