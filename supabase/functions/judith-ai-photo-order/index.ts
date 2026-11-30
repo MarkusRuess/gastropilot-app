@@ -1,6 +1,6 @@
 import "jsr:@supabase/functions-js/edge-runtime.d.ts";
 import {createClient} from "npm:@supabase/supabase-js@2.57.0";
-import {guardedPaidFetch} from "../_shared/enterprise-ai-guard.mjs";
+import {guardedPhotoOrderFetch} from "../_shared/judith-ai-photo-order-budget.mjs";
 const cors={"Access-Control-Allow-Origin":"https://markusruess.github.io","Access-Control-Allow-Headers":"authorization, apikey, content-type","Access-Control-Allow-Methods":"POST, OPTIONS"};
 Deno.serve(async(req:Request)=>{
  const send=(v:unknown,status=200)=>new Response(JSON.stringify(v),{status,headers:{...cors,"Content-Type":"application/json","Cache-Control":"no-store"}});
@@ -19,13 +19,20 @@ Deno.serve(async(req:Request)=>{
   const mime=String(body.mime||"");const data=String(body.image||"");
   if(!["image/jpeg","image/png","image/webp"].includes(mime)||data.length>7500000||! /^[A-Za-z0-9+/=]+$/.test(data))return send({error:"Bitte JPEG/PNG/WebP unter 5 MB verwenden"},400);
   const key=Deno.env.get("OPENAI_API_KEY");if(!key)return send({error:"Foto-KI noch nicht konfiguriert. Manuelle Erfassung ist verfügbar."},503);
-  const requestBody=JSON.stringify({model:"gpt-4o-mini",temperature:0,response_format:{type:"json_object"},messages:[{role:"system",content:"Lies einen handschriftlichen deutschen Torten-Auftragszettel. Antworte ausschließlich mit JSON und den String-Feldern name,phone,email,date (YYYY-MM-DD oder leer),occasion,details,price,quantity,portions. quantity ist die Anzahl ganzer Torten, portions die gesamte Personen-/Portionenanzahl; niemals gleichsetzen. Preise nicht erraten. Nichts erfinden; unlesbare Werte leer lassen. Preis als Zahl ohne Währung, quantity als Zahl."},{role:"user",content:[{type:"text",text:"Bitte Daten des Auftragszettels extrahieren."},{type:"image_url",image_url:{url:"data:"+mime+";base64,"+data,detail:"high"}}]}]});
+  const requestBody=JSON.stringify({model:"gpt-4o-mini",temperature:0,max_tokens:300,response_format:{type:"json_object"},messages:[{role:"system",content:"Lies einen handschriftlichen deutschen Torten-Auftragszettel. Antworte ausschließlich mit JSON und den String-Feldern name,phone,email,date (YYYY-MM-DD oder leer),occasion,details,price,quantity,portions. quantity ist die Anzahl ganzer Torten, portions die gesamte Personen-/Portionenanzahl; niemals gleichsetzen. Preise nicht erraten. Nichts erfinden; unlesbare Werte leer lassen. Preis als Zahl ohne Währung, quantity als Zahl."},{role:"user",content:[{type:"text",text:"Bitte Daten des Auftragszettels extrahieren."},{type:"image_url",image_url:{url:"data:"+mime+";base64,"+data,detail:"high"}}]}]});
   let response:Response;
   for(let attempt=0;attempt<2;attempt++){
-   response=await guardedPaidFetch("https://api.openai.com/v1/chat/completions",{method:"POST",headers:{"Authorization":"Bearer "+key,"Content-Type":"application/json"},body:requestBody});
+   response=await guardedPhotoOrderFetch(
+    (...args)=>fetch(...args),
+    async()=>{const {data:reserved,error:reserveError}=await db.rpc("reserve_judith_ai_photo_order_budget");return !reserveError&&reserved===true;},
+    "https://api.openai.com/v1/chat/completions",
+    {method:"POST",headers:{"Authorization":"Bearer "+key,"Content-Type":"application/json"},body:requestBody},
+   );
+   if(response.headers.has("X-Photo-AI-Budget"))break;
    if(response.status<500&&response.status!==429)break;
    if(attempt===0)await new Promise(resolve=>setTimeout(resolve,500));
   }
+  if(response.headers.has("X-Photo-AI-Budget"))return send({error:"Foto-KI-Monatsbudget erschöpft oder Reservierung nicht verfügbar. Auftrag bitte manuell erfassen."},503);
   if(!response.ok){
    let provider:any={};const raw=await response.text();try{provider=JSON.parse(raw)}catch{}
    const err=provider?.error||{};const providerCode=String(err.code||err.type||"").slice(0,80);const providerMessage=String(err.message||"").replace(/\s+/g," ").slice(0,240);
