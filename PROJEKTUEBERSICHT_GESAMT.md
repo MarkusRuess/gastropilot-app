@@ -135,7 +135,7 @@ Judith: Bank-PDF / Beleg
 | Gemeinsames Dashboard | Code vorhanden | Gesamtumsatz, Quellen und Doppelzählung E2E prüfen |
 | Friedrich Bonit und Lager | Tabellen und Datensätze vorhanden | Einzelartikel-Vollständigkeit, Lagerwert, Monatsinventur/Export testen |
 | Judith Bank/PDF | Daten vorhanden; Importentwicklung dokumentiert | Wiederholungsimport, Rechnungsnummern, Dubletten und Monatszuordnung testen |
-| Judith AI | Oberfläche, Tabellen und Edge Functions vorhanden | Auftrag→Kalender→Backstube→Abholung und Mitarbeiterrechte testen |
+| Judith AI | Fotoannahme PR #252 live; offene Anfrage und bestätigter Auftrag getrennt; Foto-KI isoliert budgetiert | Echtes Foto-Ende-zu-Ende und Mitarbeiterrechte weiter prüfen |
 | Judith-Zahlungsanzeige | Schnittstellenaufruf und Edge Function vorhanden | Kundenzahlungsfilter, Berechtigungen, Duplikate, mobile Ansicht E2E prüfen |
 | Mandantentrennung | RLS-Policies vorhanden; eingeschränkte read-only Tests | Negative API-/Schreibtests mit getrennten Testkonten durchführen |
 | Supabase Security Advisor | 23 Tabellen mit RLS ohne Policy gemeldet | Erreichbarkeit/Notwendigkeit einzeln bewerten; nicht pauschal als Datenleck einstufen |
@@ -234,3 +234,10 @@ Vorher scheiterten zwei neue Regressionstests (Judith/Friedrich); nachher bestan
 
 
 **2026-11-20 Friedrich Z 1869:** Geschäftstag 19.11.2026, 1.708,60 € und 65 Artikelzeilen aus drei Chat-Originalfotos einmalig in Supabase gebucht und gegen 10-/20-%-Steuergruppen sowie Bar/Karte geprüft. App-Upload/angemeldete Kalenderansicht nicht live bestätigt. Siehe `PROJEKTSTAND_FRIEDRICH.md`.
+
+
+## 2026-11-30 – Judith AI Fotoannahme
+- PR #252 auf `main` veröffentlicht. Live-App zeigt getrennte Aktionen für offene Anfrage und verbindlich bestätigten Auftrag.
+- Supabase-Foto-Edge-Function Version 8 ACTIVE; JWT erforderlich. Featurelimit 15 €/Monat, globale kostenpflichtige KI weiterhin gesperrt.
+- GitHub Pages, Browser-Smoke und Judith-/Kalender-/Archiv-/Registry-/Testprüfungen grün.
+- Vollständiger Foto-Extraktionslauf mit echtem Upload noch nicht nachgewiesen; Details und Grenze siehe [Judith-AI-Projektstand](PROJEKTSTAND_JUDITH_AI.md).
