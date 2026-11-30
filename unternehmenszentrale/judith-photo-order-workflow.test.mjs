@@ -21,4 +21,4 @@ for (const input of [
 ]) {
   assert.equal(photoOrderDecision(input).ok, false);
 }
-console.log("Judith photo inquiry workflow: 7 checks passed");
+console.log("Judith photo inquiry workflow: 8 checks passed");
