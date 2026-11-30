@@ -15,7 +15,7 @@ test("reserves before each provider attempt", async () => {
   const response = await guardedPhotoOrderFetch(
     async (...args) => { order.push(["fetch", ...args]); return new Response("ok"); },
     async () => { order.push(["reserve"]); return true; },
-    "https://api.openai.com/v1/chat/completions",
+    "https://provider.test/",
     { method: "POST" },
   );
   assert.equal(await response.text(), "ok");
