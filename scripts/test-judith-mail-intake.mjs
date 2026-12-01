@@ -87,8 +87,14 @@ test('A short cake order is visible in sales and acknowledged exactly once on co
   assert.equal(customerSends.length,1);
   assert.equal(customerSends[0].key,'judith-ack-stored-document');
   assert.equal(f.ledger.values().next().value.status,'sent');
-  assert.equal(f.sends.length,1);
-  assert.deepEqual(customerSends[0].body.bcc,['office@judithwalli.at']);
+  assert.equal(f.sends.length,2);
+  assert.equal(customerSends[0].body.bcc,undefined);
+  const internal=f.sends.filter(s=>s.body.to.includes('office@judithwalli.at'));
+  assert.equal(internal.length,1);
+  assert.equal(internal[0].key,'judith-ack-office-stored-document');
+  assert.equal(internal[0].body.reply_to,'kunde@example.invalid');
+  assert.ok(internal[0].body.text.includes(cake.text));
+  assert.ok(internal[0].body.text.includes(cake.subject));
   assert.match(customerSends[0].body.text,/Abholdatum: _+/);
   assert.doesNotMatch(customerSends[0].body.text,/Personenanzahl: _+/);
 });
