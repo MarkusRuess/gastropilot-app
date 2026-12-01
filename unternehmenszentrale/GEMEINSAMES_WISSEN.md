@@ -68,3 +68,14 @@ Stand: 27.11.2026. Dies ist ein **lesbarer Auszug** aus der geschützten Zentral
 - Offizielles Projekt [NousResearch/hermes-agent](https://github.com/NousResearch/hermes-agent) identifiziert; MIT-Lizenz bestätigt. Sicherheitskritische, eigenständig ausführende Agent-Funktion nicht ohne isolierte Laufzeit und verlässliche Kostenkontrolle freigeben.
 - Hostinger-Abfrage `vps_virtual-machines_list` ergab `[]`; ein bereits vorhandener dauerhafter Agent-Host oder eine kostenlose, gesicherte Modellanbindung ist nicht nachgewiesen. Installations- und Live-Test daher offen. Vorhandene GitHub Actions, MCP-Verbindungen und Tagesautomatisierung bleiben vorrangig.
 - **Nachweisstatus:** Upstream-Quelle und Hostinger-Bestand geprüft; keine Hermes-Installation oder produktive Funktion bestätigt.
+
+## Arbeitsrichtlinie – Einfachheit und wirtschaftlicher Nutzen (01.12.2026)
+
+- Ein Wunsch, eine Freigabe: bereits freigegebene Aufgaben ohne wiederholte Startbefehle bearbeiten. Nur zwingende Mitwirkung anfordern.
+- GitHub, Supabase und WordPress direkt bevorzugen; Work nur bei konkretem Bedarf. Bestehende Module wiederverwenden. Keine neue Software ohne nachweisbaren Nutzen.
+- Priorität: Fehlerfreiheit Judith AI und GastroPilot, Umsatzsteigerung, anschließend Automatisierung. Änderungen testen und erst bei Erfolg aktivieren. Nur belegte Ergebnisse und konkrete Blockaden melden.
+- Hermes bleibt optional und darf kein Engpass sein. Der lokale Dokumententest wurde über Issue #253 bestätigt; vollständige Fernsteuerung, unbeaufsichtigte Ausführung und Zeitersparnis sind nicht nachgewiesen. Weitere Installationen zurückstellen, bis ein konkreter wirtschaftlicher Bedarf besteht.
+- Lehre: Der Nutzer berichtet sechs Stunden Einrichtungsaufwand für Hermes; Aufwand und Nutzen künftig vorab abwägen, bei fehlendem Fortschritt auf bestehende direkte Schnittstellen zurückgreifen.
+- Bestehende Mandantentrennung, Freigabegrenzen und monatliche KI-Kostensperre von 15 EUR unverändert erhalten.
+
+Quelle: Nutzerentscheidung und Arbeitsbesprechung 01.12.2026; technischer Teilnachweis GitHub Issue #253. Richtlinie, kein Nachweis einer vollständigen technischen Umsetzung.
