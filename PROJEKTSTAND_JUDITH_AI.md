@@ -501,3 +501,10 @@ Dezimalverarbeitung numerischer DB-Werte korrigiert; Hochzeitstag/Wiederholungs-
 - Live-App (angemeldete Owner-Ansicht) geladen: Fotoeingang erreichbar; veröffentlichte Steuerelemente „Als offene Anfrage speichern“ und „Auftrag verbindlich bestätigen“ vorhanden.
 - Testnachweis: acht synthetische Status-/Eingabeprüfungen im zentralen Node-Test; bestehende Foto-Speicher-/Preisberater-Integration, Kalender- und Archivbrowserprüfungen grün. Zentrale Wissensdatenbank aktualisiert: `Judith AI Fotoanfragen: Anfrage versus bestätigter Auftrag`, business-scope, Quelle Commit `4aeadd10...`, Datum 30.11.2026, Nachweis `synthetic_test`.
 - **Restgrenze:** Ein echtes Foto wurde nicht durch die Produktions-KI geschickt. Der Cloud-Browser-Dateiauswahldialog öffnete sich im dokumentierten Uploadtest nicht; dadurch wurde kein Provider-Aufruf und kein produktiver Auftrag ausgelöst. Die Funktion ist veröffentlicht und UI-seitig live geprüft; ein vollständiger Foto-Extraktions-E2E-Lauf ist noch nicht belegt.
+
+
+## 2026-12-01 – Separate interne Eingangsbestätigung
+- PR #258, Merge 50424d445e7f4a3b967f69a64768bd1d0aee65e7. Supabase judith-resend-inbound v42 ACTIVE, Quellcode exakt mit main abgeglichen.
+- Kundenantwort unverändert bis auf entfernte BCC; separate Kontrollmail an office mit Originaltext, Absender, Betreff, Antwort an Kunden und separatem Idempotency-Key. Keine zusätzlichen KI-Aufrufe.
+- Drei CI-Prüfungen erfolgreich (Judith calendar checks, Central Playwright QA, registry checks). Tatsächliche Zustellung noch nicht nachgewiesen. Interne Versandfehler werden protokolliert, kein automatischer Wiederholungsversand; strukturierte Produkt-/Mengenextraktion noch offen.
+- Rückfallversion: v41, ursprünglicher BCC-Versand.
