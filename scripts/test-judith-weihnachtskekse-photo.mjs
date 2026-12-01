@@ -21,14 +21,15 @@ test('cookie photos return review-only suggestions under the existing budget res
     },
     async rpc(name) { calls.push(name); return { data: permits }; },
   };
+  const cookieFixture = { name: 'Testauftrag', date: '2026-12-20', cookieText: '2 x Sortiment 850 g', ignored: 'untrusted' };
+  const cakeFixture = { name: 'Testtorte', date: '2026-12-22', quantity: '2', portions: '20' };
+  let providerFields = cookieFixture;
   t.mock.method(globalThis, 'fetch', async (_url, request) => {
     const body = JSON.parse(request.body);
     calls.push(body);
     if (offline) throw new Error('fixture network unavailable');
     if (quota) return new Response('{}', { status: 429 });
-    return Response.json({ choices: [{ message: { content: JSON.stringify({
-      name: 'Testauftrag', date: '2026-12-20', cookieText: '2 x Sortiment 850 g', ignored: 'untrusted',
-    }) } }] });
+    return Response.json({ choices: [{ message: { content: JSON.stringify(providerFields) } }] });
   });
   globalThis.cookieTestClient = (_url, key) => key === 'SUPABASE_ANON_KEY' ? sessionDb : serviceDb;
   globalThis.Deno = { env: { get: key => key }, serve: cb => { handler = cb; } };
@@ -57,9 +58,14 @@ test('cookie photos return review-only suggestions under the existing budget res
     assert.equal(body.model, 'gpt-4o-mini');
     assert.equal(body.max_tokens, 300);
     assert.match(body.messages[0].content, /Weihnachtskeks/);
-    assert.equal((await request('extract')).status, 200);
-    assert.match(calls[1].messages[0].content, /Torten-Auftragszettel/);
-    calls.length = 0;
+    providerFields = cakeFixture;
+    const cake = await request('extract');
+    assert.equal(cake.status, 200);
+    assert.deepEqual(await cake.json(), { ok: true, fields: cakeFixture });
+    const [cakeReservation, cakeBody] = calls.splice(0);
+    assert.equal(cakeReservation, 'reserve_judith_ai_photo_order_budget');
+    assert.match(cakeBody.messages[0].content, /quantity[^.]+portions/);
+    providerFields = cookieFixture;
     quota = true;
     assert.equal((await request('extract_cookie')).status, 503);
     assert.equal(calls.length, 2);
