@@ -227,8 +227,17 @@ Deno.serve(async(req)=>{
      }
     }
     try{
-     const sent=await fetch("https://api.resend.com/emails",{method:"POST",headers:{Authorization:"Bearer "+apiKey,"Content-Type":"application/json","Idempotency-Key":"judith-ack-"+stored.id},body:JSON.stringify({from,to:[senderAddress],bcc:[OFFICE_EMAIL],subject:"Wir haben die Anfrage erhalten",text:acknowledgement,html:acknowledgementHtml,reply_to:OFFICE_EMAIL,headers:{"Auto-Submitted":"auto-replied"}})});
+     const sent=await fetch("https://api.resend.com/emails",{method:"POST",headers:{Authorization:"Bearer "+apiKey,"Content-Type":"application/json","Idempotency-Key":"judith-ack-"+stored.id},body:JSON.stringify({from,to:[senderAddress],subject:"Wir haben die Anfrage erhalten",text:acknowledgement,html:acknowledgementHtml,reply_to:OFFICE_EMAIL,headers:{"Auto-Submitted":"auto-replied"}})});
      const result=sent.ok?await sent.json().catch(()=>({})):{};
+     if(sent.ok){
+      // Separate internal copy; customer content and acknowledgement ledger remain unchanged.
+      try{
+       const internalText="Automatische Eingangsbestätigung vom Mailanbieter angenommen.\n\nAbsender: "+sender+"\nE-Mail: "+senderAddress+"\nOriginalbetreff: "+subject+"\n\nOriginalnachricht:\n"+body+"\n\nVersendete Antwort:\n"+acknowledgement;
+       const internal=await fetch("https://api.resend.com/emails",{method:"POST",headers:{Authorization:"Bearer "+apiKey,"Content-Type":"application/json","Idempotency-Key":"judith-ack-office-"+stored.id},body:JSON.stringify({from,to:[OFFICE_EMAIL],subject:"KI-KONTROLLE · "+subject.replace(/[\r\n]/g," ").slice(0,160),text:internalText,reply_to:senderAddress,headers:{"Auto-Submitted":"auto-generated"}})});
+       if(!internal.ok)console.error("Internal acknowledgement copy failed",internal.status);
+      }catch{console.error("Internal acknowledgement copy uncertain")}
+     }
+
      await db.from("judith_ai_mail_acknowledgements").update(sent.ok?{status:"sent",sent_at:new Date().toISOString(),provider_message_id:result.id||null,error_code:null}:{status:"failed",error_code:"provider_"+sent.status}).eq("message_id",stored.id);
 
     }catch{
