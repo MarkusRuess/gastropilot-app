@@ -143,6 +143,7 @@ import {calendarOrderCard,statusControls,orderStage,orderLabel} from './order-ca
 import {cakeParts,buildBacklist,nextWeek,weekRange,shiftWeek,weekTitle,filterOrders,isoWeek} from './backlist.mjs?build=20261103-opt2';
 import {mountOrderParts} from './order-parts.js?build=20261103-opt2';
 import {mountPriceAdvisor} from './price-advisor.js?build=20261102-phase2';
+import {cookieMailSuggestion,mountCookieOrders} from './weihnachtskekse-ui.mjs';
 const sb=createClient('https://sjnwfwcpgwsavygewwzb.supabase.co','sb_publishable__tucXG-IQGUhibMqMSUzCw_5RnH_sbQ',{auth:{persistSession:true,autoRefreshToken:true,detectSessionInUrl:false}});
 window.jdHeaders=async()=>{const {data:{session}}=await sb.auth.getSession();return session?{Authorization:'Bearer '+session.access_token,apikey:'sb_publishable__tucXG-IQGUhibMqMSUzCw_5RnH_sbQ'}:null};
 const jdRemovedOrders=new Set();const jdActiveOrder=o=>!o.archived_at&&!jdRemovedOrders.has(o.id);
@@ -150,6 +151,7 @@ window.jdCanArchiveOrders=false;
 function jdPermissions(data){window.jdCanArchiveOrders=data.can_archive_orders===true;const archive=document.getElementById('judith-order-archive');if(archive)archive.hidden=!window.jdCanArchiveOrders;}
 const loading=document.getElementById('loading');
 let jdPreloadPromise=null;
+let cookieUi;
 function jdPreloadData(session){
  if(jdPreloadPromise)return jdPreloadPromise;
  jdPreloadPromise=fetch('https://sjnwfwcpgwsavygewwzb.supabase.co/functions/v1/judith-ai-inbox?view=customers',{headers:{Authorization:'Bearer '+session.access_token,apikey:'sb_publishable__tucXG-IQGUhibMqMSUzCw_5RnH_sbQ'},cache:'no-store'})
@@ -170,6 +172,16 @@ try{
    document.getElementById('user').textContent=session.user.email??'Gemeinsamer Zugang';
    document.getElementById('role').textContent=data.role??'Freigeschaltet';
    const s=data.settings??{};const m=data.mail_setup??{};const n=[["IMAP-Server",m.imap_host_configured],["SMTP-Server",m.smtp_host_configured],["Benutzername",m.mail_user_configured],["E-Mail-Passwort",m.mail_password_configured]];document.getElementById("current-host").textContent=m.imap_host||"nicht hinterlegt";document.getElementById("setup").textContent=n.map(([name,ok])=>name+": "+(ok?"hinterlegt":"fehlt")).join(" · ")+" · Verbindungstest: noch nicht durchgeführt";
+   const cookiePanel=document.createElement('section');
+   cookiePanel.id='judith-cookies';cookiePanel.className='card';cookiePanel.hidden=true;
+   document.getElementById('jd-home').after(cookiePanel);
+   const cookieMenu=document.createElement('a');
+   cookieMenu.href='#judith-cookies';cookieMenu.textContent='🍪 Weihnachtskekse';cookieMenu.setAttribute('aria-controls',cookiePanel.id);
+   document.querySelector('.jd-extra > div').append(cookieMenu);
+   cookieUi=mountCookieOrders(cookiePanel,{
+    endpoint:'https://sjnwfwcpgwsavygewwzb.supabase.co/rest/v1/judith_ai_cookie_orders',
+    getHeaders:window.jdHeaders,extractPhoto:jpoCall,
+   });
    async function judithUpdateOrder(id,action){
  const question=action==='pickup'?'Ist die Torte tatsächlich abgeholt worden?':'Hat der Kunde diesen Auftrag verbindlich bestätigt?';
  if(action!=='pickup'&&!confirm(question))return false;
@@ -515,8 +527,11 @@ document.getElementById('load-inbox').addEventListener('click',async()=>{
    const preview=document.createElement('p');preview.className='mail-preview';preview.textContent=visible.replace(/\s+/g,' ').slice(0,240);
    const toggle=document.createElement('button');toggle.type='button';toggle.className='mail-toggle';toggle.textContent='E-Mail öffnen ▼';toggle.setAttribute('aria-expanded','false');
    const contentWrap=document.createElement('div');contentWrap.className='mail-content';contentWrap.hidden=true;
-   const priceBox=document.createElement('div');if(category==='cake'&&hasBody)contentWrap.append(priceBox);
-   toggle.addEventListener('click',()=>{const open=contentWrap.hidden;if(open&&category==='cake'&&hasBody)mountPriceAdvisor(priceBox,{message_id:m.id},true);contentWrap.hidden=!open;preview.hidden=open;toggle.textContent=open?'E-Mail schließen ▲':'E-Mail öffnen ▼';toggle.setAttribute('aria-expanded',String(open));});
+   const cookieSuggestion=hasBody&&!isWpformsReport&&['cake','service','unclear'].includes(category)
+    ? cookieMailSuggestion(m.id,isForm?formComment:visible,formName) : null;
+   const cakePrice=category==='cake'&&hasBody&&(!cookieSuggestion||/torte|cake.?pop/i.test((m.subject||'')+'\n'+visible));
+   const priceBox=document.createElement('div');if(cakePrice)contentWrap.append(priceBox);
+   toggle.addEventListener('click',()=>{const open=contentWrap.hidden;if(open&&cakePrice)mountPriceAdvisor(priceBox,{message_id:m.id},true);contentWrap.hidden=!open;preview.hidden=open;toggle.textContent=open?'E-Mail schließen ▲':'E-Mail öffnen ▼';toggle.setAttribute('aria-expanded',String(open));});
    const body=document.createElement('div');body.className='mail-body';
    const main=document.createElement('div');main.className='mail-current';main.textContent=visible;
    if(category==='cake'&&isForm){
@@ -536,6 +551,16 @@ document.getElementById('load-inbox').addEventListener('click',async()=>{
     const note=document.createElement('details');note.className='jd-sales-message-detail';const noteTitle=document.createElement('summary');noteTitle.textContent='Kundennachricht anzeigen';const noteBody=document.createElement('p');noteBody.textContent=message||'Keine zusätzliche Nachricht';note.append(noteTitle,noteBody);card.append(note);
     body.append(card);
    }else body.append(main);
+   if(cookieSuggestion){
+    const review=document.createElement('button');review.type='button';review.textContent='🍪 Keksvorschlag prüfen';
+    review.addEventListener('click',()=>{
+     if(cookieUi.useMail(cookieSuggestion)){
+      document.querySelector('.jd-extra').open=true;
+      cookieMenu.click();
+     }
+    });
+    body.append(review);
+   }
    const mailFiles=(result.attachments||[]).filter(a=>a.message_id===m.id);
    if(mailFiles.length){const wrap=document.createElement('div');wrap.style.margin='12px 0';const label=document.createElement('strong');label.textContent=category==='invoices'?'📎 Rechnungsanhänge ('+mailFiles.length+')':'📎 Kundenanhänge ('+mailFiles.length+')';wrap.append(label);wrap.append(renderJudithAttachments(mailFiles));body.append(wrap)}
    if(category==='invoices'){
@@ -794,8 +819,9 @@ document.addEventListener('visibilitychange',()=>{if(document.visibilityState===
 
 // Judith AI: nur die ausgewählte Kachel zeigt ihren Bereich unter dem Dashboard.
 (function(){
- const ids=["judith-price-advisor","judith-payment-inflows","judith-prospects","judith-production-plan","judith-photo-order","judith-calendar","judith-orders","judith-customers","judith-signatur","office-inbox"];
+ const ids=["judith-price-advisor","judith-payment-inflows","judith-prospects","judith-production-plan","judith-photo-order","judith-calendar","judith-orders","judith-customers","judith-signatur","office-inbox","judith-cookies"];
  const home=document.getElementById('jd-home');
+ const cookiePanel=document.getElementById('judith-cookies');
  const sections=ids.map(id=>document.getElementById(id)).filter(Boolean);
  document.body.classList.add('jd-nav-mode');
  document.body.classList.remove('jd-in-section');
@@ -806,6 +832,10 @@ document.addEventListener('visibilitychange',()=>{if(document.visibilityState===
  function show(id){
   current=id===current?'':id;
   for(const el of sections){const active=el.id===current;el.classList.toggle('jd-active-panel',active);if(active&&el.tagName==='DETAILS')el.open=true;}
+  if(cookiePanel){
+   cookiePanel.hidden=current!==cookiePanel.id;
+   if(!cookiePanel.hidden){cookiePanel.querySelector('h2').focus({preventScroll:true});void cookieUi.load();}
+  }
   document.querySelectorAll('.jd-cards a,.jd-extra a').forEach(a=>a.setAttribute('aria-expanded',String(a.getAttribute('href')==='#'+current)));
   if(current)requestAnimationFrame(()=>document.getElementById(current)?.scrollIntoView({block:'start',behavior:'smooth'}));
  }

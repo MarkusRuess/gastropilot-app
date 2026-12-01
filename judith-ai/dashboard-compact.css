@@ -106,5 +106,13 @@
 .jd-communication>.jd-planned{background:#faf9fa!important;border-style:dashed!important}
 .jd-communication>.jd-planned .jd-planned-tag{color:#98647a!important;font-size:10px!important}
 .jd-extra{border:1px solid #e8e1e5!important;background:#fff!important}
+#judith-cookies[hidden]{display:none!important}
+#judith-cookies{scroll-margin-top:12px;overflow-wrap:anywhere}
+#judith-cookies .jck-fields{min-width:0;border:1px solid #ead5df;border-radius:12px;padding:12px}
+#judith-cookies .jck-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,13rem),1fr));gap:10px;align-items:end}
+#judith-cookies label{display:grid;gap:4px;min-width:0}
+#judith-cookies input{box-sizing:border-box;min-width:0;max-width:100%;margin:0}
+#judith-cookies article{margin:8px 0}
+#judith-cookies .jck-actions{display:flex;gap:8px;flex-wrap:wrap}
 @media(max-width:900px){.jd-home .jd-stats{grid-template-columns:repeat(3,minmax(0,1fr))!important}}
 @media(max-width:700px){.jd-home .jd-stats{grid-template-columns:repeat(2,minmax(0,1fr))!important;gap:8px!important}.jd-home .jd-stats>div{padding:10px!important;min-height:80px!important}.jd-home .jd-stats strong{font-size:22px!important}.jd-phone-overview{display:block!important}.jd-phone-overview p{margin-top:4px!important}.jd-section-head{display:flex!important;align-items:center!important;flex-wrap:wrap!important}.jd-home .jd-cards a,.jd-communication>.jd-planned{padding:11px!important;min-height:90px!important}}

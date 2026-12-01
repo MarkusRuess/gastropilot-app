@@ -41,3 +41,10 @@ P5: Tortenkalkulation nach Zutaten und Arbeitszeit.
 
 ## Qualität
 Alle Zahlen mit Zeitraum, Betrieb und Status (Ist/Schätzung/offen). Keine unbestätigte Anfrage als Verkauf. Keine Speicherung unleserlicher Werte als Tatsachen. Datenschutz und Zugriffsrechte vor Kundendatenimport prüfen.
+
+## Weihnachtskekse (PR #260)
+
+- **Weitere Funktionen → Weihnachtskekse:** Packungen, Kundenname und Abhol-/Lieferdatum eingeben. Foto und E-Mail füllen nur einen korrigierbaren Vorschlag. Vor dem Bestätigen Mengen, Sortimentsgröße und Termin mit dem Original abgleichen. Derselbe E-Mail-Bezug kann nicht mehrfach bestätigt werden. Es wird keine Nachricht versendet.
+- Die Bestellübersicht zeigt gespeicherte Preise und Gewichte. Die Produktionsliste summiert bestätigte, noch nicht als fertig markierte Packungen nach Datum und Sorte/Packungsgröße. Bestätigte Bestellungen sind keine Kassenerlöse.
+- Die Migration `20261201150000_judith_weihnachtskekse.sql` setzt den vorhandenen Judith-Zugriff (`judith_ai_access`) voraus. Sie legt getrennte Keks-Tabellen mit RLS an. Die Fotoaktion `extract_cookie` läuft über `judith-ai-photo-order` mit derselben Budgetreservierung wie Tortenfotos (kein neues Budget); E-Mail-Erkennung läuft lokal ohne KI.
+- Vor einer Produktivfreigabe Migration und Edge-Funktion zuerst in einer Nicht-Produktivumgebung prüfen: mit synthetischen Testdaten einen Auftrag bestätigen, dessen Status ändern und Produktion neu laden; Zugriff mit aktivem, inaktivem und anonymem Konto prüfen. Ein grüner PR-Check allein ersetzt diesen Umgebungscheck nicht.
