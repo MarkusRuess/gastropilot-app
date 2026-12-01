@@ -1,0 +1,31 @@
+name: Judith Christmas Cookie Tests
+on:
+  pull_request:
+    paths:
+      - 'judith-ai/**'
+      - 'migrations/*_judith_weihnachtskekse.sql'
+      - 'supabase/functions/judith-ai-photo-order/**'
+      - 'scripts/test-judith-weihnachtskekse-*.mjs'
+      - '.github/workflows/qa-judith-weihnachtskekse.yml'
+  push:
+    branches: [main]
+    paths:
+      - 'judith-ai/**'
+      - 'migrations/*_judith_weihnachtskekse.sql'
+      - 'supabase/functions/judith-ai-photo-order/**'
+      - 'scripts/test-judith-weihnachtskekse-*.mjs'
+      - '.github/workflows/qa-judith-weihnachtskekse.yml'
+permissions:
+  contents: read
+jobs:
+  judith-cookies:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - run: npm install --no-save --package-lock=false @electric-sql/pglite@0.3.14 playwright@1.56.1
+      - run: npx playwright install --with-deps chromium --only-shell
+      - run: node --test judith-ai/weihnachtskekse.test.mjs scripts/test-judith-weihnachtskekse-*.mjs unternehmenszentrale/judith-photo-order-*.test.mjs scripts/test-judith-photo-inquiry-workflow.mjs
+      - run: node scripts/check-judith-inline.mjs
