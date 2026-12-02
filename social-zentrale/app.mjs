@@ -1,3 +1,4 @@
+import { isTikTokState, tiktokUI } from "./tiktok-ui.mjs?v=1";
 import { createAuthClient } from "./auth.js?v=12";
 import { buildSummaryMetrics, formatMetricValue, latestSnapshotByProvider } from "./analytics.js?v=11";
 
@@ -8,8 +9,10 @@ const supabase = createAuthClient(SUPABASE_URL, SUPABASE_KEY);
 
 const $ = (id) => document.getElementById(id);
 const metaParams=new URLSearchParams(location.search);
-const metaCallback=metaParams.has("code")||metaParams.has("error") ? {code:metaParams.get("code"),state:metaParams.get("state"),error:metaParams.get("error")} : null;
-if(metaCallback)history.replaceState(null,"",location.pathname);
+const oauthCallback=metaParams.has("code")||metaParams.has("error") ? {code:metaParams.get("code"),state:metaParams.get("state"),error:metaParams.get("error")} : null;
+const tikCallback=isTikTokState(oauthCallback?.state) ? oauthCallback : null;
+const metaCallback=tikCallback ? null : oauthCallback;
+if(oauthCallback)history.replaceState(null,"",location.pathname);
 const state = { business: null, businesses: [], posts: [], channels: [], deliveries: [], analytics: [] };
 let sessionVersion = 0;
 let activeUserId = null;
@@ -29,7 +32,14 @@ async function request(action, extra={}) {
   return body;
 }
 
+const tiktok = tiktokUI({
+  endpoint:`${SUPABASE_URL}/functions/v1/social-tiktok`, apiKey:SUPABASE_KEY,
+  session:async()=> (await supabase.auth.getSession()).data.session,
+  getContext:()=>({businessId:state.business,userId:activeUserId,name:state.businesses.find((b)=>b.id===state.business)?.name}),
+  callback:tikCallback,get:$,notify:notice,
+});
 function showSignedOut() {
+  tiktok.reset();
   document.body.dataset.businessTheme="standard";
   sessionVersion++; activeUserId=null;
   state.business=null; state.businesses=[]; state.posts=[]; state.channels=[]; state.deliveries=[]; state.analytics=[];
@@ -51,7 +61,10 @@ async function showSignedIn(user) {
     $("noBusiness").hidden=true;
     const pending=JSON.parse(sessionStorage.getItem("gp-social-meta-pending")||"null");
     if(metaCallback && pending && state.businesses.some(x=>x.id===pending.businessId))select.value=pending.businessId;
+    const tikBusiness=tiktok.desiredBusiness(user.id);
+    if(tikBusiness && state.businesses.some(x=>x.id===tikBusiness))select.value=tikBusiness;
     state.business=select.value; await refresh(version);
+    if(version===sessionVersion) void tiktok.update();
     if(metaCallback){try{await completeMetaRedirect();}catch(error){notice(error.message,"error");}}
   } catch(error) { notice(error.message,"error"); showSignedOut(); }
 }
@@ -228,7 +241,7 @@ const message=status===429?"Zu viele Anmeldeversuche. Bitte kurz warten.":status
 notice(message,"error");
 }finally{$("signinButton").disabled=false;}});
 $("signout").addEventListener("click",async()=>{await supabase.auth.signOut();showSignedOut();});
-$("business").addEventListener("change",async()=>{state.business=$("business").value;metaCandidates=[];metaState=null;$("metaCandidates").replaceChildren();try{await refresh();}catch(error){notice(error.message,"error");}});
+$("business").addEventListener("change",async()=>{state.business=$("business").value;void tiktok.update();metaCandidates=[];metaState=null;$("metaCandidates").replaceChildren();try{await refresh();}catch(error){notice(error.message,"error");}});
 $("month").addEventListener("change",()=>refresh().catch(error=>notice(error.message,"error")));
 $("draftForm").addEventListener("submit",async(event)=>{event.preventDefault();try{await request("create_draft",{businessId:state.business,body:$("postBody").value});$("postBody").value="";await refresh();notice("Entwurf gespeichert.");}catch(error){notice(error.message,"error");}});
 $("month").value=new Date().toISOString().slice(0,7);
