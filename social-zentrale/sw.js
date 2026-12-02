@@ -1,4 +1,4 @@
-const CACHE="gastropilot-social-shell-v13";
+const CACHE="gastropilot-social-shell-v14";
 const CACHE_PREFIX="gastropilot-social-shell-";
 const SHELL=["./","./index.html","./app.js","./analytics.js","./manifest.webmanifest","./icon.svg"];
 self.addEventListener("install",event=>event.waitUntil(caches.open(CACHE).then(cache=>cache.addAll(SHELL)).then(()=>self.skipWaiting())));
@@ -6,6 +6,8 @@ self.addEventListener("activate",event=>event.waitUntil(caches.keys().then(keys=
 self.addEventListener("fetch",event=>{
   const url=new URL(event.request.url);
   if(url.origin!==self.location.origin||event.request.method!=="GET")return;
+  // OAuth results carry short-lived codes and must never be written to Cache Storage.
+  if(url.searchParams.has("code")||url.searchParams.has("error")||url.searchParams.has("state"))return;
   const base=new URL("./",self.location.href).pathname;
   const shell=url.pathname===base||url.pathname===base+"index.html"||url.pathname===base+"app.js";
   if(shell){

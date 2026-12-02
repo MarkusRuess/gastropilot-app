@@ -1,6 +1,7 @@
 <!doctype html>
 <html lang="de">
 <head>
+<meta name="referrer" content="no-referrer">
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#101820">
@@ -161,6 +162,7 @@ body[data-business-theme="judith"] textarea:focus-visible{outline-color:#d7a94a9
 <section><h2>Neuer Beitrag</h2><form id="draftForm"><label>Beitragstext<textarea id="postBody" maxlength="5000" required placeholder="Beitragstext eingeben"></textarea></label><div class="row" style="margin-top:10px"><span class="subtle">Originalfoto- und Video-Upload wird erst nach Herkunftsprüfung freigeschaltet.</span><button>Entwurf speichern</button></div></form></section>
 <section><h2>Automatischer Website-Import</h2><p id="sourceSummary" class="subtle">Neue Originalbeiträge werden alle 6 Stunden geprüft und als Entwürfe übernommen. Vor Freigabe bitte Bildherkunft prüfen.</p><button id="scanSources" type="button" class="secondary">Jetzt prüfen</button></section>
 <section><h2>Redaktionskalender</h2><div id="calendar"></div></section>
+<section id="tiktokPanel" hidden><h2>Judiths TikTok</h2><p class="subtle">Direkte Statistiken von TikTok, ohne Windsor.ai. Keine Veröffentlichung.</p><p id="tiktokStatus" aria-live="polite"></p><div class="actions"><button id="connectTikTok" type="button" class="secondary" disabled>TikTok verbinden</button><button id="readTikTok" type="button" class="secondary" disabled>Statistik abrufen</button></div><div id="tiktokResults" aria-live="polite"></div></section>
 <section><h2>Meta-Konten</h2><p class="subtle">Facebook-Seiten und zugehörige Instagram-Geschäftskonten für den gewählten Betrieb freigeben. Eine Veröffentlichung erfolgt dadurch nicht.</p><button id="connectMeta" type="button" class="secondary">Mit Meta verbinden</button><div id="metaCandidates" aria-live="polite"></div></section>
 <section><h2>Verbundene Kanäle</h2><div id="channels"></div></section>
 <p class="warning">Der Kalender ist interne Planung. Auch verbundene Meta-Konten veröffentlichen derzeit nichts: Die Veröffentlichungsfreigabe bleibt gesperrt. Die Kennzahlen oben sind ein datierter Ausgangsstand.</p>
@@ -191,6 +193,6 @@ if("serviceWorker" in navigator){
   }catch{}
 }
 </script>
-<script type="module" src="./app.js?v=13"></script>
+<script type="module" src="./app.js?v=14"></script>
 </body>
 </html>
