@@ -6,10 +6,12 @@ import { runInNewContext } from 'node:vm';
 const html = readFileSync(new URL('../index.html', import.meta.url), 'utf8');
 const source = html.slice(html.indexOf('const uploadArchiveDirty='), html.indexOf('function review(doc'));
 const grouping = html.slice(html.indexOf('async function recognizePhotoGroup'), html.indexOf('async function retrySavedPhotoGroup'));
+const bankRouting = html.slice(html.indexOf('const FR_BANK_ID='), html.indexOf('const friedrichBankOwner='));
 const names = ['BONit-1.jpg', 'Rechnung.jpg', 'BONit-2.jpg', 'BONit-3.jpg'];
 function fixture(business, options = {}) {
   const files = names.map(name => ({name, type: 'image/jpeg'}));
   const payments = [];
+  const bankFiles=[];
   const cash = [];
   const archiving = [];
   const nodes = new Map();
@@ -20,7 +22,8 @@ function fixture(business, options = {}) {
       if (!nodes.has(id)) nodes.set(id, {textContent: '', replaceChildren() {}, append() {}});
       return nodes.get(id);
     },
-    drawQueue() {}, payrollFileKind() {}, withTimeout: async promise => promise,
+    drawQueue() {}, friedrichBankOwner:()=>!options.notOwner,
+    previewFriedrichBank:async file=>bankFiles.push(file.name), payrollFileKind() {}, withTimeout: async promise => promise,
     secureOriginal: async file => {
       if (file.name === options.failOriginal) throw Error('Upload fehlgeschlagen');
       return {id: file.name, storage_path: business + '/' + (file.name === options.repeatOriginal ? names[0] : file.name), document_type: 'other'};
@@ -57,8 +60,8 @@ function fixture(business, options = {}) {
       },
     },
   };
-  runInNewContext(grouping + source + ';this.runUpload=process;', context);
-  return {context,cash,archiving,payments};
+  runInNewContext(bankRouting + grouping + source + ';this.runUpload=process;', context);
+  return {context,cash,archiving,payments,bankFiles};
 }
 for (const [label,id] of [['Judith','87889eaf-f865-4e3a-8f9a-cd01db483e0e'],['Friedrich','6a5484d1-daf6-4263-897d-24cdf536aa29']]) {
   test(label+' processes a mixed four-photo batch and unlocks during stalled archive loading', {timeout: 2000}, async () => {
@@ -98,4 +101,26 @@ test('An earlier page forces verification from all stored originals', async () =
   const {context,cash} = fixture(friedrich, {previousPage:true});
   await context.runUpload();
   assert.deepEqual(cash,[{id:names[0],images:undefined}]);
+});
+
+test('Friedrich PDF goes to owner-local preview and never the invoice archive or OCR',async()=>{
+ const {context,bankFiles,archiving}=fixture(friedrich);
+ context.queue=[{name:'Raiffeisen-Kontoauszug.pdf',type:'application/pdf'}];
+ context.secureOriginal=()=>assert.fail('Private bank PDF must not be archived');
+ context.db.functions.invoke=()=>assert.fail('No OCR or other server AI');
+ await context.runUpload();
+ assert.deepEqual(bankFiles,['Raiffeisen-Kontoauszug.pdf']);
+ assert.deepEqual(archiving,[]);
+ assert.equal(context.queue.length,0);
+ assert.equal(context.busy,false);
+ assert.match(context.E('uploadStatus').textContent,/Bankauszug.*geprüft/);
+});
+test('Friedrich team members do not preview or archive bank PDFs',async()=>{
+ const {context,bankFiles}=fixture(friedrich,{notOwner:true});
+ context.queue=[{name:'Raiffeisen-Kontoauszug.pdf',type:'application/pdf'}];
+ context.secureOriginal=()=>assert.fail('Private bank PDF must not be archived');
+ await context.runUpload();
+ assert.deepEqual(bankFiles,[]);
+ assert.equal(context.queue.length,1);
+ assert.equal(context.busy,false);
 });
