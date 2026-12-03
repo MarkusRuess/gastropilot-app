@@ -52,6 +52,7 @@ async function showSignedIn(user) {
     const pending=JSON.parse(sessionStorage.getItem("gp-social-meta-pending")||"null");
     if(metaCallback && pending && state.businesses.some(x=>x.id===pending.businessId))select.value=pending.businessId;
     state.business=select.value; await refresh(version);
+    updateMetaButtons();
     if(metaCallback){try{await completeMetaRedirect();}catch(error){notice(error.message,"error");}}
   } catch(error) { notice(error.message,"error"); showSignedOut(); }
 }
@@ -168,6 +169,12 @@ function renderAnalytics() {
   }
 }
 function button(label,callback,style="") {const b=document.createElement("button");b.type="button";b.className=style;b.textContent=label;b.addEventListener("click",callback);return b;}
+const friedrichMetaBusiness = "6a5484d1-daf6-4263-897d-24cdf536aa29";
+function updateMetaButtons(){
+  const local = state.business === friedrichMetaBusiness;
+  $("connectMeta").textContent=local ? "Friedrich-Facebook verbinden" : "Mit Meta verbinden";
+  $("connectMetaIg").hidden=!local;
+}
 let metaCandidates=[];
 let metaState=null;
 function renderMetaCandidates(){
@@ -189,18 +196,20 @@ async function completeMetaRedirect(){
   sessionStorage.removeItem("gp-social-meta-pending");
   if(metaCallback.error){notice("Meta-Freigabe abgebrochen.","error");return;}
   if(!pending || metaCallback.state!==pending.state || state.business!==pending.businessId){notice("Meta-Freigabe passt nicht zum gewählten Betrieb. Bitte neu starten.","error");return;}
-  const response=await request("meta_finish",{businessId:state.business,state:metaCallback.state,code:metaCallback.code});
+  const response=await request("meta_finish",{businessId:state.business,state:metaCallback.state,code:metaCallback.code,platform:pending.platform});
   metaState=metaCallback.state;metaCandidates=response.candidates??[];renderMetaCandidates();
 }
-$("connectMeta").addEventListener("click",async()=>{
+async function startMeta(platform){
   try{
-    const result=await request("meta_start",{businessId:state.business});
+    const result=await request("meta_start",{businessId:state.business,platform});
     const authUrl=new URL(result.url);
     if(authUrl.hostname!=="www.facebook.com" || !authUrl.searchParams.get("state"))throw new Error("Ungültiger Meta-Link.");
-    sessionStorage.setItem("gp-social-meta-pending",JSON.stringify({state:authUrl.searchParams.get("state"),businessId:state.business}));
+    sessionStorage.setItem("gp-social-meta-pending",JSON.stringify({state:authUrl.searchParams.get("state"),businessId:state.business,platform}));
     location.assign(authUrl.href);
   }catch(error){notice(error.message,"error");}
-});
+}
+$("connectMeta").addEventListener("click",()=>startMeta(state.business===friedrichMetaBusiness?"facebook":undefined));
+$("connectMetaIg").addEventListener("click",()=>startMeta("instagram"));
 async function act(action,postId) {try{await request(action,{businessId:state.business,postId});await refresh();notice("Gespeichert.");}catch(error){notice(error.message,"error");}}
 let schedulePostId=null;
 function schedule(postId) {
@@ -228,7 +237,7 @@ const message=status===429?"Zu viele Anmeldeversuche. Bitte kurz warten.":status
 notice(message,"error");
 }finally{$("signinButton").disabled=false;}});
 $("signout").addEventListener("click",async()=>{await supabase.auth.signOut();showSignedOut();});
-$("business").addEventListener("change",async()=>{state.business=$("business").value;metaCandidates=[];metaState=null;$("metaCandidates").replaceChildren();try{await refresh();}catch(error){notice(error.message,"error");}});
+$("business").addEventListener("change",async()=>{state.business=$("business").value;updateMetaButtons();metaCandidates=[];metaState=null;$("metaCandidates").replaceChildren();try{await refresh();}catch(error){notice(error.message,"error");}});
 $("month").addEventListener("change",()=>refresh().catch(error=>notice(error.message,"error")));
 $("draftForm").addEventListener("submit",async(event)=>{event.preventDefault();try{await request("create_draft",{businessId:state.business,body:$("postBody").value});$("postBody").value="";await refresh();notice("Entwurf gespeichert.");}catch(error){notice(error.message,"error");}});
 $("month").value=new Date().toISOString().slice(0,7);
