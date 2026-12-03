@@ -2,6 +2,7 @@ import "jsr:@supabase/functions-js/edge-runtime.d.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 import { parseWordPressFeed, eligibleFeedItems, draftBody } from "./rss-ingest.mjs";
 import { metaConfig, metaLoginUrl, randomState, stateHash, exchangeCode, pageCandidates, safeCandidate } from "./meta.mjs";
+import { FRIEDRICH_BUSINESS_ID, friedrichPlatform, friedrichMetaConfig, friedrichLoginUrl, friedrichSessionMatches, friedrichCandidateMatches, friedrichCandidates } from "./friedrich-meta.mjs";
 
 const cors = {
   "Access-Control-Allow-Origin": "*",
@@ -137,8 +138,11 @@ Deno.serve(async (req: Request) => {
   if (["approve", "schedule", "verify_original_media", "meta_start", "meta_finish", "meta_connect"].includes(action) && !["owner", "admin"].includes(member.role)) return reply(403, { error: "approval_role_required" });
 
   if (["meta_start", "meta_finish", "meta_connect"].includes(action)) {
+    const isFriedrich = businessId === FRIEDRICH_BUSINESS_ID;
+    const platform = isFriedrich ? friedrichPlatform(input.platform) : null;
+    if (isFriedrich && !platform) return reply(400, { error: "invalid_meta_account" });
     let config;
-    try { config = metaConfig(Deno.env); } catch { /* Invalid key. */ }
+    try { config = isFriedrich ? friedrichMetaConfig(Deno.env, platform) : metaConfig(Deno.env); } catch { /* Invalid key. */ }
     if (!config) return reply(503, { error: "meta_not_configured" });
     if (action === "meta_start") {
       const state = randomState();
@@ -146,20 +150,28 @@ Deno.serve(async (req: Request) => {
       const { error } = await admin.from("social_meta_sessions").insert({
         state_hash: hash, business_id: businessId, user_id: auth.user.id,
         expires_at: new Date(Date.now()+10*60_000).toISOString(),
+        ...(isFriedrich ? { candidates: { friedrichOAuth: platform } } : {}),
       });
       if (error) return reply(503, { error: "meta_session_unavailable" });
-      return reply(200, { url: metaLoginUrl(config.appId, state) });
+      return reply(200, { url: isFriedrich ? friedrichLoginUrl(platform, state) : metaLoginUrl(config.appId, state) });
     }
     const hash = await stateHash(input.state);
     if (!hash) return reply(400, { error: "invalid_meta_state" });
     if (action === "meta_finish") {
       const code = input.code;
       if (typeof code !== "string" || !/^[A-Za-z0-9_-]{10,2048}$/.test(code)) return reply(400, { error: "invalid_meta_code" });
+      if (isFriedrich) {
+        const { data: pending, error: pendingError } = await admin.from("social_meta_sessions")
+          .select("candidates").eq("state_hash", hash).eq("business_id", businessId).eq("user_id", auth.user.id).maybeSingle();
+        if (pendingError || !friedrichSessionMatches(pending?.candidates, platform)) {
+          return reply(409, { error: "meta_session_expired" });
+        }
+      }
       const { data: claimed, error: claimError } = await admin.rpc("claim_social_meta_state", { p_hash: hash, p_business: businessId, p_user: auth.user.id });
       if (claimError || claimed !== true) return reply(409, { error: "meta_session_expired" });
       try {
         const token = await exchangeCode(code, config);
-        const candidates = await pageCandidates(token, config);
+        const candidates = isFriedrich ? await friedrichCandidates(token, config) : await pageCandidates(token, config);
         const { error } = await admin.from("social_meta_sessions").update({ candidates }).eq("state_hash", hash).eq("business_id", businessId).eq("user_id", auth.user.id);
         if (error) return reply(503, { error: "meta_session_unavailable" });
         return reply(200, { candidates: candidates.map(safeCandidate) });
@@ -172,7 +184,7 @@ Deno.serve(async (req: Request) => {
         .select("candidates,expires_at,consumed_at").eq("state_hash",hash).eq("business_id",businessId).eq("user_id",auth.user.id).maybeSingle();
       if (lookupError || !session || !session.consumed_at || Date.parse(session.expires_at)<Date.now()) return reply(409,{error:"meta_session_expired"});
       const candidate = Array.isArray(session.candidates) ? session.candidates.find((x: { id:string; platform:string })=>x.id===id&&x.platform===platform) : null;
-      if (!candidate) return reply(403, { error: "meta_account_not_granted" });
+      if (!candidate || (isFriedrich && !friedrichCandidateMatches(candidate, config))) return reply(403, { error: "meta_account_not_granted" });
       // Explicit selection is required per business. Publication stays disabled.
       const { data: channel, error: channelError } = await admin.from("social_channels").upsert({
         business_id:businessId,platform,external_account_id:id,display_name:candidate.name,
