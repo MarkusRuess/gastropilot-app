@@ -4,6 +4,7 @@ import { buildSummaryMetrics, formatMetricValue, latestSnapshotByProvider } from
 const SUPABASE_URL = "https://sjnwfwcpgwsavygewwzb.supabase.co";
 const SUPABASE_KEY = "sb_publishable__tucXG-IQGUhibMqMSUzCw_5RnH_sbQ";
 const API_URL = `${SUPABASE_URL}/functions/v1/social-zentrale`;
+const MARKUS_API_URL = `${SUPABASE_URL}/functions/v1/social-markus-instagram`;
 const supabase = createAuthClient(SUPABASE_URL, SUPABASE_KEY);
 
 const $ = (id) => document.getElementById(id);
@@ -23,9 +24,9 @@ function notice(message, kind="info") { const el=$("notice"); el.textContent=mes
 async function request(action, extra={}) {
   const { data: { session } } = await supabase.auth.getSession();
   if (!session?.access_token) throw new Error("Bitte erneut anmelden.");
-  const response = await fetch(API_URL, { method:"POST", headers:{ "Content-Type":"application/json", "Authorization":`Bearer ${session.access_token}`, "apikey":SUPABASE_KEY }, body:JSON.stringify({ action, ...extra }) });
+  const response = await fetch(action.startsWith("markus_instagram_")?MARKUS_API_URL:API_URL, { method:"POST", headers:{ "Content-Type":"application/json", "Authorization":`Bearer ${session.access_token}`, "apikey":SUPABASE_KEY }, body:JSON.stringify({ action, ...extra }) });
   const body = await response.json().catch(()=>({}));
-  if (!response.ok) throw new Error(({forbidden:"Kein Zugriff auf diesen Betrieb.",unauthorized:"Anmeldung abgelaufen.",schedule_must_be_future:"Bitte einen zukünftigen Termin wählen.",invalid_state_transition:"Dieser Statuswechsel ist nicht zulässig.",meta_not_configured:"Meta-App ist noch nicht eingerichtet. App-ID und sichere Server-Schlüssel fehlen.",meta_session_expired:"Meta-Freigabe abgelaufen. Bitte erneut verbinden.",meta_authorization_failed:"Meta-Freigabe konnte nicht abgeschlossen werden. Bitte Berechtigungen prüfen."})[body.error] || "Aktion konnte nicht abgeschlossen werden.");
+  if (!response.ok) throw new Error(({forbidden:"Kein Zugriff auf diesen Betrieb.",unauthorized:"Anmeldung abgelaufen.",schedule_must_be_future:"Bitte einen zukünftigen Termin wählen.",invalid_state_transition:"Dieser Statuswechsel ist nicht zulässig.",markus_instagram_not_configured:"Der private Instagram-Zugang für Markus ist noch nicht live eingerichtet.",instagram_wrong_account:"Meta hat nicht das verifizierte Profil @mrschwanberg zurückgegeben.",instagram_reconnect_required:"Der Instagram-Zugang ist abgelaufen oder nicht verifiziert. Bitte erneut verbinden.",instagram_write_disabled:"Direktes Posten wurde noch nicht aktiviert.",instagram_photo_invalid:"Bitte einen öffentlichen JPG-Link von markusruess.at und bis zu 2.200 Zeichen eingeben.",instagram_post_not_ready:"Das Foto und der Beitrag müssen freigegeben sein. Der Beitragstermin darf nicht in der Zukunft liegen.",instagram_delivery_already_claimed:"Dieser Beitrag wurde bereits versucht. Bitte Instagram prüfen, bevor du etwas erneut postest.",instagram_delivery_needs_review:"Der Status ist unklar. Bitte Instagram prüfen. Es wird nicht automatisch erneut gepostet.",meta_not_configured:"Meta-App ist noch nicht eingerichtet. App-ID und sichere Server-Schlüssel fehlen.",meta_session_expired:"Meta-Freigabe abgelaufen. Bitte erneut verbinden.",meta_authorization_failed:"Meta-Freigabe konnte nicht abgeschlossen werden. Bitte Berechtigungen prüfen."})[body.error] || "Aktion konnte nicht abgeschlossen werden.");
   return body;
 }
 
@@ -34,7 +35,7 @@ function showSignedOut() {
   sessionVersion++; activeUserId=null;
   state.business=null; state.businesses=[]; state.posts=[]; state.channels=[]; state.deliveries=[]; state.analytics=[];
   $("business").replaceChildren(); $("tiles").replaceChildren(); $("calendar").replaceChildren(); $("channels").replaceChildren();
-  $("postBody").value=""; $("email").value=""; $("password").value=""; $("metaCandidates").replaceChildren(); $("scheduleDialog").open && $("scheduleDialog").close();
+  $("markusIgDraft").reset(); $("postBody").value=""; $("email").value=""; $("password").value=""; $("metaCandidates").replaceChildren(); $("scheduleDialog").open && $("scheduleDialog").close();
   $("noBusiness").hidden=true; $("signin").hidden=false; $("workspace").hidden=true; $("signedUser").textContent="";
 }
 async function showSignedIn(user) {
@@ -64,6 +65,7 @@ async function refresh(version=sessionVersion) {
   state.posts=result.posts ?? []; state.channels=result.channels ?? []; state.deliveries=result.deliveries ?? []; state.analytics=result.analytics ?? [];
   render();
 }
+function isMarkusWorkspace(){return state.businesses.some(x=>x.id===state.business && /^Markus Ruess(?:\s*[–-]\s*Social)?$/i.test(x.name?.trim()||""));}
 function render() {
   const selectedBusiness=state.businesses.find(item=>item.id===state.business);
   document.body.dataset.businessTheme=selectedBusiness?.name?.toLocaleLowerCase("de-AT").includes("judith")?"judith":"standard";
@@ -83,15 +85,24 @@ function render() {
     const body=document.createElement("p");body.textContent=post.body;
     card.append(top,body);
     const actions=document.createElement("div");actions.className="actions";
+    if(post.status==="draft"&&isMarkusWorkspace()&&post.source_image_url&&!post.media_verified)
+      actions.append(button("Originalfoto geprüft",()=>{if(confirm("Ich habe Herkunft und Nutzungsrechte dieses Originalfotos geprüft."))act("verify_original_media",post.id);},"secondary"));
     if(post.status==="draft") actions.append(button("Zur Freigabe senden",()=>act("submit_approval",post.id)));
     if(post.status==="pending_approval") actions.append(button("Freigeben",()=>act("approve",post.id),"secondary"));
     if(post.status==="approved") actions.append(button("Termin eintragen",()=>schedule(post.id),"secondary"));
+    if(isMarkusWorkspace()&&post.media_verified&&post.original_media_url&&(post.status==="approved"||(post.status==="scheduled"&&Date.parse(post.scheduled_at)<=Date.now())))
+      actions.append(button("Nur auf @mrschwanberg posten",async()=>{
+        if(!confirm("Diesen freigegebenen Fotobeitrag jetzt ausschließlich als @mrschwanberg an Instagram senden? Facebook wird dadurch nicht als veröffentlicht gewertet."))return;
+        try{await request("markus_instagram_publish",{businessId:state.business,postId:post.id,confirmInstagram:true});await refresh();notice("Instagram hat die Veröffentlichung bestätigt. Facebook separat prüfen.");}
+        catch(error){notice(error.message,"error");}
+      },"secondary"));
     if(actions.childNodes.length) card.append(actions);
     $("calendar").append(card);
   }
   $("channels").replaceChildren();
   if(!state.channels.length){const empty=document.createElement("p");empty.className="empty";empty.textContent="Noch keine Social-Kanäle autorisiert."; $("channels").append(empty);}
   for(const channel of state.channels){const row=document.createElement("div");row.className="channel";const name=document.createElement("strong");name.textContent=channel.display_name||platformNames[channel.platform]||channel.platform;const stateLabel=document.createElement("span");stateLabel.className="badge";stateLabel.textContent=channel.status==="connected"?(channel.publish_authorized?"Veröffentlichung erlaubt":"Verbunden, nur Lesen"):"Nicht verbunden";row.append(name,stateLabel);$("channels").append(row);}
+  renderMarkus();
   renderAnalytics();
 }
 function renderAnalytics() {
@@ -168,6 +179,39 @@ function renderAnalytics() {
   }
 }
 function button(label,callback,style="") {const b=document.createElement("button");b.type="button";b.className=style;b.textContent=label;b.addEventListener("click",callback);return b;}
+function renderMarkus(){
+  const controls=$("markusInstagram");
+  const isMarkus=isMarkusWorkspace();
+  controls.hidden=!isMarkus;
+  $("connectMeta").hidden=isMarkus;
+  if(!isMarkus)return;
+  const connected=state.channels.find(x=>x.platform==="instagram"&&x.display_name==="@mrschwanberg"&&x.status==="connected");
+  $("markusIgStatus").textContent=connected?"Gespeicherte Verbindung vorhanden. Nutze ‘Verbindung prüfen’, um die aktuelle Meta-Freigabe zu prüfen.":"Noch kein bestätigter Instagram-Zugang.";
+}
+$("markusIgVerify").addEventListener("click",async()=>{
+  const businessId=state.business;
+  try{
+    const p=await request("markus_instagram_status",{businessId});
+    if(businessId===state.business)$("markusIgStatus").textContent=p.connected?
+      (p.publishReady?"Verifiziert · Posten erlaubt":"Verifiziert · Posten noch gesperrt")+" · gültig bis "+dateLabel(p.expiresAt):"Noch kein bestätigter Instagram-Zugang.";
+  }catch(error){if(businessId===state.business)$("markusIgStatus").textContent=error.message;}
+});
+$("markusIgConnect").addEventListener("click",async()=>{
+  try{
+    const result=await request("markus_instagram_start",{businessId:state.business});
+    const url=new URL(result.url);
+    if(url.origin!=="https://www.instagram.com"||url.pathname!=="/oauth/authorize"||!url.searchParams.get("state"))throw new Error("Ungültiger Instagram-Link.");
+    sessionStorage.setItem("gp-social-meta-pending",JSON.stringify({state:url.searchParams.get("state"),businessId:state.business,provider:"markus_instagram"}));
+    location.assign(url.href);
+  }catch(error){notice(error.message,"error");}
+});
+$("markusIgDraft").addEventListener("submit",async(event)=>{
+  event.preventDefault();
+  try{
+    await request("markus_instagram_draft",{businessId:state.business,body:$("markusIgCaption").value,imageUrl:$("markusIgImage").value.trim()});
+    event.target.reset();await refresh();notice("Fotoentwurf gespeichert. Bitte Originalfoto prüfen und Beitrag freigeben.");
+  }catch(error){notice(error.message,"error");}
+});
 let metaCandidates=[];
 let metaState=null;
 function renderMetaCandidates(){
@@ -189,6 +233,12 @@ async function completeMetaRedirect(){
   sessionStorage.removeItem("gp-social-meta-pending");
   if(metaCallback.error){notice("Meta-Freigabe abgebrochen.","error");return;}
   if(!pending || metaCallback.state!==pending.state || state.business!==pending.businessId){notice("Meta-Freigabe passt nicht zum gewählten Betrieb. Bitte neu starten.","error");return;}
+  if(pending.provider==="markus_instagram"){
+    const response=await request("markus_instagram_finish",{businessId:state.business,state:metaCallback.state,code:metaCallback.code});
+    await refresh();
+    notice(response.publishReady?"@mrschwanberg verifiziert. Instagram-Fotobeiträge sind nach Freigabe möglich.":"@mrschwanberg verifiziert. Direktes Posten ist noch nicht aktiviert.");
+    return;
+  }
   const response=await request("meta_finish",{businessId:state.business,state:metaCallback.state,code:metaCallback.code});
   metaState=metaCallback.state;metaCandidates=response.candidates??[];renderMetaCandidates();
 }
