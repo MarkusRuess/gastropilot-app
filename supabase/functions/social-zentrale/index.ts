@@ -2,11 +2,12 @@ import "jsr:@supabase/functions-js/edge-runtime.d.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 import { parseWordPressFeed, eligibleFeedItems, draftBody } from "./rss-ingest.mjs";
 import { metaConfig, metaLoginUrl, randomState, stateHash, exchangeCode, pageCandidates, safeCandidate } from "./meta.mjs";
+import { deliveryKey, exactFriedrichChannel, friedrichEnabled, friedrichPublishPlatformEnabled, publishFriedrich, schedulerMatches, validateFriedrichContent } from "./friedrich-publishing.mjs";
 import { FRIEDRICH_BUSINESS_ID, friedrichPlatform, friedrichMetaConfig, friedrichLoginUrl, friedrichSessionMatches, friedrichCandidateMatches, friedrichCandidates } from "./friedrich-meta.mjs";
 
 const cors = {
   "Access-Control-Allow-Origin": "*",
-  "Access-Control-Allow-Headers": "authorization, apikey, content-type, x-social-scheduler-secret",
+  "Access-Control-Allow-Headers": "authorization, apikey, content-type, x-social-scheduler-secret, x-friedrich-publish-secret",
   "Access-Control-Allow-Methods": "POST, OPTIONS",
   "Content-Type": "application/json; charset=utf-8",
 };
@@ -93,6 +94,38 @@ async function scanWebsiteFeeds(admin: ReturnType<typeof createClient>, business
   return { created, sources: results };
 }
 
+function publishConfig(channel: any) {
+  const platform=friedrichPlatform(channel?.platform);
+  if (!friedrichPublishPlatformEnabled(Deno.env,platform)) return null;
+  try { return friedrichMetaConfig(Deno.env, platform); } catch { return null; }
+}
+
+async function runFriedrichDelivery(admin: ReturnType<typeof createClient>, deliveryId: string) {
+  const {data: delivery,error: lookupError}=await admin.from("social_deliveries")
+    .select("id,business_id,post_id,channel_id,idempotency_key,state").eq("business_id",FRIEDRICH_BUSINESS_ID).eq("id",deliveryId).maybeSingle();
+  if (lookupError) return {state:"unavailable"};
+  if (!delivery || delivery.idempotency_key !== deliveryKey(delivery.post_id,delivery.channel_id)) return {state:"not_found"};
+  if (delivery.state !== "queued") return {state:delivery.state};
+  const {data: channel,error: channelError}=await admin.from("social_channels")
+    .select("id,business_id,platform,external_account_id,display_name,status,publish_authorized")
+    .eq("business_id",FRIEDRICH_BUSINESS_ID).eq("id",delivery.channel_id).maybeSingle();
+  const config=publishConfig(channel);
+  if (channelError || !exactFriedrichChannel(channel,config)) return {state:"channel_unavailable"};
+  const {data: credential,error: credentialError}=await admin.from("social_meta_credentials")
+    .select("business_id,channel_id,page_id,encrypted_token")
+    .eq("business_id",FRIEDRICH_BUSINESS_ID).eq("channel_id",delivery.channel_id).maybeSingle();
+  if (credentialError || !exactFriedrichChannel(channel,config,credential ?? null)) return {state:"channel_unavailable"};
+  const {data: rows,error: claimError}=await admin.rpc("claim_friedrich_meta_delivery",{p_delivery:deliveryId,p_target:config.target});
+  if (claimError) return {state:"unavailable"};
+  const post=Array.isArray(rows) ? rows[0] : null;
+  if (!post) return {state:"not_due_or_already_claimed"};
+  const result=await publishFriedrich({channel,config,credential,post});
+  const {data: saved,error: saveError}=await admin.from("social_deliveries").update(result)
+    .eq("business_id",FRIEDRICH_BUSINESS_ID).eq("id",deliveryId).eq("state","in_progress").select("id").maybeSingle();
+  // A stopped process or failed write after the network request requires reconciliation, not a retry.
+  return saveError || !saved ? {state:"unknown",error_code:"delivery_receipt_not_saved"} : {state:result.state};
+}
+
 Deno.serve(async (req: Request) => {
   if (req.method === "OPTIONS") return new Response("ok", { headers: cors });
   if (req.method !== "POST") return reply(405, { error: "method_not_allowed" });
@@ -106,6 +139,22 @@ Deno.serve(async (req: Request) => {
   try { input = await req.json(); } catch { return reply(400, { error: "invalid_json" }); }
   const action = input.action;
   if (typeof action !== "string") return reply(400, { error: "invalid_request" });
+
+  if (action === "friedrich_dispatch_due") {
+    const header=req.headers.get("X-Friedrich-Publish-Secret");
+    if (!await schedulerMatches(header,Deno.env.get("FRIEDRICH_META_SCHEDULER_SECRET"))) return reply(401,{error:"unauthorized"});
+    if (!friedrichEnabled(Deno.env)) return reply(503,{error:"friedrich_publish_disabled"});
+    const cutoff=new Date().toISOString();
+    const {data,error}=await admin.from("social_deliveries")
+      .select("id,social_posts!inner(status,scheduled_at)").eq("business_id",FRIEDRICH_BUSINESS_ID)
+      .eq("state","queued").like("idempotency_key","friedrich-v1:%")
+      .or("status.eq.approved,and(status.eq.scheduled,scheduled_at.lte."+cutoff+")",{referencedTable:"social_posts"})
+      .order("created_at",{ascending:true}).limit(3);
+    if (error) return reply(503,{error:"friedrich_delivery_list_unavailable"});
+    const results=[];
+    for (const delivery of data ?? []) results.push(await runFriedrichDelivery(admin,delivery.id));
+    return reply(200,{results});
+  }
 
   if (action === "scheduled_feed_scan") {
     const candidate = req.headers.get("X-Social-Scheduler-Secret");
@@ -185,10 +234,11 @@ Deno.serve(async (req: Request) => {
       if (lookupError || !session || !session.consumed_at || Date.parse(session.expires_at)<Date.now()) return reply(409,{error:"meta_session_expired"});
       const candidate = Array.isArray(session.candidates) ? session.candidates.find((x: { id:string; platform:string })=>x.id===id&&x.platform===platform) : null;
       if (!candidate || (isFriedrich && !friedrichCandidateMatches(candidate, config))) return reply(403, { error: "meta_account_not_granted" });
-      // Explicit selection is required per business. Publication stays disabled.
+      // Exact real scopes must be checked before the operator enables this platform. Default remains read-only.
+      const publishAuthorized = isFriedrich && friedrichPublishPlatformEnabled(Deno.env,platform);
       const { data: channel, error: channelError } = await admin.from("social_channels").upsert({
         business_id:businessId,platform,external_account_id:id,display_name:candidate.name,
-        status:"pending",publish_authorized:false,
+        status:"pending",publish_authorized:publishAuthorized,
       },{onConflict:"business_id,platform,external_account_id"}).select("id").single();
       if (channelError || !channel) return reply(503,{error:"meta_channel_unavailable"});
       const { error: credentialError } = await admin.from("social_meta_credentials").upsert({
@@ -197,8 +247,36 @@ Deno.serve(async (req: Request) => {
       if (credentialError) return reply(503,{error:"meta_credential_unavailable"});
       const { error: readyError } = await admin.from("social_channels").update({status:"connected"}).eq("id",channel.id).eq("business_id",businessId);
       if (readyError) return reply(503,{error:"meta_channel_unavailable"});
-      return reply(200,{ channel:{id:channel.id,platform,display_name:candidate.name,status:"connected",publish_authorized:false} });
+      return reply(200,{ channel:{id:channel.id,platform,display_name:candidate.name,status:"connected",publish_authorized:publishAuthorized} });
     }
+  }
+
+  if (action === "friedrich_queue" || action === "friedrich_run_delivery") {
+    if (businessId !== FRIEDRICH_BUSINESS_ID || !["owner","admin"].includes(member.role)) return reply(403,{error:"forbidden"});
+    if (!friedrichEnabled(Deno.env)) return reply(503,{error:"friedrich_publish_disabled"});
+    const uuid=(x: unknown)=>typeof x==="string" && /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(x);
+    if (action === "friedrich_run_delivery") {
+      if (!uuid(input.deliveryId)) return reply(400,{error:"invalid_delivery"});
+      return reply(200,await runFriedrichDelivery(admin,input.deliveryId as string));
+    }
+    const {postId,channelId}=input;
+    if (!uuid(postId) || !uuid(channelId)) return reply(400,{error:"invalid_delivery"});
+    const [postResult,channelResult]=await Promise.all([
+      admin.from("social_posts").select("id,body,original_media_url,source_image_url,media_verified")
+        .eq("business_id",businessId).eq("id",postId).maybeSingle(),
+      admin.from("social_channels").select("id,business_id,platform,external_account_id,display_name,status,publish_authorized")
+        .eq("business_id",businessId).eq("id",channelId).maybeSingle(),
+    ]);
+    if (postResult.error || channelResult.error) return reply(503,{error:"friedrich_delivery_unavailable"});
+    const config=publishConfig(channelResult.data);
+    if (!exactFriedrichChannel(channelResult.data,config)) return reply(409,{error:"friedrich_channel_not_ready"});
+    if (!validateFriedrichContent(postResult.data,config.platform)) return reply(409,{error:"friedrich_content_not_ready"});
+    const {data: deliveryId,error}=await admin.rpc("queue_friedrich_meta_delivery",{
+      p_post:postId,p_channel:channelId,p_user:auth.user.id,p_target:config.target,
+    });
+    if (error) return reply(503,{error:"friedrich_delivery_unavailable"});
+    if (!deliveryId) return reply(409,{error:"already_queued_or_not_approved"});
+    return reply(201,{deliveryId});
   }
 
   if (action === "dashboard") {
@@ -207,13 +285,13 @@ Deno.serve(async (req: Request) => {
     const [posts, channels, deliveries, sources, analytics] = await Promise.all([
       admin.from("social_posts").select("id,business_id,body,original_media_url,source_image_url,source_url,source_published_at,media_verified,status,scheduled_at,approved_by,created_at").eq("business_id", businessId).order("created_at", { ascending: false }).limit(200),
       admin.from("social_channels").select("id,business_id,platform,display_name,status,publish_authorized").eq("business_id", businessId).order("created_at", { ascending: false }).limit(100),
-      admin.from("social_deliveries").select("business_id,state").eq("business_id", businessId).limit(1000),
+      admin.from("social_deliveries").select(businessId === FRIEDRICH_BUSINESS_ID && ["owner","admin"].includes(member.role) ? "id,business_id,post_id,channel_id,state" : "business_id,state").eq("business_id", businessId).limit(1000),
       admin.from("social_sources").select("id,business_id,website_url,enabled,last_checked_at,last_error").eq("business_id", businessId).limit(20),
       admin.from("social_metric_snapshots").select("business_id,provider,period_start,period_end,fetched_at,source_label,data").eq("business_id", businessId).order("fetched_at", { ascending: false }).limit(50),
     ]);
     const [postsResult,channelsResult,deliveriesResult,sourcesResult,analyticsResult]=[posts,channels,deliveries,sources,analytics];
     if (postsResult.error || channelsResult.error || deliveriesResult.error || sourcesResult.error || analyticsResult.error) return reply(503, { error: "dashboard_unavailable" });
-    return reply(200, { posts: postsResult.data ?? [], channels: channelsResult.data ?? [], deliveries: deliveriesResult.data ?? [], sources: sourcesResult.data ?? [], analytics: analyticsResult.data ?? [] });
+    return reply(200, { posts: postsResult.data ?? [], channels: channelsResult.data ?? [], deliveries: deliveriesResult.data ?? [], sources: sourcesResult.data ?? [], analytics: analyticsResult.data ?? [], friedrichPublish: businessId === FRIEDRICH_BUSINESS_ID && ["owner","admin"].includes(member.role) && friedrichEnabled(Deno.env) });
   }
 
   if (action === "scan_website_feed") {

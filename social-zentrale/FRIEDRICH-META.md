@@ -1,13 +1,21 @@
-# Friedrich: direkter Meta-Zugang (Entwurf)
-Zwei getrennte Meta Business Login-Konfigurationen im selben bestehenden Portfolio: Friedrich Social (Facebook-Seitenstatistik und Beiträge) und Friedrich Instagram (Profil, Statistiken und Beiträge). Keine Werbekonten, Nachrichten oder Kommentarmoderation.
-Die App-Verknüpfung und Einstellungen sind in Meta angelegt, aber **kein Live-Token wurde ausgegeben und kein API-Zugriff wurde bestätigt**. Dieser Entwurf aktiviert keine automatischen Posts.
+# Friedrich: dauerhafter Meta-Zugang (nicht produktiv aktiviert)
 
-Server-Variablen für einen abgesicherten Test: `FRIEDRICH_META_APP_SECRET`, `FRIEDRICH_META_TOKEN_KEY` (32 zufällige Bytes als Base64), `FRIEDRICH_META_INSTAGRAM_ID` (die verifizierte Graph-ID von @_dasfriedrich). Nicht in GitHub, im Browser, in URLs oder in ein Chatprotokoll schreiben. Bestehende META-Konfiguration anderer Betriebe nicht ersetzen.
-In Meta nur den bestehenden Rückweg `https://genussweltbaden.at/social/` registrieren, nachdem die getestete Callback-Version dort bereitsteht. Je Plattform bei der Freigabe ausschließlich Das Friedrich bzw. @_dasfriedrich auswählen. Keine Auswahl aller aktuellen/zukünftigen Konten.
+Verbindet ausschließlich Facebook **Das Friedrich** und Instagram **@_dasfriedrich** mit dem Friedrich-Arbeitsbereich. Kein Zugriff auf Judith, Markus, Baden in Weiß, Werbung, Kommentare oder Nachrichten. Unterstützt Facebook-Text bzw. ein bestätigtes JPEG auf Facebook und Instagram; kein Video, Reel, Story, Karussell oder Collab in diesem Stand.
 
-Vor Live-Freigabe:
-1. Prüfen, ob die OAuth-Tabellen und State-RPC aus `20261128_social_meta_oauth.sql` bereits verfügbar sind. Gegebenenfalls separat und additiv aktivieren und RLS prüfen.
-2. Rechte und Kontotypen im Meta-Dashboard verifizieren; zusätzliche Meta-App-Prüfung nur falls erforderlich. Produktivtest nur lesend: exakter Kontoname und Kontostatistik je Kanal, Ablauf und Widerruf prüfen.
-3. Das UI darf bei erfolgreicher Verknüpfung zunächst nur Lesen ausweisen. Die Meta-Konfiguration allein ist keine Veröffentlichungsgenehmigung für die App.
-4. Eine spätere Veröffentlichung braucht serverseitige, ausdrücklich freigegebene Aktionen, Idempotenz und Statusabgleich; nicht aus dem UI oder aus OAuth-Token-Ausgabe ableiten.
-5. Metas Konfiguration ist auf 60 Tage ausgelegt. Erneuerung und Fehleranzeige müssen vor einem unbeaufsichtigten Betrieb separat verifiziert werden.
+## In diesem Entwurf
+
+- Marken- und plattformgebundene Meta-Anmeldung; Token wird nur serverseitig entschlüsselt.
+- Nur freigegebene Beiträge und explizit gewählte Ziele. Ein auf einen zukünftigen Zeitpunkt terminierter Beitrag kann vorher vorgemerkt werden und wird serverseitig erst bei Fälligkeit zur Veröffentlichung angenommen.
+- Der Datenbank-Claim greift je Beitrag und Kanal nur einmal. Nur eine Meta-Bestätigung mit gültiger Beitrags-ID ergibt „Veröffentlicht“. Bei einem Timeout oder unklarem Resultat Meta und den Verlauf prüfen; niemals denselben Zustellversuch automatisiert wiederholen. Auch ein stehen gebliebenes „in_progress“ ist vor jedem weiteren Versuch manuell abzugleichen.
+- Der Rollen- und Plattformschalter steht standardmäßig auf **aus**. Weder Migration noch Bereitstellung startet eine Zeitautomatik.
+
+## Aktivierung und Betrieb
+
+1. Shared OAuth-Speicher aus `migrations/20261128_social_meta_oauth.sql` muss vorhanden sein; additive Friedrich-Migration `migrations/20261203162000_friedrich_meta_publish.sql` separat zuerst in einer Prüfung mit der echten Tabellenstruktur testen. Beide RPCs müssen nur für `service_role` ausführbar sein.
+2. App-Secrets ausschließlich in den Supabase Edge Function Secrets hinterlegen: `FRIEDRICH_META_APP_SECRET`, `FRIEDRICH_META_TOKEN_KEY` (32 zufällige Bytes, Base64), `FRIEDRICH_META_INSTAGRAM_ID` (verifizierte Graph-ID von @_dasfriedrich). Keine Zugangsdaten in GitHub, Browser, URLs oder Chat ablegen. Keine bestehende Meta-Konfiguration anderer Betriebe ersetzen.
+3. Frontend und Edge-Funktion gemeinsam mit ausgeschalteter Veröffentlichung bereitstellen. In Meta exakt `https://genussweltbaden.at/social/` als Rückweg registrieren. Echte Meta-Zustimmung je Plattform nur für das vorgesehene Konto und keine Wahl aller jetzigen und künftigen Konten. Lesend eindeutige IDs, Seiten-/Profiltyp, tatsächliche Berechtigungen (Facebook: `pages_manage_posts`, Instagram: `instagram_content_publish`) und Verfall/Widerruf bestätigen. Meta-App-Prüfung nur sofern erforderlich. 
+4. Erst nach geprüften echten Rechten `FRIEDRICH_META_PUBLISH_ENABLED=true` und die bestätigten Plattformen im kommagetrennten Secret `FRIEDRICH_META_VERIFIED_PUBLISH_PLATFORMS` setzen. Kanal jeweils mit geprüfter Einwilligung erneut verbinden, damit sein Veröffentlichungsschalter explizit zugeordnet wird. Einen freigegebenen echten Beitrag getrennt je Plattform überprüfen; keinen Testbeitrag ungefragt öffentlich schalten.
+5. Für automatische Zustellung einen eigenen mindestens 40 Zeichen langen zufälligen `FRIEDRICH_META_SCHEDULER_SECRET` (nicht den Feed-Schlüssel) einrichten. Ein geschützter bereits vorhandener Planer kann anschließend regelmäßig per POST die Edge-Funktion mit `{"action":"friedrich_dispatch_due"}` und Header `X-Friedrich-Publish-Secret` aufrufen. JWT-/Gateway-Zugang am bestehenden Edge-Endpunkt zusätzlich wie bisher beibehalten; Schlüssel nur zentral im Secret-Speicher, niemals im Cron-Text oder im Log. Der Aufruf verarbeitet höchstens drei fällige vorgemerkte Zustellungen. Keine laufende Instanz und kein Kosten-Upgrade sind hier eingerichtet.
+6. Das Meta-Zugangsprofil verwendet 60 Tage. Vor unbeaufsichtigtem Betrieb Ablauf und sichere Neufreigabe vom Betreiber prüfen; keine unbefristete Freigabe versprechen. Bei Widerruf bzw. Wartung Schalter deaktivieren und vor neuem Lauf die alte Warteschlange prüfen.
+
+Offizielle Provider-Pfade: [Facebook Page Feed](https://developers.facebook.com/docs/graph-api/reference/page/feed/), [Facebook Page Photos](https://developers.facebook.com/docs/graph-api/reference/page/photos/), [IG Media Publish](https://developers.facebook.com/docs/graph-api/reference/shadow-ig-user/media_publish/). Der Entwurf wurde ohne echte Kontodaten oder Veröffentlichung getestet.

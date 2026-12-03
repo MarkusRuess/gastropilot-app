@@ -10,7 +10,7 @@ const $ = (id) => document.getElementById(id);
 const metaParams=new URLSearchParams(location.search);
 const metaCallback=metaParams.has("code")||metaParams.has("error") ? {code:metaParams.get("code"),state:metaParams.get("state"),error:metaParams.get("error")} : null;
 if(metaCallback)history.replaceState(null,"",location.pathname);
-const state = { business: null, businesses: [], posts: [], channels: [], deliveries: [], analytics: [] };
+const state = { business: null, businesses: [], posts: [], channels: [], deliveries: [], analytics: [], friedrichPublish: false };
 let sessionVersion = 0;
 let activeUserId = null;
 const platformNames = { facebook:"Facebook", instagram:"Instagram", tiktok:"TikTok", pinterest:"Pinterest", linkedin:"LinkedIn", youtube:"YouTube", google_business:"Google Unternehmensprofil", whatsapp:"WhatsApp" };
@@ -25,6 +25,8 @@ async function request(action, extra={}) {
   if (!session?.access_token) throw new Error("Bitte erneut anmelden.");
   const response = await fetch(API_URL, { method:"POST", headers:{ "Content-Type":"application/json", "Authorization":`Bearer ${session.access_token}`, "apikey":SUPABASE_KEY }, body:JSON.stringify({ action, ...extra }) });
   const body = await response.json().catch(()=>({}));
+  if (body.error==="already_queued_or_not_approved") throw new Error("Schon vorgemerkt oder der Beitrag ist nicht freigegeben.");
+  if (body.error==="friedrich_content_not_ready") throw new Error("Instagram braucht ein geprüftes Friedrich-Originalfoto (JPG); Facebook erlaubt auch Text.");
   if (!response.ok) throw new Error(({forbidden:"Kein Zugriff auf diesen Betrieb.",unauthorized:"Anmeldung abgelaufen.",schedule_must_be_future:"Bitte einen zukünftigen Termin wählen.",invalid_state_transition:"Dieser Statuswechsel ist nicht zulässig.",meta_not_configured:"Meta-App ist noch nicht eingerichtet. App-ID und sichere Server-Schlüssel fehlen.",meta_session_expired:"Meta-Freigabe abgelaufen. Bitte erneut verbinden.",meta_authorization_failed:"Meta-Freigabe konnte nicht abgeschlossen werden. Bitte Berechtigungen prüfen."})[body.error] || "Aktion konnte nicht abgeschlossen werden.");
   return body;
 }
@@ -32,7 +34,7 @@ async function request(action, extra={}) {
 function showSignedOut() {
   document.body.dataset.businessTheme="standard";
   sessionVersion++; activeUserId=null;
-  state.business=null; state.businesses=[]; state.posts=[]; state.channels=[]; state.deliveries=[]; state.analytics=[];
+  state.business=null; state.businesses=[]; state.posts=[]; state.channels=[]; state.deliveries=[]; state.analytics=[]; state.friedrichPublish=false;
   $("business").replaceChildren(); $("tiles").replaceChildren(); $("calendar").replaceChildren(); $("channels").replaceChildren();
   $("postBody").value=""; $("email").value=""; $("password").value=""; $("metaCandidates").replaceChildren(); $("scheduleDialog").open && $("scheduleDialog").close();
   $("noBusiness").hidden=true; $("signin").hidden=false; $("workspace").hidden=true; $("signedUser").textContent="";
@@ -62,7 +64,7 @@ async function refresh(version=sessionVersion) {
   const businessId=state.business;
   const result=await request("dashboard",{businessId,month:$("month").value});
   if(version!==sessionVersion||businessId!==state.business)return;
-  state.posts=result.posts ?? []; state.channels=result.channels ?? []; state.deliveries=result.deliveries ?? []; state.analytics=result.analytics ?? [];
+  state.posts=result.posts ?? []; state.channels=result.channels ?? []; state.deliveries=result.deliveries ?? []; state.analytics=result.analytics ?? []; state.friedrichPublish=result.friedrichPublish===true;
   render();
 }
 function render() {
@@ -85,8 +87,30 @@ function render() {
     card.append(top,body);
     const actions=document.createElement("div");actions.className="actions";
     if(post.status==="draft") actions.append(button("Zur Freigabe senden",()=>act("submit_approval",post.id)));
+    if(state.business===friedrichMetaBusiness && post.source_image_url && !post.media_verified && ["draft","pending_approval"].includes(post.status)){
+      actions.append(button("Originalfoto bestätigen",()=>{
+        if(window.confirm("Ist dieses Bild ein eigenes Friedrich-Original und für Social Media freigegeben?")) return act("verify_original_media",post.id);
+      },"secondary"));
+    }
     if(post.status==="pending_approval") actions.append(button("Freigeben",()=>act("approve",post.id),"secondary"));
     if(post.status==="approved") actions.append(button("Termin eintragen",()=>schedule(post.id),"secondary"));
+    if(state.friedrichPublish && state.business===friedrichMetaBusiness && ["approved","scheduled"].includes(post.status)){
+      for(const channel of state.channels.filter(c=>c.status==="connected"&&c.publish_authorized)){
+        const channelLabel=platformNames[channel.platform];
+        if(!["Facebook","Instagram"].includes(channelLabel)) continue;
+        const delivery=state.deliveries.find(d=>d.post_id===post.id&&d.channel_id===channel.id);
+        if(delivery){
+          if(delivery.state==="queued"&&(post.status==="approved"||Date.parse(post.scheduled_at)<=Date.now())){
+            actions.append(button(channelLabel+" jetzt veröffentlichen",()=>runFriedrich(delivery.id,channelLabel),"secondary"));
+          }
+          const indicator=document.createElement("span");indicator.className="badge";
+          indicator.textContent=channelLabel+": "+({queued:"Vorgemerkt",published:"Veröffentlicht",failed:"Fehlgeschlagen",in_progress:"Ergebnis prüfen",unknown:"Ergebnis prüfen"})[delivery.state];
+          actions.append(indicator);
+        } else {
+          actions.append(button(channelLabel+" vormerken",()=>queueFriedrich(post.id,channel.id,channelLabel),"secondary"));
+        }
+      }
+    }
     if(actions.childNodes.length) card.append(actions);
     $("calendar").append(card);
   }
@@ -211,6 +235,23 @@ async function startMeta(platform){
 $("connectMeta").addEventListener("click",()=>startMeta(state.business===friedrichMetaBusiness?"facebook":undefined));
 $("connectMetaIg").addEventListener("click",()=>startMeta("instagram"));
 async function act(action,postId) {try{await request(action,{businessId:state.business,postId});await refresh();notice("Gespeichert.");}catch(error){notice(error.message,"error");}}
+async function queueFriedrich(postId,channelId,channelLabel){
+  const businessId=state.business;
+  if(!state.friedrichPublish||businessId!==friedrichMetaBusiness||
+    !window.confirm("Den freigegebenen Friedrich-Beitrag für "+channelLabel+" vormerken? Bei aktiver Automatik wird er zum Termin veröffentlicht.")) return;
+  try { await request("friedrich_queue",{businessId,postId,channelId}); await refresh(); notice(channelLabel+" vorgemerkt."); }
+  catch(error){notice(error.message,"error");}
+}
+async function runFriedrich(deliveryId,channelLabel){
+  const businessId=state.business;
+  if(!state.friedrichPublish||businessId!==friedrichMetaBusiness||
+    !window.confirm("Diesen Friedrich-Beitrag jetzt auf "+channelLabel+" veröffentlichen?")) return;
+  try {
+    const result=await request("friedrich_run_delivery",{businessId,deliveryId});
+    await refresh();
+    notice(result.state==="published"?channelLabel+" bestätigt: veröffentlicht.":"Nicht bestätigt. Bitte Status und Meta prüfen, nicht erneut posten.",result.state==="published"?"info":"error");
+  }catch(error){notice(error.message,"error");}
+}
 let schedulePostId=null;
 function schedule(postId) {
   schedulePostId=postId;
