@@ -162,8 +162,22 @@ body[data-business-theme="judith"] textarea:focus-visible{outline-color:#d7a94a9
 <section><h2>Automatischer Website-Import</h2><p id="sourceSummary" class="subtle">Neue Originalbeiträge werden alle 6 Stunden geprüft und als Entwürfe übernommen. Vor Freigabe bitte Bildherkunft prüfen.</p><button id="scanSources" type="button" class="secondary">Jetzt prüfen</button></section>
 <section><h2>Redaktionskalender</h2><div id="calendar"></div></section>
 <section><h2>Meta-Konten</h2><p class="subtle">Facebook-Seiten und zugehörige Instagram-Geschäftskonten für den gewählten Betrieb freigeben. Eine Veröffentlichung erfolgt dadurch nicht.</p><button id="connectMeta" type="button" class="secondary">Mit Meta verbinden</button><div id="metaCandidates" aria-live="polite"></div></section>
+  <section id="markusInstagram" hidden>
+    <h3>Markus: Instagram und Facebook</h3>
+    <p id="markusIgStatus" aria-live="polite"></p>
+    <button id="markusIgConnect" type="button" class="secondary">@mrschwanberg verbinden</button>
+    <button id="markusIgVerify" type="button" class="secondary">Verbindung prüfen</button>
+    <p><a href="https://www.facebook.com/profile.php?id=1508673389" target="_blank" rel="noopener noreferrer">Markus P. Ruess auf Facebook</a>: Persönliches Profil · kein direkter Pilot-Versand; Teilen über Instagram separat prüfen. Diese Funktion veröffentlicht nur auf Instagram.</p>
+    <form id="markusIgDraft">
+      <label for="markusIgImage">Öffentlicher JPG-Link von markusruess.at</label>
+      <input id="markusIgImage" type="url" required>
+      <label for="markusIgCaption">Instagram-Beitrag</label>
+      <textarea id="markusIgCaption" required maxlength="2200"></textarea>
+      <button type="submit">Fotoentwurf speichern</button>
+    </form>
+  </section>
 <section><h2>Verbundene Kanäle</h2><div id="channels"></div></section>
-<p class="warning">Der Kalender ist interne Planung. Auch verbundene Meta-Konten veröffentlichen derzeit nichts: Die Veröffentlichungsfreigabe bleibt gesperrt. Die Kennzahlen oben sind ein datierter Ausgangsstand.</p>
+<p class="warning">Der Kalender allein veröffentlicht nichts. Direkte Veröffentlichung ist nur möglich, wenn sie für den ausgewählten Kanal ausdrücklich verfügbar und freigegeben ist. Die Kennzahlen oben sind ein datierter Ausgangsstand.</p>
 </div>
 <dialog id="scheduleDialog" aria-labelledby="scheduleTitle"><form id="scheduleForm"><h2 id="scheduleTitle">Termin eintragen</h2><label>Datum und Uhrzeit<input id="scheduledAt" type="datetime-local" required></label><p class="subtle">Der Termin wird intern gespeichert. Eine Veröffentlichung findet nicht statt.</p><div class="actions"><button id="scheduleCancel" type="button" class="secondary">Abbrechen</button><button>Speichern</button></div></form></dialog>
 <footer>Geschützte Betriebsdaten werden nur nach Anmeldung geladen. Die Sitzung bleibt in diesem Browser-Tab gespeichert; Passwort und Beiträge werden nicht offline gespeichert.</footer>
@@ -191,6 +205,6 @@ if("serviceWorker" in navigator){
   }catch{}
 }
 </script>
-<script type="module" src="./app.js?v=13"></script>
+<script type="module" src="./app.js?v=15"></script>
 </body>
 </html>
