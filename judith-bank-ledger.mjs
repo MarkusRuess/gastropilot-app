@@ -39,7 +39,7 @@ export async function planJudithBankLedger(statement, {ledger, legacy} = {}) {
     legacyKeys.add(dayAmount(row.booking_date, cents));
   }
 
-  const candidates = [], occurrences = new Map();
+  const candidates = [], occurrences = new Map(), sameCounterparty = new Map();
   for (const row of statement.rows) {
     const {booking_date, value_date, amount_cents} = row;
     const counterparty = safeCounterparty(row.payee);
@@ -51,6 +51,8 @@ export async function planJudithBankLedger(statement, {ledger, legacy} = {}) {
     const candidate = {account_code, booking_date, value_date, amount_cents, counterparty, fingerprint};
     candidates.push(candidate);
     occurrences.set(fingerprint, (occurrences.get(fingerprint) || 0) + 1);
+    const similarKey = JSON.stringify([booking_date, amount_cents, normalize(counterparty)]);
+    sameCounterparty.set(similarKey, (sameCounterparty.get(similarKey) || 0) + 1);
   }
 
   const fresh = [], review = [];
@@ -60,6 +62,7 @@ export async function planJudithBankLedger(statement, {ledger, legacy} = {}) {
     let reason;
     if (occurrences.get(row.fingerprint) > 1) reason = 'identical_rows_in_statement';
     else if (storedHashes.has(row.fingerprint)) { duplicates++; continue; }
+    else if (sameCounterparty.get(JSON.stringify([row.booking_date, row.amount_cents, normalize(row.counterparty)])) > 1) reason = 'repeated_counterparty_in_statement';
     else if (legacyKeys.has(key)) reason = 'possibly_in_existing_accounts';
     else if (storedBankKeys.has(key)) reason = 'possibly_in_bank_ledger';
     if (reason) { review.push({booking_date:row.booking_date, amount_cents:row.amount_cents, counterparty:row.counterparty, reason}); continue; }

@@ -79,3 +79,48 @@ test('@smoke Judith AI rejects a signed-in account without business access', asy
   expect(requests).toEqual(['Bearer synthetic-test']);
   expect(signedOut).toBe(true);
 });
+
+test('@smoke Judith bank review saves only after the owner confirms and never modifies a payment', async ({page})=>{
+  const secure='https://ledger-fixture.test';
+  const allowed=new Set(['/judith-bank-ledger-review.mjs','/judith-bank-ledger.mjs','/friedrich-bank-pdf.mjs']);
+  let writes=0, compared=0;
+  await page.exposeFunction('recordLedgerWrite', (table, rows) => {
+    expect(table).toBe('gp_judith_bank_ledger');
+    expect(rows).toHaveLength(2);
+    expect(rows.map(r=>r.amount_cents)).toEqual([4200,-1500]);
+    expect(rows.every(r=>!('description' in r)&&!('business_id' in r))).toBe(true);
+    writes++;
+  });
+  await page.exposeFunction('recordLedgerCompare',()=>{compared++;});
+  await page.route(secure+'/**', async route=>{
+    const fp=new URL(route.request().url()).pathname;
+    if(allowed.has(fp))return route.fulfill({path:root+fp.slice(1),contentType:'application/javascript'});
+    if(fp!=='/fixture')return route.abort();
+    return route.fulfill({contentType:'text/html',body:`<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width"><main id="panel"></main>
+      <script type="module">
+       import {addJudithLedgerControls} from '/judith-bank-ledger-review.mjs';
+       const db={from(table){
+        let q={};
+        for(const m of ['select','eq','neq','gte','lte','order'])q[m]=()=>q;
+        q.range=async()=>{await window.recordLedgerCompare();return {data:[]}};
+        q.upsert=rows=>({select:async()=>{await window.recordLedgerWrite(table,rows);return {data:rows.map(r=>({fingerprint:r.fingerprint}))}}});
+        return q;
+       }};
+       const rows=[{booking_date:'2026-12-31',value_date:'2027-01-02',amount_cents:4200,payee:'Muster 1',description:'Rechnung 125123456'},
+       {booking_date:'2027-01-02',value_date:'2027-01-02',amount_cents:-1500,payee:'Muster 2',description:''}];
+       addJudithLedgerControls({panel:document.querySelector('#panel'),statement:{account:'Raika',firstDate:'2026-12-31',lastDate:'2027-01-02',rows},db,access:()=>true,formatAmount:String});
+      </script>`});
+  });
+  await page.goto(secure+'/fixture');
+  const save=page.getByRole('button',{name:'Eindeutig neue Bankbewegungen speichern'});
+  await expect(save).toBeHidden();
+  await page.getByRole('button',{name:'Übernahme vorbereiten'}).click();
+  await expect(page.getByRole('status')).toContainText('2 eindeutig neu');
+  expect(writes).toBe(0);
+  expect(compared).toBe(2);
+  await save.click();
+  await expect(page.getByRole('status')).toContainText('2 Bankbewegungen im privaten Judith-Register gespeichert');
+  await expect(save).toBeHidden();
+  expect(compared).toBe(4);
+  expect(writes).toBe(1);
+});

@@ -41,6 +41,7 @@ await login('authenticated',owner);
 await db.exec(row());
 await db.exec(row()+' on conflict do nothing');
 await db.exec(row('b',900));
+await assert.rejects(db.exec(row('d')),/duplicate key/i);
 assert.equal(await count(),2);
 await assert.rejects(db.exec('update '+ledger+' set amount_cents=3'),/permission denied/i);
 await assert.rejects(db.exec('delete from '+ledger),/permission denied/i);

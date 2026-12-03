@@ -15,6 +15,10 @@ create table public.gp_judith_bank_ledger (
 );
 create index gp_judith_bank_ledger_account_date_idx
     on public.gp_judith_bank_ledger (business_id, account_code, booking_date desc);
+-- A changed memo cannot create a second movement with the same day, amount and party.
+create unique index gp_judith_bank_ledger_same_party_idx
+    on public.gp_judith_bank_ledger (business_id, account_code, booking_date, amount_cents,
+        lower(regexp_replace(btrim(counterparty), '[[:space:]]+', ' ', 'g')));
 alter table public.gp_judith_bank_ledger enable row level security;
 alter table public.gp_judith_bank_ledger force row level security;
 -- Control direct access even on projects which grant every new public table by default.

@@ -49,3 +49,9 @@ test('the isolated ledger is not used by the existing team payment endpoint',asy
   assert.match(team,/from\('bank_transactions'\)/);
   assert.doesNotMatch(team,/gp_judith_bank_ledger/);
 });
+
+test('same-day same-party repeated movements with changed memos are held for review',async()=>{
+ const p=await planJudithBankLedger(statement([row,{...row,description:'Neue Referenz'}]),noHistory);
+ assert.equal(p.fresh.length,0);
+ assert.deepEqual(p.review.map(x=>x.reason),['repeated_counterparty_in_statement','repeated_counterparty_in_statement']);
+});

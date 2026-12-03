@@ -23,7 +23,7 @@ jobs:
         with:
           node-version: '22'
       - run: npm ci --no-audit --no-fund
-      - run: node --test ../../scripts/test-upload-processing.mjs ../../scripts/test-judith-mail-intake.mjs ../../scripts/test-judith-bank-preview.mjs ../../scripts/test-judith-bank-ledger.mjs
+      - run: node --test ../../scripts/test-upload-processing.mjs ../../scripts/test-judith-mail-intake.mjs ../../scripts/test-judith-bank-preview.mjs ../../scripts/test-judith-bank-ledger.mjs ../../scripts/test-judith-bank-ledger-review.mjs
       - run: npm run test:app
       - if: failure()
         uses: actions/upload-artifact@v4
