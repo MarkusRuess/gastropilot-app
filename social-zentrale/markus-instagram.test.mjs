@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { config, loginUrl, SCOPES, freshState, oauthHash, connectCredential, seal, unseal, refreshCredential, eligibleImage, preparePhoto, releasePhoto } from "../supabase/functions/social-markus-instagram/markus-instagram.mjs";
+import { config, loginUrl, SCOPES, freshState, oauthHash, connectCredential, seal, unseal, refreshCredential, eligibleImage, preparePhoto, releasePhoto, scheduleDate, schedulerAllowed } from "../supabase/functions/social-markus-instagram/markus-instagram.mjs";
 
 const day=864e5, user="12345678901234567", other="23456789012345678";
 const cfg={business:"11111111-2222-4333-a444-555555555555",account:user,client:other,
@@ -77,4 +77,17 @@ test("photo publication requires exact owner and a finished container",async()=>
   assert.deepEqual(visited,["/v27.0/me","/v27.0/"+user+"/media","/v27.0/333333333333","/v27.0/333333333333","/v27.0/"+user+"/media_publish"]);
   await assert.rejects(preparePhoto({...cfg,enableWrite:false},good,{imageUrl:photo,caption:"Test only"},async()=>assert.fail("no request")),/disabled/);
   await assert.rejects(releasePhoto(cfg,good,id,async()=>response({status_code:"ERROR"})),/not_ready/);
+});
+
+test("scheduler is default-off and accepts only its exact dedicated secret",async()=>{
+  const secret="x".repeat(43), env=new Map([["MARKUS_INSTAGRAM_SCHEDULER_SECRET",secret]]);
+  assert.equal(await schedulerAllowed(env,secret),false);
+  env.set("MARKUS_INSTAGRAM_SCHEDULER_ENABLED","true");
+  for(const provided of [null,"",secret+"x","y"+secret.slice(1)])assert.equal(await schedulerAllowed(env,provided),false);
+  assert.equal(await schedulerAllowed(env,secret),true);
+});
+test("photo schedules must be future and cannot exceed 90 days",()=>{
+  const now=Date.parse("2026-12-03T18:00:00Z");
+  for(const value of [null,"nonsense","2026-12-03T18:00:00Z","2027-03-04T00:00:00Z"])assert.equal(scheduleDate(value,now),null);
+  assert.equal(scheduleDate("2026-12-04T07:30:00+01:00",now),"2026-12-04T06:30:00.000Z");
 });

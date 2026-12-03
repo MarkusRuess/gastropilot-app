@@ -179,7 +179,7 @@ body[data-business-theme="judith"] textarea:focus-visible{outline-color:#d7a94a9
 <section><h2>Verbundene Kanäle</h2><div id="channels"></div></section>
 <p class="warning">Der Kalender allein veröffentlicht nichts. Direkte Veröffentlichung ist nur möglich, wenn sie für den ausgewählten Kanal ausdrücklich verfügbar und freigegeben ist. Die Kennzahlen oben sind ein datierter Ausgangsstand.</p>
 </div>
-<dialog id="scheduleDialog" aria-labelledby="scheduleTitle"><form id="scheduleForm"><h2 id="scheduleTitle">Termin eintragen</h2><label>Datum und Uhrzeit<input id="scheduledAt" type="datetime-local" required></label><p class="subtle">Der Termin wird intern gespeichert. Eine Veröffentlichung findet nicht statt.</p><div class="actions"><button id="scheduleCancel" type="button" class="secondary">Abbrechen</button><button>Speichern</button></div></form></dialog>
+<dialog id="scheduleDialog" aria-labelledby="scheduleTitle"><form id="scheduleForm"><h2 id="scheduleTitle">Termin eintragen</h2><label>Datum und Uhrzeit<input id="scheduledAt" type="datetime-local" required></label><p id="scheduleHint" class="subtle">Der Termin wird intern gespeichert. Eine Veröffentlichung findet dadurch noch nicht statt.</p><div class="actions"><button id="scheduleCancel" type="button" class="secondary">Abbrechen</button><button>Speichern</button></div></form></dialog>
 <footer>Geschützte Betriebsdaten werden nur nach Anmeldung geladen. Die Sitzung bleibt in diesem Browser-Tab gespeichert; Passwort und Beiträge werden nicht offline gespeichert.</footer>
 </main>
 <script>

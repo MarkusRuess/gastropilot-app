@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { FRIEDRICH_FACEBOOK_ID, friedrichMetaConfig, friedrichLoginUrl, friedrichCandidateMatches, friedrichCandidates, friedrichSessionMatches } from "../supabase/functions/social-zentrale/friedrich-meta.mjs";
+import { FRIEDRICH_FACEBOOK_ID, friedrichMetaConfig, friedrichLoginUrl, friedrichCandidateMatches, friedrichCandidates, friedrichSessionMatches, friedrichScopeVerified } from "../supabase/functions/social-zentrale/friedrich-meta.mjs";
 const instagramId = "17841400000000001";
 const env = new Map([
   ["FRIEDRICH_META_APP_SECRET","synthetic"],["FRIEDRICH_META_TOKEN_KEY","AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA="],["FRIEDRICH_META_INSTAGRAM_ID",instagramId],
@@ -45,4 +45,20 @@ test("wrong provider id or handle never yields a credential",async()=>{
   await assert.rejects(friedrichCandidates("t",{...fb,target:"703380213053994"},async()=>assert.fail("should not call Meta")));
   const [good]=await friedrichCandidates("t",ig,async()=>Response.json({id:instagramId,username:"_dasfriedrich"}));
   assert.equal(friedrichCandidateMatches(good,ig),true);
+});
+
+test("a Friedrich publishing flag requires valid current Meta scope for the exact app",async()=>{
+  const stub = (data) => async (url, opts)=>{
+    assert.equal(new URL(url).pathname,"/v27.0/debug_token");
+    assert.equal(new URL(url).searchParams.get("input_token"),"synthetic-token");
+    assert.equal(opts.headers.Authorization,"Bearer "+fb.appId+"|synthetic");
+    return Response.json({data});
+  };
+  const good = {app_id:fb.appId,is_valid:true,scopes:["pages_manage_posts"],expires_at:50};
+  assert.equal(await friedrichScopeVerified("synthetic-token",fb,stub(good),10_000),true);
+  assert.equal(await friedrichScopeVerified("synthetic-token",fb,stub(good),60_000),false);
+  assert.equal(await friedrichScopeVerified("synthetic-token",fb,stub({...good,app_id:"different"}),10_000),false);
+  assert.equal(await friedrichScopeVerified("synthetic-token",fb,stub({...good,scopes:["pages_read_engagement"]}),10_000),false);
+  assert.equal(await friedrichScopeVerified("synthetic-token",ig,stub(good),10_000),false);
+  assert.equal(await friedrichScopeVerified("synthetic-token",ig,stub({...good,scopes:["instagram_content_publish"]}),10_000),true);
 });

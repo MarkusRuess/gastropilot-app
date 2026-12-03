@@ -64,7 +64,28 @@ async function getAccount(token, config, fetchImpl) {
   return result;
 }
 
-export async function friedrichCandidates(token, config, fetchImpl = fetch) {
+// Only mark a token write-capable after Meta returns the exact application and scope.
+export async function friedrichScopeVerified(token, config, fetchImpl = fetch, now = Date.now()) {
+  const scope = config?.platform === "facebook" ? "pages_manage_posts" :
+    config?.platform === "instagram" ? "instagram_content_publish" : null;
+  if (!scope || !config.secret || typeof token !== "string" || !token) return false;
+  const url = new URL(graph + "/debug_token");
+  url.searchParams.set("input_token", token);
+  try {
+    const response = await fetchImpl(url.href, {
+      headers: { Authorization: "Bearer " + config.appId + "|" + config.secret, Accept: "application/json" },
+      redirect: "error", signal: AbortSignal.timeout(12000),
+    });
+    if (!response.ok) return false;
+    const { data } = await response.json();
+    return data?.is_valid === true && String(data.app_id) === config.appId &&
+      Array.isArray(data.scopes) && data.scopes.includes(scope) &&
+      (data.expires_at === undefined || data.expires_at === 0 ||
+        (typeof data.expires_at === "number" && data.expires_at * 1000 > now));
+  } catch { return false; }
+}
+
+export async function friedrichCandidates(token, config, fetchImpl = fetch, verifyWrite = false) {
   if (typeof token !== "string" || !token) throw new Error("friedrich_meta_token_missing");
   const result = await getAccount(token, config, fetchImpl);
   const credentials = config.platform === "facebook" ? result.access_token : token;
@@ -72,6 +93,7 @@ export async function friedrichCandidates(token, config, fetchImpl = fetch) {
   return [{
     id: config.target, platform: config.platform, pageId: FRIEDRICH_FACEBOOK_ID,
     name: config.platform === "facebook" ? "Das Friedrich" : FRIEDRICH_INSTAGRAM_HANDLE,
+    publishScopeVerified: verifyWrite && await friedrichScopeVerified(credentials, config, fetchImpl),
     encrypted: await encryptToken(credentials, config.key, aad),
   }];
 }

@@ -144,11 +144,12 @@ Deno.serve(async (req: Request) => {
     const header=req.headers.get("X-Friedrich-Publish-Secret");
     if (!await schedulerMatches(header,Deno.env.get("FRIEDRICH_META_SCHEDULER_SECRET"))) return reply(401,{error:"unauthorized"});
     if (!friedrichEnabled(Deno.env)) return reply(503,{error:"friedrich_publish_disabled"});
-    const cutoff=new Date().toISOString();
+    const now=Date.now();
+    const cutoff=new Date(now).toISOString(), earliest=new Date(now-2*60*60_000).toISOString();
     const {data,error}=await admin.from("social_deliveries")
       .select("id,social_posts!inner(status,scheduled_at)").eq("business_id",FRIEDRICH_BUSINESS_ID)
       .eq("state","queued").like("idempotency_key","friedrich-v1:%")
-      .or("status.eq.approved,and(status.eq.scheduled,scheduled_at.lte."+cutoff+")",{referencedTable:"social_posts"})
+      .or("and(status.eq.scheduled,scheduled_at.lte."+cutoff+",scheduled_at.gt."+earliest+")",{referencedTable:"social_posts"})
       .order("created_at",{ascending:true}).limit(3);
     if (error) return reply(503,{error:"friedrich_delivery_list_unavailable"});
     const results=[];
@@ -188,6 +189,16 @@ Deno.serve(async (req: Request) => {
 
   if (["meta_start", "meta_finish", "meta_connect"].includes(action)) {
     const isFriedrich = businessId === FRIEDRICH_BUSINESS_ID;
+    if (!isFriedrich) {
+      // The Markus workspace must never fall back to the generic Meta asset picker.
+      const { data: selectedBusiness, error: nameError } = await admin.from("businesses")
+        .select("name").eq("id",businessId).maybeSingle();
+      if (nameError || !selectedBusiness) return reply(503,{error:"businesses_unavailable"});
+      if (businessId === Deno.env.get("MARKUS_SOCIAL_BUSINESS_ID") ||
+          /^Markus Ruess(?:\s*[–-]\s*Social)?$/i.test(selectedBusiness.name?.trim() || "")) {
+        return reply(409,{error:"use_markus_instagram_login"});
+      }
+    }
     const platform = isFriedrich ? friedrichPlatform(input.platform) : null;
     if (isFriedrich && !platform) return reply(400, { error: "invalid_meta_account" });
     let config;
@@ -220,7 +231,7 @@ Deno.serve(async (req: Request) => {
       if (claimError || claimed !== true) return reply(409, { error: "meta_session_expired" });
       try {
         const token = await exchangeCode(code, config);
-        const candidates = isFriedrich ? await friedrichCandidates(token, config) : await pageCandidates(token, config);
+        const candidates = isFriedrich ? await friedrichCandidates(token, config, fetch, friedrichPublishPlatformEnabled(Deno.env,platform)) : await pageCandidates(token, config);
         const { error } = await admin.from("social_meta_sessions").update({ candidates }).eq("state_hash", hash).eq("business_id", businessId).eq("user_id", auth.user.id);
         if (error) return reply(503, { error: "meta_session_unavailable" });
         return reply(200, { candidates: candidates.map(safeCandidate) });
@@ -234,8 +245,8 @@ Deno.serve(async (req: Request) => {
       if (lookupError || !session || !session.consumed_at || Date.parse(session.expires_at)<Date.now()) return reply(409,{error:"meta_session_expired"});
       const candidate = Array.isArray(session.candidates) ? session.candidates.find((x: { id:string; platform:string })=>x.id===id&&x.platform===platform) : null;
       if (!candidate || (isFriedrich && !friedrichCandidateMatches(candidate, config))) return reply(403, { error: "meta_account_not_granted" });
-      // Exact real scopes must be checked before the operator enables this platform. Default remains read-only.
-      const publishAuthorized = isFriedrich && friedrichPublishPlatformEnabled(Deno.env,platform);
+      // Default remains read-only unless Meta actually granted the required exact-app write scope.
+      const publishAuthorized = isFriedrich && candidate.publishScopeVerified === true && friedrichPublishPlatformEnabled(Deno.env,platform);
       const { data: channel, error: channelError } = await admin.from("social_channels").upsert({
         business_id:businessId,platform,external_account_id:id,display_name:candidate.name,
         status:"pending",publish_authorized:publishAuthorized,

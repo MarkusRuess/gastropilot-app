@@ -28,7 +28,7 @@ async function request(action, extra={}) {
   const body = await response.json().catch(()=>({}));
   if (body.error==="already_queued_or_not_approved") throw new Error("Schon vorgemerkt oder der Beitrag ist nicht freigegeben.");
   if (body.error==="friedrich_content_not_ready") throw new Error("Instagram braucht ein geprüftes Friedrich-Originalfoto (JPG); Facebook erlaubt auch Text.");
-  if (!response.ok) throw new Error(({forbidden:"Kein Zugriff auf diesen Betrieb.",unauthorized:"Anmeldung abgelaufen.",schedule_must_be_future:"Bitte einen zukünftigen Termin wählen.",invalid_state_transition:"Dieser Statuswechsel ist nicht zulässig.",markus_instagram_not_configured:"Der private Instagram-Zugang für Markus ist noch nicht live eingerichtet.",instagram_wrong_account:"Meta hat nicht das verifizierte Profil @mrschwanberg zurückgegeben.",instagram_reconnect_required:"Der Instagram-Zugang ist abgelaufen oder nicht verifiziert. Bitte erneut verbinden.",instagram_write_disabled:"Direktes Posten wurde noch nicht aktiviert.",instagram_photo_invalid:"Bitte einen öffentlichen JPG-Link von markusruess.at und bis zu 2.200 Zeichen eingeben.",instagram_post_not_ready:"Das Foto und der Beitrag müssen freigegeben sein. Der Beitragstermin darf nicht in der Zukunft liegen.",instagram_delivery_already_claimed:"Dieser Beitrag wurde bereits versucht. Bitte Instagram prüfen, bevor du etwas erneut postest.",instagram_delivery_needs_review:"Der Status ist unklar. Bitte Instagram prüfen. Es wird nicht automatisch erneut gepostet.",meta_not_configured:"Meta-App ist noch nicht eingerichtet. App-ID und sichere Server-Schlüssel fehlen.",meta_session_expired:"Meta-Freigabe abgelaufen. Bitte erneut verbinden.",meta_authorization_failed:"Meta-Freigabe konnte nicht abgeschlossen werden. Bitte Berechtigungen prüfen."})[body.error] || "Aktion konnte nicht abgeschlossen werden.");
+  if (!response.ok) throw new Error(({forbidden:"Kein Zugriff auf diesen Betrieb.",unauthorized:"Anmeldung abgelaufen.",schedule_must_be_future:"Bitte einen zukünftigen Termin wählen.",invalid_state_transition:"Dieser Statuswechsel ist nicht zulässig.",markus_instagram_not_configured:"Der private Instagram-Zugang für Markus ist noch nicht live eingerichtet.",instagram_wrong_account:"Meta hat nicht das verifizierte Profil @mrschwanberg zurückgegeben.",instagram_reconnect_required:"Der Instagram-Zugang ist abgelaufen oder nicht verifiziert. Bitte erneut verbinden.",instagram_write_disabled:"Direktes Posten wurde noch nicht aktiviert.",instagram_photo_invalid:"Bitte einen öffentlichen JPG-Link von markusruess.at und bis zu 2.200 Zeichen eingeben.",instagram_scheduler_disabled:"Der Instagram-Zeitversand ist noch nicht aktiviert.",instagram_schedule_invalid:"Bitte einen Termin innerhalb der nächsten 90 Tage wählen.",instagram_post_not_ready:"Das Foto und der Beitrag müssen freigegeben sein. Der Beitragstermin darf nicht in der Zukunft liegen.",instagram_delivery_already_claimed:"Dieser Beitrag wurde bereits versucht. Bitte Instagram prüfen, bevor du etwas erneut postest.",instagram_delivery_needs_review:"Der Status ist unklar. Bitte Instagram prüfen. Es wird nicht automatisch erneut gepostet.",meta_not_configured:"Meta-App ist noch nicht eingerichtet. App-ID und sichere Server-Schlüssel fehlen.",meta_session_expired:"Meta-Freigabe abgelaufen. Bitte erneut verbinden.",meta_authorization_failed:"Meta-Freigabe konnte nicht abgeschlossen werden. Bitte Berechtigungen prüfen."})[body.error] || "Aktion konnte nicht abgeschlossen werden.");
   return body;
 }
 
@@ -68,6 +68,7 @@ async function refresh(version=sessionVersion) {
   state.posts=result.posts ?? []; state.channels=result.channels ?? []; state.deliveries=result.deliveries ?? []; state.analytics=result.analytics ?? []; state.friedrichPublish=result.friedrichPublish===true;
   render();
 }
+function markusPublishingChannel(){return state.channels.some(ch=>ch.platform==="instagram"&&ch.display_name==="@mrschwanberg"&&ch.status==="connected"&&ch.publish_authorized);}
 function isMarkusWorkspace(){return state.businesses.some(x=>x.id===state.business && /^Markus Ruess(?:\s*[–-]\s*Social)?$/i.test(x.name?.trim()||""));}
 function render() {
   const selectedBusiness=state.businesses.find(item=>item.id===state.business);
@@ -97,7 +98,7 @@ function render() {
       },"secondary"));
     }
     if(post.status==="pending_approval") actions.append(button("Freigeben",()=>act("approve",post.id),"secondary"));
-    if(post.status==="approved") actions.append(button("Termin eintragen",()=>schedule(post.id),"secondary"));
+    if(post.status==="approved"&&!isMarkusWorkspace()) actions.append(button("Termin eintragen",()=>schedule(post.id),"secondary"));
     if(state.friedrichPublish && state.business===friedrichMetaBusiness && ["approved","scheduled"].includes(post.status)){
       for(const channel of state.channels.filter(c=>c.status==="connected"&&c.publish_authorized)){
         const channelLabel=platformNames[channel.platform];
@@ -115,6 +116,8 @@ function render() {
         }
       }
     }
+    if(post.status==="approved"&&isMarkusWorkspace()&&markusPublishingChannel()&&post.media_verified&&post.original_media_url)
+      actions.append(button("Nur auf @mrschwanberg einplanen",()=>schedule(post.id,"markus_instagram"),"secondary"));
     if(isMarkusWorkspace()&&state.channels.some(ch=>ch.platform==="instagram"&&ch.display_name==="@mrschwanberg"&&ch.status==="connected"&&ch.publish_authorized)&&post.media_verified&&post.original_media_url&&(post.status==="approved"||(post.status==="scheduled"&&Date.parse(post.scheduled_at)<=Date.now())))
       actions.append(button("Nur auf @mrschwanberg posten",async()=>{
         if(!confirm("Diesen freigegebenen Fotobeitrag jetzt ausschließlich als @mrschwanberg an Instagram senden? Facebook wird dadurch nicht als veröffentlicht gewertet."))return;
@@ -302,9 +305,12 @@ async function runFriedrich(deliveryId,channelLabel){
     notice(result.state==="published"?channelLabel+" bestätigt: veröffentlicht.":"Nicht bestätigt. Bitte Status und Meta prüfen, nicht erneut posten.",result.state==="published"?"info":"error");
   }catch(error){notice(error.message,"error");}
 }
-let schedulePostId=null;
-function schedule(postId) {
+let schedulePostId=null,scheduleMode=null,scheduleBusiness=null;
+function schedule(postId,mode=null) {
   schedulePostId=postId;
+  scheduleMode=mode;
+  scheduleBusiness=state.business;
+  $("scheduleHint").textContent=mode==="markus_instagram"?"Dieser freigegebene Fotobeitrag wird nur für @mrschwanberg eingeplant, nicht für Facebook.":"Der Termin wird intern gespeichert. Eine Veröffentlichung findet dadurch noch nicht statt.";
   const form=$("scheduleForm");
   const min=new Date(Date.now()-new Date().getTimezoneOffset()*60000).toISOString().slice(0,16);
   $("scheduledAt").min=min;
@@ -315,12 +321,20 @@ $("scheduleForm").addEventListener("submit",async(event)=>{
   event.preventDefault();
   const parsed=new Date($("scheduledAt").value);
   if(!schedulePostId||Number.isNaN(parsed.getTime()))return notice("Bitte einen gültigen Termin wählen.","error");
+  if(scheduleBusiness!==state.business)return notice("Der gewählte Betrieb hat sich geändert. Bitte Termin neu öffnen.","error");
   $("scheduleDialog").close();
-  try{await request("schedule",{businessId:state.business,postId:schedulePostId,scheduledAt:parsed.toISOString()});await refresh();notice("Termin im internen Kalender gespeichert. Kein Social-Kanal wurde veröffentlicht.");}
+  try{
+    if(scheduleMode==="markus_instagram"){
+      const result=await request("markus_instagram_schedule",{businessId:scheduleBusiness,postId:schedulePostId,scheduledAt:parsed.toISOString(),confirmInstagram:true});
+      await refresh();notice("Instagram-Versand eingeplant: "+dateLabel(result.scheduledAt)+". Kein Versand an Facebook.");
+    }else{
+      await request("schedule",{businessId:scheduleBusiness,postId:schedulePostId,scheduledAt:parsed.toISOString()});await refresh();notice("Termin im internen Kalender gespeichert. Kein Social-Kanal wurde veröffentlicht.");
+    }
+  }
   catch(error){notice(error.message,"error");}
-  finally{schedulePostId=null;}
+  finally{schedulePostId=null;scheduleMode=null;scheduleBusiness=null;}
 });
-$("scheduleCancel").addEventListener("click",()=>{$("scheduleDialog").close();schedulePostId=null;});
+$("scheduleCancel").addEventListener("click",()=>{$("scheduleDialog").close();schedulePostId=null;scheduleMode=null;scheduleBusiness=null;});
 
 $("signinForm").addEventListener("submit",async(event)=>{event.preventDefault();$("signinButton").disabled=true;try{const {error}=await supabase.auth.signInWithPassword({email:$("email").value.trim(),password:$("password").value});if(error)throw error;const {data}=await supabase.auth.getUser();await showSignedIn(data.user);}catch(error){
 const status=Number(error?.status),detail=String(error?.message??"").toLowerCase();
