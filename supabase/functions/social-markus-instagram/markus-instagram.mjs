@@ -121,3 +121,18 @@ export async function releasePhoto(cfg, cred, container, fx=fetch, pause=ms=>new
   if(!numericId(data.id)) throw new Error("instagram_publish_unconfirmed");
   return data.id;
 }
+
+export function scheduleDate(value, now=Date.now()) {
+  const ms=typeof value==="string"?Date.parse(value):NaN;
+  return Number.isFinite(ms)&&ms>now&&ms<=now+90*day?new Date(ms).toISOString():null;
+}
+export async function schedulerAllowed(env, provided) {
+  const expected=env.get("MARKUS_INSTAGRAM_SCHEDULER_SECRET");
+  if(env.get("MARKUS_INSTAGRAM_SCHEDULER_ENABLED")!=="true"||typeof expected!=="string"||
+     !/^[A-Za-z0-9_-]{43,128}$/.test(expected)||typeof provided!=="string"||!/^[A-Za-z0-9_-]{43,128}$/.test(provided))return false;
+  const hash=async value=>new Uint8Array(await crypto.subtle.digest("SHA-256",enc.encode(value)));
+  const [a,b]=await Promise.all([hash(expected),hash(provided)]);
+  let mismatch=0;
+  for(let i=0;i<a.length;i++)mismatch|=a[i]^b[i];
+  return mismatch===0;
+}
