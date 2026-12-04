@@ -21,7 +21,7 @@
 <main><a class="gp-dashboard-return" href="./index.html"><span class="gp-dashboard-return-icon" aria-hidden="true">←</span><span>Zurück zum Dashboard</span><span class="gp-dashboard-return-arrow" aria-hidden="true">↗</span></a>
 <section id="login" class="card hidden"><h2>Anmelden</h2><form id="loginForm"><label>E-Mail<input id="email" type="email" required></label><label>Passwort<input id="password" type="password" required></label><button>Anmelden</button></form><p id="loginStatus"></p></section>
 <div id="app" class="hidden"><section class="card"><b id="business">Aktiver Betrieb</b><div id="gp-business-switch" style="margin:12px 0;max-width:500px"></div> <button id="logout" class="secondary">Abmelden</button></section>
-<section class="card" id="workHub"><h2>Finanzzentrale · Arbeitsbereiche</h2><p>Alle Bereiche sind für den manuellen, beleggestützten Betrieb vorbereitet. Bank-, Lohn- und Saldenlisten-PDFs werden derzeit lokal gelesen; die Originaldateien werden hier nicht dauerhaft archiviert. Es gibt noch keinen automatischen Bank- oder Kassenabgleich.</p><div class="grid gp-work-areas">
+<section class="card" id="workHub"><h2>Finanzzentrale · Arbeitsbereiche</h2><p>Alle Bereiche sind für den manuellen, beleggestützten Betrieb vorbereitet. Bank- und Saldenlisten-PDFs werden lokal gelesen. Lohnunterlagen können nach Prüfung im geschützten Personalarchiv gespeichert werden. Es gibt noch keinen automatischen Bank- oder Kassenabgleich.</p><div class="grid gp-work-areas">
 <button type="button" class="metric gp-work-area" data-page="liquidity"><strong>01 · Liquidität</strong><small>Bank- und Kassastände, 30-Tage-Vorschau</small></button>
 <button type="button" class="metric gp-work-area" data-page="payments"><strong>02 · Bankkontrolle</strong><small>Geprüfte Buchungen, offene Zahlungen, 13 Wochen</small></button>
 <button type="button" class="metric gp-work-area" data-page="personnel"><strong>03 · Personal</strong><small>Lohnabrechnungen und Bankzahlungen vergleichen</small></button>
@@ -69,7 +69,7 @@
 <div class="gp-payroll-summary" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:9px"><div class="gp-payroll-tile"><small>Erfasste Mitarbeiter</small><strong id="gpStaffCount">–</strong></div><div class="gp-payroll-tile"><small>Personalkosten im letzten Lohnmonat</small><strong id="gpStaffCosts">–</strong></div><div class="gp-payroll-tile"><small>Letzter Lohnmonat</small><strong id="gpStaffMonth">–</strong></div><div class="gp-payroll-tile"><small>Dokumente im Archiv</small><strong id="gpStaffDocs">–</strong></div></div>
 <h3>Personalarchiv nach Jahr &amp; Monat</h3><div id="gpPersonnelYears" style="display:flex;gap:8px;flex-wrap:wrap;margin:8px 0 12px"></div><div id="gpPersonnelMonths" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:8px;margin-bottom:12px"></div><div id="gpPersonnelMonthDetail" style="margin-bottom:16px"></div>
 <h3>Mitarbeiterkartei</h3><p class="muted">Die Kacheln werden aus vorhandenen Lohnabrechnungen und Personalakten aufgebaut. Neue Mitarbeiter erscheinen automatisch.</p><p>Alle Dienstnehmer, Anmeldungen, Abmeldungen und Lohnabrechnungen an einem Ort.</p><div id="gpEmployeeCards" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,460px),1fr));gap:14px;align-items:start"></div>
-<h3>Monatsarchiv &amp; Erfassung</h3><p>PDFs und Fotos werden automatisch verarbeitet und die Originale in einem <strong>geschützten GastroPilot-Archiv</strong> gespeichert. Gleiche Dateien werden erkannt und nicht doppelt abgelegt.</p>
+<h3>Monatsarchiv &amp; Erfassung</h3><p>Lohnunterlagen werden zuerst lokal geprüft. Erst nach deiner Bestätigung werden sie im <strong>geschützten Personalarchiv</strong> des ausgewählten Betriebs gespeichert.</p>
 <details open><summary>PDFs und Fotos hinzufügen</summary>
 <label><div style="font-size:14px;color:#666;margin:8px 0">Mehrere PDFs auf einmal auswählen oder Dateien nacheinander ergänzen. Auch per Drag &amp; Drop.</div>
 <div id="gpPayrollDropZone" role="group" aria-label="PDFs und Fotos hinzufügen" style="border:2px dashed #b7a78c;border-radius:18px;background:#fbf9f5;padding:28px 18px;min-height:175px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;text-align:center">
@@ -80,9 +80,10 @@
 </div>
 <input id="payrollPdf" type="file" multiple accept=".pdf,application/pdf,image/jpeg,image/png,image/webp" style="position:absolute;width:1px;height:1px;opacity:0;pointer-events:none" aria-label="PDFs und Fotos auswählen"></label>
 <p><strong>Ausgewählte Dateien (nebeneinander):</strong></p><div id="gpSelectedFiles" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:8px"></div>
-<button type="button" id="payrollRead">Alle Dateien verarbeiten und im Archiv speichern</button>
+<button type="button" id="payrollRead">Vorschau prüfen</button>
 <p id="payrollStatus" class="muted" aria-live="polite"></p>
 <div id="payrollResults" aria-live="polite"></div>
+<button type="button" id="payrollConfirm" hidden>Geprüfte Unterlagen übernehmen</button>
 </details>
 <details open><summary>Gespeicherte Originaldokumente im Archiv</summary><div id="gpArchiveFiles"></div></details>
 <details hidden><summary>Alte Personalkostenerfassung (nicht mehr verwendet)</summary><form id="personForm"><label>Monat<input name="accounting_month" type="month" required></label><label>Mitarbeiter/in<input name="employee_name" required></label><label>Bruttolohn (€)<input name="gross_salary" type="number" step="0.01" min="0" required></label><label>Zusätzliche Dienstgeberkosten (€)<input name="employer_costs" type="number" step="0.01" min="0" required></label><button>Speichern</button></form></details><details><summary>Löhne mit Bankzahlungen abgleichen</summary><p>Nur tatsächlich geprüfte Banküberweisungen erfassen. PDF-Bankauszüge werden derzeit noch nicht automatisch nach einzelnen Überweisungen ausgewertet. Akontozahlungen separat eintragen.</p>
@@ -106,6 +107,6 @@ document.querySelectorAll('#app .nav button[data-page]').forEach(button=>{
 </script>
 <script type="module" src="./management-workflows.js?v=1"></script><script type="module" src="./management.js?v=20261013-polished-archive"></script>
 <script type="module" src="./bank-import.js?v=20261101-transactions"></script><script type="module" src="./bank-transactions-view.js?v=20261101-business"></script>
-<script type="module" src="./payroll-import.js?v=20261013-polished-archive"></script>
+<script type="module" src="./payroll-import.js?v=20261204-1"></script>
 <script type="module" src="./salary-reconcile.js"></script>
 <script type="module" src="./bank-costs.js"></script><script type="module" src="./finance.js"></script><script type="module" src="./control.js"></script><script type="module" src="./cost-ratios.js"></script><script type="module" src="./chief-development.js?v=1"></script><script src="./photo-preview.js?v=ocr-1" defer></script></body></html>
