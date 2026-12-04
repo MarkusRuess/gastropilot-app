@@ -1,37 +1,20 @@
 import {createClient} from 'https://esm.sh/@supabase/supabase-js@2';
+import {analyzePayroll,payrollLayout,payrollCompany,payrollBatch,payrollRowState} from './payroll-preview.mjs?v=20261204-1';
 const db=createClient('https://sjnwfwcpgwsavygewwzb.supabase.co','sb_publishable__tucXG-IQGUhibMqMSUzCw_5RnH_sbQ');
 const $=id=>document.getElementById(id);
 const eur=n=>new Intl.NumberFormat('de-AT',{style:'currency',currency:'EUR'}).format(n);
 const clean=s=>String(s||'').replace(/\s+/g,' ').trim();
 const norm=s=>clean(s).normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase();
-const euroNumber=s=>{if(!s)return null;const v=s.replace(/\./g,'').replace(',','.');const n=Number(v);return Number.isFinite(n)&&n>=0&&n<1000000?Math.round(n*100)/100:null};
-const amount=/\b\d{1,3}(?:\.\d{3})*,\d{2}\b|\b\d+,\d{2}\b/g;
-let selectedFiles=[];
+let selectedFiles=[],preview=null,busy=false,revision=0;
 let member=null;
 let archived=[];
 const selectedHashes=new WeakMap();
 $('gpAddPayrollFiles')?.addEventListener('click',()=>$('payrollPdf').click());
 const msg=t=>{$('payrollStatus').textContent=t};
 const el=(tag,txt)=>{const e=document.createElement(tag);if(txt!==undefined)e.textContent=txt;return e};
-function amountOnLine(lines,pattern){
- const matches=lines.filter(x=>pattern.test(x)).map(x=>{pattern.lastIndex=0;return [...x.matchAll(amount)].map(m=>euroNumber(m[0]))}).filter(x=>x.length);
- return matches.length===1?matches[0][0]:null;
-}
-function parseSalary(text){
- const header=text.match(/Lohn\s*\/\s*Gehaltsabrechnung\s+(Jänner|Januar|Februar|März|Maerz|April|Mai|Juni|Juli|August|September|Oktober|November|Dezember)\s+(20\d{2})/i);
- const months={jänner:1,januar:1,februar:2,märz:3,maerz:3,april:4,mai:5,juni:6,juli:7,august:8,september:9,oktober:10,november:11,dezember:12};
- const month=header?header[2]+'-'+String(months[header[1].toLowerCase()]).padStart(2,'0'):null;
- const person=text.match(/Person\s*:\s*\d+\s*\(\s*\d+\s*\)\s*([^\n]+?)(?:\s{3,}SV-Nr\.|$)/im);
- let name=person?clean(person[1]):null;
- if(name&&name.includes(',')){const parts=name.split(',');name=clean(parts.slice(1).join(',')+' '+parts[0])}
- const lines=text.split(/\n/);
- const gross=amountOnLine(lines,/^\s*Brutto\s+/i);
- const net=amountOnLine(lines,/^\s*Auszahlung\s+/i);
- const total=amountOnLine(lines,/Der Gesamtaufwand Ihrer Lohn\/Gehaltskosten beträgt somit/i);
- const employer=gross!==null&&total!==null&&total>=gross?Math.round((total-gross)*100)/100:null;
- const start=text.match(/\bEintritt\s*:\s*(\d{1,2}\.\d{1,2}\.20\d{2})/i)?.[1];
- const end=text.match(/\bAustritt\s*:\s*(\d{1,2}\.\d{1,2}\.20\d{2})/i)?.[1];
- return {type:'salary',name,month,gross,net,employer,total,start,end,ready:!!name&&!!month&&gross!==null&&net!==null&&employer!==null};
+function invalidate(){
+ revision++;preview=null;
+ $('payrollConfirm').hidden=true;$('payrollResults').replaceChildren();
 }
 function isoDate(s){if(!s)return null;const m=s.match(/(\d{1,2})\.(\d{1,2})\.(20\d{2})/);return m?m[3]+'-'+m[2].padStart(2,'0')+'-'+m[1].padStart(2,'0'):null}
 function parseEvent(text){
@@ -49,16 +32,13 @@ function parseEvent(text){
 async function pdfPages(file){
  const pdfjs=await import('https://cdn.jsdelivr.net/npm/pdfjs-dist@4.10.38/build/pdf.min.mjs');
  pdfjs.GlobalWorkerOptions.workerSrc='https://cdn.jsdelivr.net/npm/pdfjs-dist@4.10.38/build/pdf.worker.min.mjs';
- const pdf=await pdfjs.getDocument({data:new Uint8Array(await file.arrayBuffer())}).promise;
- if(pdf.numPages>60)throw Error('Mehr als 60 PDF-Seiten');
- const out=[];
- for(let i=1;i<=pdf.numPages;i++){
-  const items=(await(await pdf.getPage(i)).getTextContent()).items;
-  const lines=[];let line='',last=null;
-  for(const x of items){const y=Math.round(x.transform?.[5]||0);if(last!==null&&Math.abs(y-last)>3){lines.push(line);line=''}line+=(line?' ':'')+(x.str||'');last=y}
-  if(line)lines.push(line);out.push(lines.join('\n'));
- }
- return out;
+ const pdf=await pdfjs.getDocument({data:new Uint8Array(await file.arrayBuffer()),isEvalSupported:false}).promise;
+ try{
+  if(pdf.numPages>60)throw Error('Mehr als 60 PDF-Seiten');
+  const out=[];
+  for(let i=1;i<=pdf.numPages;i++)out.push(payrollLayout((await(await pdf.getPage(i)).getTextContent()).items));
+  return out;
+ }finally{await pdf.destroy()}
 }
 async function extract(file){
  if(file.size>15*1024*1024)throw Error('Datei größer als 15 MB');
@@ -71,37 +51,26 @@ async function authMember(){
  const user=await db.auth.getUser();if(user.error||!user.data.user)throw Error('Bitte anmelden');
  const m=await db.from('business_members').select('business_id,role,businesses(name)').eq('user_id',user.data.user.id);
  if(m.error)throw m.error;
- const chosen=window.GastroPilotBusiness?.choose(m.data?.filter(x=>x.role==='owner'));
+ const selected=localStorage.getItem(window.GastroPilotBusiness.key);
+ const owners=(m.data||[]).filter(x=>x.role==='owner');
+ const chosen=selected?owners.find(x=>x.business_id===selected):window.GastroPilotBusiness.choose(owners);
  if(!chosen)throw Error('Bitte einen Betrieb als Inhaber auswählen');
  return chosen;
 }
-async function ensureEmployee(name,start=null,end=null){
+async function ensureEmployee(tenant,name){
  name=clean(name);if(!name||name.length>90)throw Error('Mitarbeitername ungültig');
- let query=await db.from('employee_profiles').select('id,full_name').eq('business_id',member.business_id).ilike('full_name',name).limit(2);
+ let query=await db.from('employee_profiles').select('id,full_name').eq('business_id',tenant.business_id).eq('full_name',name).limit(2);
  if(query.error)throw query.error;
  let id=query.data[0]?.id;
- if(!id){const ins=await db.from('employee_profiles').insert({business_id:member.business_id,full_name:name}).select('id').single();if(ins.error)throw ins.error;id=ins.data.id}
- const patch={};
- if(start)patch.employment_start=isoDate(start);
- if(end){patch.employment_end=isoDate(end);patch.employment_status='ended'}
- if(Object.keys(patch).length){const u=await db.from('employee_profiles').update(patch).eq('id',id);if(u.error)throw u.error}
+ if(!id){const ins=await db.from('employee_profiles').insert({business_id:tenant.business_id,full_name:name}).select('id').single();if(ins.error)throw ins.error;id=ins.data.id}
  return id;
 }
-async function saveSalary(p){
- const previous=await db.from('personnel_costs').select('id').eq('business_id',member.business_id).eq('accounting_month',p.month+'-01').ilike('employee_name',p.name);
- if(previous.error)throw previous.error;
- if(previous.data.length)return 'bereits vorhanden';
- const row={business_id:member.business_id,accounting_month:p.month+'-01',employee_name:p.name,gross_salary:p.gross,employer_costs:p.employer,total_costs:p.total,net_payable:p.net,payment_status:'open'};
- const ins=await db.from('personnel_costs').insert(row);if(ins.error)throw ins.error;
- await ensureEmployee(p.name,p.start,p.end);
- return 'gespeichert';
-}
-async function saveEvent(p){
- const id=await ensureEmployee(p.name);
+async function saveEvent(tenant,p){
+ const id=await ensureEmployee(tenant,p.name);
  const prior=await db.from('employee_documents').select('id').eq('employee_id',id).eq('document_type',p.type).eq('effective_date',p.date);
  if(prior.error)throw prior.error;
  if(prior.data.length)return {id,status:'bereits vorhanden'};
- const ins=await db.from('employee_documents').insert({business_id:member.business_id,employee_id:id,document_type:p.type,effective_date:p.date}).select('id').single();
+ const ins=await db.from('employee_documents').insert({business_id:tenant.business_id,employee_id:id,document_type:p.type,effective_date:p.date}).select('id').single();
  if(ins.error)throw ins.error;
  const hist=await db.from('employee_documents').select('document_type,effective_date').eq('employee_id',id).order('effective_date',{ascending:false}).limit(1);
  if(hist.error)throw hist.error;
@@ -113,11 +82,11 @@ async function getArchive(){
  const q=await db.from('employee_archive_files').select('id,sha256,original_name,storage_path,document_type,employee_id,accounting_month,processing_status,created_at').eq('business_id',member.business_id).order('created_at',{ascending:false}).limit(200);
  if(q.error)throw q.error;archived=q.data;renderArchive();
 }
-async function archiveFile(file,digest,kind,employeeId=null,month=null,status='archived'){
- const path=member.business_id+'/'+digest+'.'+(file.name.toLowerCase().endsWith('.pdf')?'pdf':(file.name.split('.').pop()||'bin').toLowerCase());
+async function archiveFile(tenant,file,digest,kind,employeeId=null,month=null,status='archived'){
+ const path=tenant.business_id+'/'+digest+'.'+(file.name.toLowerCase().endsWith('.pdf')?'pdf':(file.name.split('.').pop()||'bin').toLowerCase());
  const upload=await db.storage.from('employee-archive').upload(path,file,{upsert:false,contentType:file.type||'application/pdf'});
  if(upload.error&&upload.error.statusCode!=='409'&&!/already exists/i.test(upload.error.message))throw upload.error;
- const record=await db.from('employee_archive_files').insert({business_id:member.business_id,sha256:digest,original_name:file.name,storage_path:path,mime_type:file.type||'application/pdf',byte_size:file.size,document_type:kind,employee_id:employeeId,accounting_month:month?month+'-01':null,processing_status:status});
+ const record=await db.from('employee_archive_files').insert({business_id:tenant.business_id,sha256:digest,original_name:file.name,storage_path:path,mime_type:file.type||'application/pdf',byte_size:file.size,document_type:kind,employee_id:employeeId,accounting_month:month?month+'-01':null,processing_status:status});
  if(record.error&&record.error.code!=='23505')throw record.error;
 }
 function renderSelection(){
@@ -126,7 +95,7 @@ function renderSelection(){
  for(const file of selectedFiles){
   const tile=el('div');tile.style='display:flex;align-items:center;gap:8px;flex-wrap:wrap;padding:8px;border:1px solid #ddd;border-radius:9px';
   const digest=selectedHashes.get(file);const already=digest&&archived.some(x=>x.sha256===digest);const queued=digest&&selectedFiles.some(x=>x!==file&&selectedHashes.get(x)===digest&&selectedFiles.indexOf(x)<selectedFiles.indexOf(file));tile.append(el('span','📄 '+file.name+' · '+Math.round(file.size/1024)+' KB'+(already?' · BEREITS IM ARCHIV':queued?' · DOPPELT AUSGEWÄHLT':'')));
-  const del=el('button','Entfernen');del.type='button';del.style='padding:4px 9px';del.onclick=()=>{selectedFiles=selectedFiles.filter(x=>x!==file);renderSelection()};tile.append(del);box.append(tile);
+  const del=el('button','Entfernen');del.type='button';del.style='padding:4px 9px';del.disabled=busy;del.onclick=()=>{if(busy)return;selectedFiles=selectedFiles.filter(x=>x!==file);invalidate();renderSelection()};tile.append(del);box.append(tile);
  }
  if(!selectedFiles.length)box.append(el('p','Noch keine Dateien ausgewählt.'));
 }
@@ -207,8 +176,9 @@ async function renderPersonnelMonths(payRows,events,profiles){
  '2026-05':{ogk:3842.68,tax:699.37,communal:343.01,source:'Überweisungsliste Körperschaften Mai 2026 vom 02.06.2026'},
  '2026-06':{ogk:6029.00,tax:1266.70,communal:522.06,source:'Überweisungsliste Körperschaften Juni 2026 vom 07.07.2026'}
  };
- const corp=corporationLists[key];
- const journal=corp?{employee:null,...corp,total:null,source:corp.source+' · keine Bankbestätigung'}:key==='2026-07'?{employee:9026.41,ogk:3343.92,tax:700.16,communal:319.70,total:13390.19,source:'Auszahlungsjournal Juli 2026 vom 05.08.2026 · Brot & Wasser RA GmbH · Zahlungsstatus nicht bankbestätigt'}:key==='2026-08'?{employee:11141.73,ogk:4004.88,tax:1232.25,communal:408.11,total:16786.97,source:'Referenz aus dem Auszahlungsjournal August 2026 vom 08.09.2026 · Zahlungsstatus nicht bankbestätigt'}:key==='2026-09'?{employee:11993.68,ogk:4984.79,tax:890.82,communal:417.61,total:18286.90,source:'Referenz aus dem Auszahlungsjournal September 2026 (bisher nicht als Einzelzahlungen in der Datenbank bestätigt)'}:null;
+ const isFriedrich=payrollCompany(member?.businesses?.name)==='friedrich';
+ const corp=isFriedrich?corporationLists[key]:null;
+ const journal=!isFriedrich?null:corp?{employee:null,...corp,total:null,source:corp.source+' · keine Bankbestätigung'}:key==='2026-07'?{employee:9026.41,ogk:3343.92,tax:700.16,communal:319.70,total:13390.19,source:'Auszahlungsjournal Juli 2026 vom 05.08.2026 · Brot & Wasser RA GmbH · Zahlungsstatus nicht bankbestätigt'}:key==='2026-08'?{employee:11141.73,ogk:4004.88,tax:1232.25,communal:408.11,total:16786.97,source:'Referenz aus dem Auszahlungsjournal August 2026 vom 08.09.2026 · Zahlungsstatus nicht bankbestätigt'}:key==='2026-09'?{employee:11993.68,ogk:4984.79,tax:890.82,communal:417.61,total:18286.90,source:'Referenz aus dem Auszahlungsjournal September 2026 (bisher nicht als Einzelzahlungen in der Datenbank bestätigt)'}:null;
  const summary=el('div');summary.style='display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:9px;margin:12px 0 18px';
  for(const [label,value] of [['Bruttogehälter',totals.gross],['Netto laut Lohnabrechnungen',totals.net],['Zusätzliche Dienstgeberkosten',totals.dg],['Gesamtpersonalaufwand',totals.total]]){
   const tile=el('div');tile.style='border:1px solid #ddd;border-radius:12px;padding:14px';
@@ -355,8 +325,11 @@ async function renderEmployees(){
  await renderPersonnelMonths(pay.data,events.data,profiles.data);
 }
 async function queuePayrollFiles(incoming){
+ if(busy)return;
+ invalidate();
  let added=0,duplicates=0,tooLarge=0;
  for(const f of incoming){
+  if(selectedFiles.length>=15){msg('Maximal 15 Dateien je Vorschau.');break}
   if(!(/\.pdf$/i.test(f.name)||/^image\/(jpeg|png|webp)$/i.test(f.type))){msg('Nicht unterstützt: '+f.name+' (PDF, JPG, PNG oder WEBP verwenden)');continue}
   if(f.size>15*1024*1024){tooLarge++;continue}
   if(selectedFiles.some(x=>x.name===f.name&&x.size===f.size&&x.lastModified===f.lastModified)){duplicates++;continue}
@@ -376,49 +349,117 @@ if(dropZone){
  for(const name of ['dragleave','drop'])dropZone.addEventListener(name,e=>{e.preventDefault();dropZone.style.background='#fbf9f5';dropZone.style.borderColor='#b7a78c'});
  dropZone.addEventListener('drop',async e=>{const files=[...e.dataTransfer.files];if(files.length)await queuePayrollFiles(files)});
 }
+function setBusy(value){
+ busy=value;
+ for(const id of ['payrollRead','payrollConfirm','gpAddPayrollFiles','payrollPdf'])$(id).disabled=value;
+ renderSelection();
+}
+async function archiveHas(tenant,digest){
+ const r=await db.from('employee_archive_files').select('sha256').eq('business_id',tenant.business_id).eq('sha256',digest).maybeSingle();
+ if(r.error)throw r.error;
+ return !!r.data;
+}
+async function monthRows(tenant,month){
+ const r=await db.from('personnel_costs').select('employee_name,gross_salary,net_payable,employer_costs,total_costs').eq('business_id',tenant.business_id).eq('accounting_month',month+'-01');
+ if(r.error)throw r.error;
+ return r.data;
+}
+function eventCompany(full,tenant){
+ // Legacy employment notices have no standard company line. Only allow one clear legal name.
+ const value=norm(full);
+ const fried=/\bbrot\s*&\s*wasser\s+ra\s+gmbh\b/.test(value);
+ const judith=/\bj\s*\.\s*w\s*\.\s*gmbh\b/.test(value);
+ return fried!==judith&&payrollCompany(tenant.businesses.name)===(fried?'friedrich':'judith');
+}
+function explain(x){
+ const prefix=(x.month?x.month+' · ':'')+(x.archived?'Original bereits im Archiv · ':'');
+ if(x.type==='salary')return prefix+x.rows.length+' Abrechnungen · '+x.fresh+' neu · '+x.existing+' bereits erfasst · Brutto '+eur(x.sums.gross/100)+' · Netto '+eur(x.sums.net/100)+' · Dienstgeberkosten '+eur(x.sums.employer/100)+' · Gesamt '+eur(x.sums.total/100);
+ if(x.type==='payment_journal')return prefix+'Auszahlungsjournal: '+x.count+' Personen · Netto '+eur(x.net/100)+' · Körperschaften '+eur(x.corporations/100)+' · Gesamt '+eur(x.total/100)+' · kein Zahlungsnachweis';
+ if(x.type==='corporations')return prefix+'Körperschaften: '+eur(x.total/100)+' · kein Zahlungsnachweis';
+ return prefix+(x.type==='registration'?'Anmeldung':'Abmeldung')+' · '+x.date;
+}
 $('payrollRead').onclick=async()=>{
  if(!selectedFiles.length)return msg('Bitte zuerst Dateien auswählen.');
- const button=$('payrollRead');button.disabled=true;const output=$('payrollResults');output.replaceChildren();
+ invalidate();const started=revision;setBusy(true);
  try{
-  member=await authMember();await getArchive();
-  let saved=0,dupes=0,unresolved=0;
-  let lastImportedMonth=null;
+  const selectedKey=localStorage.getItem(window.GastroPilotBusiness.key);
+  const tenant=await authMember(),output=$('payrollResults'),items=[],errors=[],seen=new Set();
   for(const file of [...selectedFiles]){
-   msg('Verarbeite '+file.name);
+   if(revision!==started)return;
+   msg('Prüfe '+file.name+' …');
    try{
     const digest=await hash(file);
-    if(archived.some(x=>x.sha256===digest)){dupes++;output.append(el('p','DOPPELT: '+file.name+' ist bereits archiviert.'));continue}
+    if(seen.has(digest)){output.append(el('p',file.name+': doppelt ausgewählt, nur einmal berücksichtigt.'));continue}
+    seen.add(digest);
     const pages=await extract(file),full=pages.join('\n');
-    const company=clean(member.businesses?.name||'');
-    if(/Brot\s*&\s*Wasser/i.test(full)&&company&&!/Brot\s*&\s*Wasser|Friedrich/i.test(company))throw Error('Dokument gehört zu Brot & Wasser, aber anderer Betrieb ausgewählt');
-    const salaries=pages.filter(p=>/Lohn\s*\/\s*Gehaltsabrechnung/i.test(p)).map(parseSalary);
-    const ev=parseEvent(full);
-    const journal=/Auszahlungsjournal/i.test(full);
-    let kind='other',status='archived',employeeId=null,month=null;
-    if(salaries.length){
-     kind='salary';month=salaries[0].month;if(month)lastImportedMonth=month;
-     if(salaries.length!==pages.length||salaries.some(p=>!p.ready)){status='needs_review';unresolved++;output.append(el('p',file.name+': Lohnset enthält '+salaries.length+' Abrechnungen, davon nicht alle eindeutig erkannt. Original archiviert, keine unvollständigen Löhne gespeichert.'))}
-     else{
-      let rows=[];
-      for(const p of salaries){const result=await saveSalary(p);rows.push(p.name+' ('+result+')')}
-      saved+=rows.filter(x=>x.includes('(gespeichert)')).length;
-      output.append(el('p',file.name+': '+rows.join(' · ')));
-      if(salaries.length===1){const q=await db.from('employee_profiles').select('id').eq('business_id',member.business_id).ilike('full_name',salaries[0].name).maybeSingle();employeeId=q.data?.id||null}
-     }
-    }else if(ev){
-     kind=ev.type;
-     if(!ev.ready){status='needs_review';unresolved++;output.append(el('p',file.name+': An-/Abmeldung ohne eindeutigen Namen oder Beschäftigungsdatum; nur archiviert.'))}
-     else{const res=await saveEvent(ev);employeeId=res.id;output.append(el('p',file.name+': '+ev.name+' · '+(ev.type==='registration'?'Anmeldung':'Abmeldung')+' '+ev.date+' ('+res.status+')'));if(res.status==='gespeichert')saved++}
-    }else if(journal){kind='payment_journal';const m=full.match(/Auszahlungsjournal\s+(Jänner|Januar|Februar|März|April|Mai|Juni|Juli|August|September|Oktober|November|Dezember)\s+(20\d{2})/i);if(m){const names=['januar','februar','märz','april','mai','juni','juli','august','september','oktober','november','dezember'];month=m[2]+'-'+String(names.indexOf(norm(m[1]))+1).padStart(2,'0');if(month)lastImportedMonth=month}output.append(el('p',file.name+': Auszahlungsjournal im Archiv (keine doppelte Lohnbuchung).'))}
-    else{status='needs_review';unresolved++;output.append(el('p',file.name+': Dokumenttyp nicht eindeutig; Original archiviert.'))}
-    await archiveFile(file,digest,kind,employeeId,month,status);
-    archived.push({sha256:digest});
-   }catch(err){unresolved++;output.append(el('p',file.name+': NICHT ARCHIVIERT – '+err.message))}
+    let parsed=analyzePayroll(pages,tenant.businesses.name);
+    if(parsed.error)throw Error(parsed.error);
+    if(parsed.type==='unclassified'){
+     parsed=parseEvent(full);
+     if(!parsed?.ready||!eventCompany(full,tenant))throw Error('Dokumenttyp oder Betrieb nicht eindeutig erkannt.');
+    }
+    const original=await archiveHas(tenant,digest);
+    const item={...parsed,file,digest,archived:original};
+    if(item.type==='salary'){
+     const current=await monthRows(tenant,item.month);
+     const states=item.rows.map(row=>payrollRowState(row,current));
+     if(states.includes('conflict'))throw Error('Bereits gespeicherte Lohnbeträge weichen ab. Keine bestehenden Werte werden überschrieben.');
+     item.fresh=states.filter(x=>x==='new').length;item.existing=states.length-item.fresh;
+    }
+    if(revision!==started)return;
+    items.push(item);output.append(el('p',file.name+': '+explain(item)));
+   }catch(e){if(revision!==started)return;errors.push(true);output.append(el('p',file.name+': '+e.message))}
   }
-  selectedFiles=[];renderSelection();await getArchive();if(lastImportedMonth){selectedPersonnelYear=Number(lastImportedMonth.slice(0,4));selectedPersonnelMonth=lastImportedMonth;const archiveMonth=$('personMonth');if(archiveMonth){archiveMonth.value=lastImportedMonth;archiveMonth.dispatchEvent(new Event('change'))}}await renderEmployees();
-  msg('Fertig: '+saved+' Datensätze gespeichert · '+dupes+' doppelte Dateien übersprungen · '+unresolved+' zur Prüfung/fehlgeschlagen. Archiv unten kontrollieren.');
- }catch(err){msg('Fehler: '+err.message)}finally{button.disabled=false}
+  if(revision!==started||localStorage.getItem(window.GastroPilotBusiness.key)!==selectedKey)return;
+  const check=payrollBatch(items.filter(x=>['salary','payment_journal','corporations'].includes(x.type)));
+  output.prepend(el('h4','Vorschau · '+tenant.businesses.name));
+  for(const note of [...check.errors,...check.warnings])output.append(el('p',note));
+  if(errors.length||check.errors.length){msg('Nichts gespeichert. Bitte unklare Dateien aus der Auswahl entfernen oder korrigieren.');return}
+  preview={tenant,items,started,selectedKey};
+  $('payrollConfirm').hidden=false;
+  msg('Noch nichts gespeichert. Bitte Firma, Monat und Summen prüfen und bestätigen.');
+ }catch(e){if(revision===started)msg('Vorschau nicht möglich: '+e.message)}finally{setBusy(false)}
+};
+$('payrollConfirm').onclick=async()=>{
+ const plan=preview;
+ if(!plan||plan.started!==revision||busy)return;
+ $('payrollConfirm').hidden=true;setBusy(true);
+ try{
+  const current=await authMember();
+  const assertCurrent=()=>{
+   if(revision!==plan.started||localStorage.getItem(window.GastroPilotBusiness.key)!==plan.selectedKey)throw Error('Betrieb wurde gewechselt. Bitte die Vorschau neu starten.');
+  };
+  if(current.business_id!==plan.tenant.business_id)throw Error('Betrieb wurde gewechselt.');
+  assertCurrent();
+  let saved=0,dupes=0,last=null;
+  for(const x of plan.items){
+   assertCurrent();
+   if(x.month&&(!last||x.month>last))last=x.month;
+   if(x.type==='salary'){
+    const {data,error}=await db.rpc('gastro_import_payroll_v1',{p_business_id:current.business_id,p_month:x.month+'-01',p_rows:x.rows.map(({name,gross,net,employer,total})=>({name,gross,net,employer,total}))});
+    if(error)throw error;
+    saved+=Number(data)||0;
+   }
+   assertCurrent();
+   if(await archiveHas(current,x.digest)){dupes++;continue}
+   assertCurrent();
+   let employeeId=null;
+   if(['registration','deregistration'].includes(x.type)){const ev=await saveEvent(current,x);employeeId=ev.id;if(ev.status==='gespeichert')saved++}
+   assertCurrent();
+   await archiveFile(current,x.file,x.digest,x.type==='corporations'?'other':x.type,employeeId,x.month);
+  }
+  assertCurrent();selectedFiles=[];invalidate();
+  member=current;await getArchive();
+  if(last){selectedPersonnelYear=Number(last.slice(0,4));selectedPersonnelMonth=last;const input=$('personMonth');if(input){input.value=last;input.dispatchEvent(new Event('change'))}}
+  await renderEmployees();
+  msg('Fertig: '+saved+' neue Datensätze · '+dupes+' bereits archivierte Originale nicht erneut gespeichert. Keine Zahlungen ausgelöst.');
+ }catch(e){
+  if(revision===plan.started){preview=null;msg('Speicherung gestoppt: '+e.message+' Bereits bestätigte Einträge werden bei einer neuen Vorschau erkannt.')}
+ }finally{setBusy(false)}
 };
 (async()=>{try{member=await authMember();await getArchive();await renderEmployees();renderSelection()}catch(err){msg('Bitte anmelden und Betrieb auswählen: '+err.message)}})();
 
-window.addEventListener('gastropilot:business-change',async()=>{try{member=await authMember();await getArchive();await renderEmployees();selectedFiles=[];renderSelection()}catch(e){msg('Betriebswechsel: '+e.message)}});
+window.addEventListener('gastropilot:business-change',async()=>{
+ selectedFiles=[];invalidate();renderSelection();msg('Bitte Dateien für den ausgewählten Betrieb hinzufügen.');
+ try{member=await authMember();await getArchive();await renderEmployees()}catch(e){msg('Betriebswechsel: '+e.message)}
+});
