@@ -441,7 +441,10 @@ document.getElementById('load-inbox').addEventListener('click',async()=>{
    // Marketers may mention cakes or Judith; marketing intent takes precedence unless it is an actual reply/form.
    const promotion=/newsletter|sonderangebot|werbeaktion|optimieren sie jetzt ihre kampagne|ratgeber|marketing.tipps|werbung|exklusiv.{0,20}angebot|weekly activity|klicks mit ihren anzeigen|status: nicht dabei|verpackungen für bleibende eindrücke|was kostet euer terminal|projektanfrage.*sichtbarkeit|40\s*%.*sparen|kr[aä]tzer im lack|influencer|creator|referenzprojekt|terminalmiete/.test(subject+'\n'+body.slice(0,900));
    const phish=/verifizierungsplakette|konto.{0,30}(gesperrt|verifizieren)|passwort.{0,35}(sofort|bestätigen|ablauf)|gewinn.{0,30}(abholen|auszahlung)/.test(subject);
-   if(phish&&!reply)return 'spam';
+   const suspicious=/zahlung.{0,30}(freigeben|verifizieren)|sicherheitswarnung|ungewöhnliche anmeldung|konto.{0,30}(deaktiviert|sperrung)|paket.{0,30}zustellgebühr/.test(subject);
+   const mailingList=/newsletter|mailinglist|mailchimp|brevo|campaign-monitor/.test(sender)||/newsletter abbestellen|vom newsletter abmelden|unsubscribe from (?:this|our) (?:list|newsletter)/.test(body);
+   if((phish||suspicious)&&!reply&&!website)return salesConversation?'unclear':'spam';
+   if(mailingList&&!website&&!reply)return salesConversation?'unclear':'news';
    // A suspicious promotional message with an explicit cake-order subject must be reviewed, not hidden as a newsletter.
    if(promotion&&!website&&!reply&&/^(?:anfrage|bestellung|hochzeitstorte|geburtstagstorte|wunschtorte|torten.anfrage)\b/.test(subject)&&!/(?:newsletter|rabatt|marketing|werbung)/.test(subject))return 'unclear';
    if(promotion&&!website&&!reply)return 'news';
