@@ -124,3 +124,46 @@ test('@smoke Judith bank review saves only after the owner confirms and never mo
   expect(compared).toBe(4);
   expect(writes).toBe(1);
 });
+
+test('@smoke Friedrich dashboard shows the average for matching gross POS sales and receipts', async ({page}) => {
+  await page.route(origin+'/overview-fixture', route => route.fulfill({ contentType:'text/html', body:`
+    <!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width">
+    <input id="homeMonth" value="2026-12"><div id="homeCards"></div>
+    <script type="module">
+      import {renderBusinessOverview} from '/business-overview.js';
+      const sales=[
+        {closing_date:'2026-12-01',gross_amount:1000,receipt_count:50},
+        {closing_date:'2026-12-02',gross_amount:2000,receipt_count:100},
+        {closing_date:'2026-12-03',gross_amount:1390,receipt_count:76},
+        {closing_date:'2026-12-04',gross_amount:2000,receipt_count:100},
+      ];
+      window.paint = (scenario='complete') => {
+        const rows=structuredClone(sales);
+        const invoices=scenario==='invoice'?[{service_date:'2026-12-04',gross_total:700,net_total:600}]:[];
+        if(scenario==='missing') rows[3].receipt_count=null;
+        if(scenario==='zero') rows.forEach(row=>row.receipt_count=0);
+        const db={from(table){
+          const q={};
+          for(const method of ['select','eq','gte','lt','in']) q[method]=()=>q;
+          q.maybeSingle=async()=>({data:null});
+          q.then=(resolve,reject)=>Promise.resolve({data:table==='bonit_daily_closings'?rows:table==='sales_invoices'?invoices:[]}).then(resolve,reject);
+          return q;
+        }};
+        return renderBusinessOverview(db,[{business_id:'friedrich-fixture',businesses:{name:'Das Friedrich'}}],'2026-12',document.querySelector('#homeCards'),()=>{});
+      };
+      await window.paint();
+    </script>` }));
+  await page.goto(origin+'/overview-fixture');
+  const card=page.getByRole('button').filter({has:page.getByRole('heading',{name:'Das Friedrich',exact:true})});
+  const ticket=card.locator('.homeMetric').filter({has:page.getByText('Ø Bon',{exact:true})});
+  await expect(ticket.locator('strong')).toContainText('19,60');
+  await expect(ticket.getByRole('progressbar')).toHaveAttribute('aria-valuenow','89');
+  await expect(card.getByText('326',{exact:true})).toBeVisible();
+  await page.evaluate(()=>window.paint('invoice'));
+  await expect(ticket.locator('strong')).toContainText('19,60');
+  for(const scenario of ['missing','zero']){
+    await page.evaluate(s=>window.paint(s),scenario);
+    await expect(ticket.locator('strong')).toHaveText('–');
+    await expect(ticket.getByRole('progressbar')).not.toHaveAttribute('aria-valuenow');
+  }
+});
