@@ -24,19 +24,6 @@ export const SALES_TARGETS={
  judith:{breakEven:60000,profit5000:60000,note:'Plan: September-Personal 19.958,75 €, Miete 4.130,11 €, sonstige Fixkosten 3.000 €, Wareneinsatz 26 %, angenommene USt 10 %.'},
  friedrich:{breakEven:50000,profit5000:50000,note:'Plan: Personal 18.000 €, Fixkosten rund 5.000 €, Wareneinsatz 26 %, angenommene Misch-USt 15 %. Noch nicht vollständig abgestimmt.'}
 };
-const paidCount=raw=>{
- if(!raw||typeof raw!=='object')return null;
- for(const key of ['paid_receipt_count','paid_receipts','paidReceiptCount','paidReceipts','receipts_paid','paid_bons']){
-  const value=number(raw[key]);if(Number.isInteger(value)&&value>=0)return value;
- }
- const parts=raw.payment_methods||raw.payments||raw.payment_breakdown;
- if(parts&&typeof parts==='object'){
-  const cash=number(parts.cash?.count??parts.cash?.receipts??parts.bar?.count);
-  const card=number(parts.card?.count??parts.card?.receipts??parts.karte?.count);
-  if(cash!==null&&card!==null)return cash+card;
- }
- return null;
-};
 const monthEnd=month=>new Date(Date.UTC(Number(month.slice(0,4)),Number(month.slice(5,7)),1)).toISOString().slice(0,10);
 const result=(value,context)=>{if(value.error)throw new Error(context+': '+value.error.message);return value.data||[];};
 
@@ -83,9 +70,9 @@ export async function loadBusinessMetrics(db,businessId,month,isJudith=false){
   const previous=days.get(row.document_date);
   if(previous&&previous.created_at>=row.created_at)continue;
   const raw=row.extracted_data||{};
-  days.set(row.document_date,{gross:number(raw.gross_total),net:number(raw.net_total)??verifiedNetFromVat(raw),receipts:number(raw.receipt_count),paid:isJudith?number(raw.receipt_count):paidCount(raw),created_at:row.created_at});
+  days.set(row.document_date,{gross:number(raw.gross_total),net:number(raw.net_total)??verifiedNetFromVat(raw),receipts:number(raw.receipt_count),created_at:row.created_at});
  }
- for(const row of sales){const existing=days.get(row.closing_date);days.set(row.closing_date,{gross:number(row.gross_amount)??existing?.gross??null,net:number(row.net_amount)??verifiedNetFromVat(row.raw_data)??existing?.net??null,receipts:number(row.receipt_count)??existing?.receipts??null,paid:isJudith?number(row.receipt_count)??existing?.paid??null:paidCount(row.raw_data)??existing?.paid??null});}
+ for(const row of sales){const existing=days.get(row.closing_date);days.set(row.closing_date,{gross:number(row.gross_amount)??existing?.gross??null,net:number(row.net_amount)??verifiedNetFromVat(row.raw_data)??existing?.net??null,receipts:number(row.receipt_count)??existing?.receipts??null});}
  const daily=[...days.values()],summary=summaryResult.data?.summary;
  const invoiceGross=total(invoices,'gross_total')??0,invoiceNet=total(invoices,'net_total')??0;
  const posGross=number(summary?.gross)??total(daily,'gross'),posNet=number(summary?.net)??total(daily,'net');
@@ -93,15 +80,18 @@ export async function loadBusinessMetrics(db,businessId,month,isJudith=false){
  const net=number(ratioResult.data?.net_revenue)??(posNet===null&&!invoices.length?null:(posNet??0)+invoiceNet);
  const receipts=total(daily,'receipts');
  const personnelPlan=planStaff.length?total(planStaff,'total_costs'):null;
- const paidDays=daily.filter(row=>row.paid!==null&&row.gross!==null);
- const paid=total(paidDays,'paid'),coveredGross=total(paidDays,'gross');
- const average=paid>0&&coveredGross!==null?coveredGross/paid:null;
+ // Match register revenue and receipt counts for the same daily closings.
+ // Separately recorded outgoing invoices and monthly revenue-only summaries have no matching POS receipts.
+ const receiptDays=daily.filter(row=>row.receipts!==null&&row.gross!==null);
+ const ticketDays=isJudith||receiptDays.length===daily.length?receiptDays:[];
+ const ticketReceipts=total(ticketDays,'receipts'),ticketGross=total(ticketDays,'gross');
+ const average=ticketReceipts>0&&ticketGross!==null?ticketGross/ticketReceipts:null;
  const staffAmount=total(staff,'total_costs');
  const personnel=net>0&&staffAmount!==null?100*staffAmount/net:null;
  const purchases=total(costs,'net_amount'),inventory=number(ratioResult.data?.inventory_change);
  const goods=net>0&&purchases!==null&&inventory!==null?100*(purchases+inventory)/net:null;
  const dayCount=new Set([...days.keys(),...invoices.map(x=>x.service_date)]).size;
- return {gross,net,receipts,average,personnel,personnelPlan,goods,days:dayCount,paidDays:paidDays.length,hasSummary:gross!==null&&!!summary};
+ return {gross,net,receipts,average,personnel,personnelPlan,goods,days:dayCount,ticketDays:ticketDays.length,hasSummary:gross!==null&&!!summary};
 }
 
 // Jahresdurchschnitt nur aus abgeschlossenen Monaten mit Nettoumsatz und Personalkosten.
@@ -225,7 +215,7 @@ export async function renderBusinessOverview(db,members,month,host,onSelect){
    values[6].textContent=whole(data.net);values[7].textContent=data.receipts===null?'–':new Intl.NumberFormat('de-AT').format(data.receipts);values[8].textContent=whole(data.personnelPlan);values[8].title='Personalkosten des Vormonats als Planwert; Ist-Kosten des ausgewählten Monats folgen mit der Abrechnung.';
    hint.textContent=data.gross===null?'Noch keine Umsätze erfasst':data.hasSummary?'Geprüfter Monatsabschluss':data.days+' Tag(e) erfasst · bisheriger Stand';
    values[1].previousElementSibling.textContent='Ø Bon';
-   values[1].title=data.average===null?(isJudith?'Beleganzahl oder Umsatz fehlen.':'Bezahlte Bons und zugehöriger Umsatz fehlen.'):(isJudith?'Umsatz / Belege aus ':'Umsatz / bezahlte Bons aus ')+data.paidDays+' Tag(en).';
+   values[1].title=data.average===null?(isJudith?'Beleganzahl oder Umsatz fehlen.':'Für die erfassten Tagesabschlüsse fehlen Bruttoumsatz oder Belege.'):(isJudith?'Umsatz / Belege aus ':'Kassenumsatz brutto / Belege aus ')+data.ticketDays+' Tag(en).'+(isJudith?'':' Separate Ausgangsrechnungen sind nicht enthalten.');
    values[4].title='Gewichteter Durchschnitt: Summe Personalaufwand / Summe Nettoumsatz der letzten '+history.threeCount+' vollständigen Monate mit beiden Werten. Ziel 35 %.';
    if(history.verifiedThrough){values[4].previousElementSibling.textContent='Ø Personalquote · 3 Monate ('+history.recentStart+'–'+history.verifiedThrough+')';values[5].previousElementSibling.textContent='Ø Personalquote · Jahr (bis '+history.verifiedThrough+')';}
    values[5].title='Gewichteter Durchschnitt: Summe Personalaufwand / Summe Nettoumsatz aus '+history.count+' vollständigen Monaten dieses Jahres mit beiden Werten. Ziel 35 %.';
