@@ -1,0 +1,44 @@
+import { expect,test } from '@playwright/test';
+import { readFile } from 'node:fs/promises';
+const root=new URL('../../../',import.meta.url);
+const fixture='http://friedrich-mail.test';
+const files=new Set(['friedrich-stock.js','friedrich-stock-engine.mjs','friedrich-stock-costs.mjs','friedrich-owner-inbox.mjs']);
+test('@smoke Friedrich inbox tile sits beside inventory, opens immediately, and is owner only',async({page})=>{
+  const app=await readFile(new URL('index.html',root),'utf8');
+  const nav=app.match(/<nav id="gpCockpitNav"[^>]*>[^]*?<\/nav>/)?.[0];
+  expect(nav).toContain('friedrichOwnerMailTile');
+  let reads=0;
+  await page.exposeFunction('countInboxRead',()=>{reads++;});
+  await page.route(fixture+'/**',async route=>{
+    const f=new URL(route.request().url()).pathname.slice(1);
+    if(files.has(f))return route.fulfill({contentType:'text/javascript',body:await readFile(new URL(f,root),'utf8')});
+    if(f!=='fixture')return route.abort();
+    return route.fulfill({contentType:'text/html',body:`<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width">
+      <main id="app">${nav}<section id="gpMockupDetailBody"></section><div id="mail-host"></div></main>
+      <button id="leave">Betrieb wechseln</button>
+      <script type="module">
+       import {mountStock} from '/friedrich-stock.js';
+       import {FRIEDRICH} from '/friedrich-stock-engine.mjs';
+       import {mountFriedrichOwnerInbox} from '/friedrich-owner-inbox.mjs';
+       let isOwner=true;
+       const db={functions:{invoke:async()=>{await window.countInboxRead();return {data:{source:'pilot-eingang@dasfriedrich.at',
+         count:1,rows:[{subject:'Synthetische Friedrich-Testmail'}]}};}}};
+       const tile=document.getElementById('friedrichOwnerMailTile');
+       const inbox=mountFriedrichOwnerInbox({db,host:document.getElementById('mail-host'),tile,allowed:()=>isOwner});
+       tile.onclick=()=>window.dispatchEvent(new CustomEvent('gp:friedrich-mail-area',{detail:true}));
+       document.getElementById('leave').onclick=()=>{isOwner=false;inbox.sync();};
+       await mountStock(db,()=>FRIEDRICH);
+      </script>`});
+  });
+  await page.goto(fixture+'/fixture');
+  const tile=page.getByRole('button',{name:/Posteingang/});
+  await expect(tile).toBeVisible();
+  expect(await page.locator('#friedrichStockTile + #friedrichOwnerMailTile').count()).toBe(1);
+  expect(reads).toBe(0);
+  await tile.click();
+  await expect(page.getByText('Synthetische Friedrich-Testmail')).toBeVisible();
+  expect(reads).toBe(1);
+  await page.getByRole('button',{name:'Betrieb wechseln'}).click();
+  await expect(tile).toBeHidden();
+  await expect(page.getByText('Synthetische Friedrich-Testmail')).toHaveCount(0);
+});

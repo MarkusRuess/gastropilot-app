@@ -14,7 +14,7 @@ export async function mountStock(db,getBusiness){
  context={db,getBusiness};
  const nav=document.getElementById('gpCockpitNav');if(!nav)return;
  let tile=document.getElementById('friedrichStockTile');
- if(!tile){tile=el('button');tile.id='friedrichStockTile';tile.dataset.gpArea='stock';tile.type='button';tile.append(el('span','📦'),el('strong','Lager & Inventur'),el('small','Bestand · Zählungen · Monatsinventur'));tile.onclick=()=>{openStock();};nav.append(tile);}
+ if(!tile){tile=el('button');tile.id='friedrichStockTile';tile.dataset.gpArea='stock';tile.type='button';tile.append(el('span','📦'),el('strong','Lager & Inventur'),el('small','Bestand · Zählungen · Monatsinventur'));tile.onclick=()=>{openStock();};nav.insertBefore(tile,nav.querySelector('#friedrichOwnerMailTile'));}
  tile.hidden=getBusiness()!==FRIEDRICH;
  if(getBusiness()!==FRIEDRICH&&host){++run;host.replaceChildren();host.classList.add('gp-area-hidden');}
  if(!host){host=el('section',undefined,'card gp-area-hidden');host.id='friedrichStock';(document.getElementById('gpMockupDetailBody')||document.getElementById('app')).append(host);}

@@ -5,7 +5,7 @@
   "scripts": {
     "test": "playwright test",
     "test:smoke": "playwright test --grep @smoke",
-    "test:app": "playwright test app-smoke.spec.mjs",
+    "test:app": "playwright test app-smoke.spec.mjs friedrich-mail-tile.spec.mjs",
     "test:public": "playwright test public-smoke.spec.mjs --workers=1"
   },
   "devDependencies": {
