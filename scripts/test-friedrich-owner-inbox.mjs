@@ -1,12 +1,22 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {ownerInboxHandler,prepareRecentUids,decodeSubject} from '../supabase/functions/friedrich-owner-inbox/core.mjs';
+import {ownerInboxHandler,prepareRecentUids,decodeSubject,decodeAddressHeaders} from '../supabase/functions/friedrich-owner-inbox/core.mjs';
 const request=(origin='https://markusruess.github.io',auth='Bearer a.b.c')=>new Request('https://fixture.invalid',{method:'POST',headers:{origin,authorization:auth}});
 test('subject decoding renders text without controls and caps recent mail UID range',()=>{
  assert.equal(decodeSubject('Subject: =?UTF-8?B?QnLDtnRjaGVu?=\r\n\r\n'),'Brötchen');
  assert.equal(decodeSubject('Subject: Teil 1\r\n Teil 2\r\n'),'Teil 1 Teil 2');
  assert.deepEqual(prepareRecentUids(['* SEARCH 0 1 43 90 98 99 100 4294967296','* SEARCH 98'],100),[99,98,90,43]);
  assert.deepEqual(prepareRecentUids(['* SEARCH 9'],1),[]);
+});
+test('reads one sender and distinct Reply-To without trusting display name',()=>{
+ const raw='From: =?UTF-8?Q?J=C3=B6rg?= <orders@example.invalid>\r\nReply-To:\r\n contact@example.invalid\r\nSubject: Test\r\n\r\n';
+ assert.deepEqual(decodeAddressHeaders(raw),{sender:{name:'Jörg',address:'orders@example.invalid'},replyTo:'contact@example.invalid'});
+ assert.deepEqual(decodeAddressHeaders('From: A <sender@example.invalid>\r\nReply-To: SENDER@example.invalid'),{sender:{name:'A',address:'sender@example.invalid'},replyTo:null});
+ for(const from of ['A <one@example.invalid>, B <two@example.invalid>', 'A <a@bad..invalid>', 'one@example.invalid\r\nFrom: two@example.invalid']){
+   assert.deepEqual(decodeAddressHeaders('From: '+from),{sender:null,replyTo:null});
+ }
+ assert.deepEqual(decodeAddressHeaders('From: "Muster, Anna" <a+fred@example.invalid>'),
+  {sender:{name:'Muster, Anna',address:'a+fred@example.invalid'},replyTo:null});
 });
 test('anonymous, unauthorized origin and wrong tenant are denied without reading IMAP',async()=>{
  let opened=0;

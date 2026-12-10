@@ -9,18 +9,45 @@ const json=(body,status,origin)=>Response.json(body,{status,headers:{
 }});
 const validUid=x=>/^[1-9][0-9]{0,9}$/.test(String(x)) && Number(x)<=4294967295;
 
-export function decodeSubject(raw){
+function uniqueHeader(raw,name){
   const unfolded=raw.replace(/\r?\n[\t ]+/g,' ');
-  const line=unfolded.split(/\r?\n/).find(s=>/^subject:/i.test(s));
-  if(!line)return '(Kein Betreff)';
-  const subject=line.slice(8).trim().replace(/(\?=)\s+(?==\?)/g,'$1').replace(/=\?([^?\s]+)\?([bq])\?([^?]*)\?=/gi,(full,charset,kind,word)=>{
+  const lines=unfolded.split(/\r?\n/).filter(s=>s.slice(0,name.length+1).toLowerCase()===name+':');
+  return lines.length===1 ? lines[0].slice(name.length+1).trim() : '';
+}
+
+function decodeHeader(header){
+  return header.replace(/(\?=)\s+(?==\?)/g,'$1').replace(/=\?([^?\s]+)\?([bq])\?([^?]*)\?=/gi,(full,charset,kind,word)=>{
     try{
       const data=kind.toLowerCase()==='b'?Uint8Array.from(atob(word),c=>c.charCodeAt(0)):
         Uint8Array.from((word.replaceAll('_',' ').match(/=[0-9a-f]{2}|[^]/gi)??[]),c=>c.length===3&&/^=/.test(c)?parseInt(c.slice(1),16):c.charCodeAt(0));
       return new TextDecoder(charset).decode(data);
     }catch{return full;}
   }).replace(/[\x00-\x1f\x7f\u202a-\u202e\u2066-\u2069]/g,'').slice(0,200);
-  return subject || '(Kein Betreff)';
+}
+
+export function decodeSubject(raw){
+  return decodeHeader(uniqueHeader(raw,'subject')) || '(Kein Betreff)';
+}
+
+const addr=/^[a-z0-9!#$%&'*+\-/=?^_`{|}~]+(?:\.[a-z0-9!#$%&'*+\-/=?^_`{|}~]+)*@[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?(?:\.[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?)+$/i;
+function mailboxHeader(raw,name){
+  const value=uniqueHeader(raw,name);
+  if(!value||value.length>1000||/[\x00-\x1f\x7f]/.test(value))return null;
+  let address=value,label='';
+  if(value.includes('<')||value.includes('>')){
+    const parts=/^((?:"(?:[^"\\]|\\.)*"|[^"<>@,;:])*)<([^<>]+)>$/.exec(value);
+    if(!parts)return null;
+    address=parts[2].trim();
+    label=decodeHeader(parts[1].trim().replace(/^"|"$/g,'').replace(/\\(["\\])/g,'$1')).trim();
+  }
+  if(address.length>254||address.split('@')[0].length>64||!addr.test(address))return null;
+  return {address,name:label||null};
+}
+
+export function decodeAddressHeaders(raw){
+  const sender=mailboxHeader(raw,'from');
+  const reply=mailboxHeader(raw,'reply-to');
+  return {sender,replyTo:reply && reply.address.toLowerCase()!==sender?.address.toLowerCase()?reply.address:null};
 }
 
 export function prepareRecentUids(lines,next){
