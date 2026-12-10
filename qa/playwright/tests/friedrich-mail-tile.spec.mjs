@@ -166,6 +166,6 @@ test('@smoke team phone instructions are always visible above registration',asyn
   await expect(page.getByRole('link',{name:'+43 1234567'})).toHaveAttribute('href','tel:+431234567');
   await expect(page.getByText(/Abholung:.*10:00/)).toBeVisible();
   await expect(page.getByText(/2 × Testbrötchen/)).toBeVisible();
-  await expect(page.getByText(/Gesamt: 10,40/)).toBeVisible();
+  await expect(page.getByText(/Gesamt:.*10,40/)).toBeVisible();
   await expect(page.getByText(/Rechnungsadresse: Testadresse/)).toBeVisible();
 });
