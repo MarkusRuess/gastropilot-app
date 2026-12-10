@@ -80,6 +80,14 @@ test('@smoke Friedrich inbox and AI tiles open the right destinations for the ow
   await ownerTab.getByRole('button',{name:'Abholkalender',exact:true}).click();
   await ownerTab.getByLabel('Abholdatum').fill('2026-12-11');
   await expect(ownerTab.getByText('2 × Testbrötchen',{exact:true})).toBeVisible();
+  const month=ownerTab.getByRole('region',{name:'Monatsübersicht'});
+  await expect(month.getByRole('heading',{name:'Dezember 2026'})).toBeVisible();
+  await month.getByRole('button',{name:/11. Dezember 2026 · 1 Abholung$/}).click();
+  await expect(ownerTab.getByText('2 × Testbrötchen',{exact:true})).toBeVisible();
+  await month.getByRole('button',{name:'Nächster Monat'}).click();
+  await expect(month.getByRole('heading',{name:'Jänner 2027'})).toBeVisible();
+  await month.getByRole('button',{name:'Vorheriger Monat'}).click();
+  await month.getByRole('button',{name:/11. Dezember 2026 · 1 Abholung$/}).click();
   await ownerTab.getByRole('button',{name:'Vorheriger Tag'}).click();
   await expect(ownerTab.getByText('Keine Abholungen an diesem Tag.')).toBeVisible();
   await ownerTab.getByRole('button',{name:'Zur Übersicht'}).click();
