@@ -39,3 +39,14 @@ test('private contact is forwarded only after verified ingestion, separately fro
   assert.equal(JSON.stringify(feed).includes('Kontakt'),false);
   assert.deepEqual(contacts,[{p_order_id:1234,p_number:'1234',p_source_modified:'2026-12-10T12:15:00Z',p_customer_name:'Test Kontakt',p_customer_phone:'+43 1234567'}]);
 });
+test('shop amount adds line tax, preserves order total, and sends only selected order fields',async()=>{
+  let details;
+  const handle=createWooHandler({secret,store:async()=> 'order',storeDisplay:async state=>{details=state.p_details;}});
+  const sample={...order,currency:'EUR',total:'30.50',payment_method:'cod',billing:{address_1:'Teststraße 1',postcode:'2500',city:'Baden',email:'keep-out@example.invalid'},
+    line_items:order.line_items.map(l=>({...l,total:'10.00',total_tax:'2.00'}))};
+  assert.equal((await handle(make(sample))).status,200);
+  assert.equal(details.total,3050);
+  assert.equal(details.items[0].price,1200);
+  assert.equal(details.address,'Teststraße 1, 2500 Baden');
+  assert.equal('email' in details,false);
+});

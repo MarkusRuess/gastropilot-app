@@ -16,6 +16,7 @@ if(location.hash) history.replaceState(null,'',location.pathname);
 if(!isToken(token)) token=null;
 const buttons={taken:'Übernommen',ready:'Vorbereitet',collected:'Abgeholt',confirmed:'Intern bestätigt',declined:'Intern abgelehnt'};
 const labels={open:'Offen',taken:'Übernommen',ready:'Vorbereitet',collected:'Abgeholt',confirmed:'Intern bestätigt',declined:'Intern abgelehnt'};
+const euros=new Intl.NumberFormat('de-AT',{style:'currency',currency:'EUR'});
 const time=new Intl.DateTimeFormat('de-AT',{dateStyle:'short',timeStyle:'short',timeZone:'Europe/Vienna'});
 const actionFor=row=>row.woo_attention?[]:row.status==='open'?['taken']:
   row.kind==='order'?(row.status==='taken'?['ready']:row.status==='ready'?['collected']:[]):
@@ -54,11 +55,21 @@ function render(rows){
     }
     if(order && Array.isArray(row.details?.positions)){
       const items=elem('ul');
-      for(const p of row.details.positions){
+      for(const [index,p] of row.details.positions.entries()){
         if(!p||typeof p.product!=='string'||!Number.isSafeInteger(p.quantity)||p.quantity<=0)continue;
-        items.append(elem('li',p.quantity+' × '+p.product+(p.variant?' · '+p.variant:'')+(p.note?' · '+p.note:'')));
+        const line=row.shop?.items?.[index], li=elem('li');
+        if(typeof line?.image==='string'&&/^https:\/\/(www\.)?dasfriedrich\.at\/wp-content\/uploads\/[^?#\s]+$/.test(line.image)){
+          const img=elem('img');img.src=line.image;img.alt='';img.width=40;img.height=40;img.loading='lazy';img.className='friedrich-shop-thumb';li.append(img);
+        }
+        li.append(elem('span',p.quantity+' × '+p.product+(p.variant?' · '+p.variant:'')+(p.note?' · '+p.note:'')+
+          (line?.sku?' · '+line.sku:'')+(Number.isSafeInteger(line?.price)?' · '+euros.format(line.price/100):'')));
+        items.append(li);
       }
       card.append(items);
+      if(row.shop&&Number.isSafeInteger(row.shop.total)&&row.shop.currency==='EUR'){
+        card.append(elem('p','Gesamt: '+euros.format(row.shop.total/100)),elem('p',row.shop.atPickup?'Zahlung bei Abholung · bar oder Karte':'Zahlung im Shop prüfen'));
+        if(typeof row.shop.address==='string'&&row.shop.address)card.append(elem('p','Rechnungsadresse: '+row.shop.address));
+      }
     }
     if(!order&&Number.isSafeInteger(row.details?.guests))card.append(elem('p',(row.details.name?row.details.name+' · ':'')+row.details.guests+' Gäste'));
     for(const action of actionFor(row)){

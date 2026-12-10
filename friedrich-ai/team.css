@@ -46,3 +46,5 @@ button.friedrich-month-day.has-pickups{background:#d9f0e7;border-color:#94c8b7}
 button.friedrich-month-day[aria-pressed=true]{background:#076b5d;color:#fff;border-color:#076b5d}
 button.friedrich-month-day[aria-current=date]>span{text-decoration:underline;text-underline-offset:2px}
 .friedrich-month-count{font-size:.77rem;line-height:1}
+
+.friedrich-shop-thumb{object-fit:cover;border-radius:4px;vertical-align:middle;margin:3px 8px 3px 0}

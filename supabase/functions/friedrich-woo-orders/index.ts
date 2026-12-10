@@ -12,5 +12,6 @@ async function rpc(name: string,body: unknown){
 Deno.serve(createWooHandler({
   secret: Deno.env.get('FRIEDRICH_WOO_WEBHOOK_SECRET') ?? '',
   store: (state: unknown)=>rpc('friedrich_team_ingest_woo',{p_event:state}),
-  storeContact: (state: unknown)=>rpc('friedrich_team_store_woo_contact',state)
+  storeContact: (state: unknown)=>rpc('friedrich_team_store_woo_contact',state),
+  storeDisplay: (state: unknown)=>rpc('friedrich_team_store_woo_display',state)
 }));

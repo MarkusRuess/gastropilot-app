@@ -4,7 +4,7 @@ const MAX=512*1024;
 const isoUtc=s=>typeof s==='string' && /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}Z?$/.test(s)?(s.endsWith('Z')?s:s+'Z'):null;
 const textEncoder=new TextEncoder();
 const json=(status,body)=>Response.json(body,{status,headers:{'Cache-Control':'no-store'}});
-export function createWooHandler({secret,store,storeContact}) {
+export function createWooHandler({secret,store,storeContact,storeDisplay}) {
   return async request=>{
     if(request.method!=='POST')return json(405,{error:'method'});
     if(typeof secret!=='string'||!/^\S{32,128}$/.test(secret))return json(503,{error:'not_configured'});
@@ -54,6 +54,16 @@ export function createWooHandler({secret,store,storeContact}) {
         const name=[order.billing.first_name,order.billing.last_name].filter(x=>typeof x==='string').map(x=>x.trim()).filter(Boolean).join(' ');
         const phone=typeof order.billing.phone==='string'?order.billing.phone.trim():'';
         await storeContact({p_order_id:order.id,p_number:number,p_source_modified:modified,p_customer_name:name,p_customer_phone:phone});
+      }
+      if(storeDisplay&&kind==='order'&&number&&['order','duplicate'].includes(result)){
+        const billing=order.billing??{};
+        const clean=v=>typeof v==='string'?v.trim():'';
+        const cent=v=>/^[0-9]{1,7}(?:\.[0-9]{1,2})?$/.test(String(v))?Math.round(Number(v)*100):null;
+        const items=order.line_items.map(l=>{const net=cent(l.total),tax=cent(l.total_tax);return {
+          p:l.name,q:l.quantity,price:net===null||tax===null?null:net+tax,sku:clean(l.sku),image:clean(l.image?.src)
+        };});
+        const address=[clean(billing.address_1),clean(billing.address_2),[clean(billing.postcode),clean(billing.city)].filter(Boolean).join(' ')].filter(Boolean).join(', ');
+        await storeDisplay({p_order_id:order.id,p_number:number,p_source_modified:modified,p_details:{currency:order.currency,total:cent(order.total),method:order.payment_method==='cod'?'cod':'other',address,items}});
       }
       return json(200,{outcome:result});
     }catch{return json(503,{error:'not_saved'});}
