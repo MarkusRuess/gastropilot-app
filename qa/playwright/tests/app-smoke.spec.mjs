@@ -1,3 +1,5 @@
+import { readFile } from 'node:fs/promises';
+import {bonitReceiptAverage} from '../../../bonit-receipt-average.mjs';
 import { expect, test } from '@playwright/test';
 import { fileURLToPath } from 'node:url';
 
@@ -166,4 +168,33 @@ test('@smoke Friedrich dashboard shows the average for matching gross POS sales 
     await expect(ticket.locator('strong')).toHaveText('–');
     await expect(ticket.getByRole('progressbar')).not.toHaveAttribute('aria-valuenow');
   }
+});
+
+test('@smoke Friedrich headline average uses recorded BONit receipts for the selected month only',async({page})=>{
+  const html=await readFile(new URL('../../../index.html',import.meta.url),'utf8');
+  expect(html).toContain('bonitReceiptAverage(bonit,selectedMonth)');
+  const metrics=html.slice(html.indexOf('function monthText(){'),html.indexOf('let gpLatest=null;'));
+  const fid='6a5484d1-daf6-4263-897d-24cdf536aa29';
+  await page.setContent('<div id="app" data-kpi-business="'+fid+'"><input id="month" type="month" value="2026-12"><div id="gpMockupMetrics"></div></div>');
+  await page.addScriptTag({content:`const el=id=>document.getElementById(id);
+    const fmtEUR=n=>typeof n==='number'&&Number.isFinite(n)?new Intl.NumberFormat('de-AT',{style:'currency',currency:'EUR'}).format(n):'—';
+    let gpLatest=null;${metrics}
+    window.runMetrics=(report)=>{gpLatest=report;updateMetrics();};`});
+  const result=bonitReceiptAverage([
+    {closing_date:'2026-12-01',gross_amount:'1940.20',receipt_count:90},
+    {closing_date:'2026-12-02',gross_amount:'13540',receipt_count:610},
+  ],'2026-12');
+  await page.evaluate(report=>window.runMetrics(report),{month:'2026-12',businessId:fid,friedrichBonitAverage:result,paid:null,paidGross:null,invoiceGross:9999});
+  const tile=page.locator('.gp-metric').filter({hasText:'Ø Bon'});
+  await expect(tile).toContainText('22,11');
+  await expect(tile).toContainText('700 BONit-Bons');
+  await page.locator('#month').fill('2026-11');
+  await page.evaluate(report=>window.runMetrics(report),{month:'2026-12',businessId:fid,friedrichBonitAverage:result});
+  await expect(tile).toContainText('—');
+  await page.locator('#month').fill('2026-12');
+  await page.evaluate(({fid,result})=>{
+    document.getElementById('app').dataset.kpiBusiness='other-business';
+    window.runMetrics({month:'2026-12',businessId:fid,friedrichBonitAverage:result,paid:700,paidGross:15480.20});
+  },{fid,result});
+  await expect(tile).toContainText('—');
 });
