@@ -1,3 +1,4 @@
+import {mountTeamDayOverview,todayVienna} from './friedrich-ai/day-overview.mjs?v=20261210-day';
 const time=new Intl.DateTimeFormat('de-AT',{dateStyle:'short',timeStyle:'short',timeZone:'Europe/Vienna'});
 const labels={open:'Offen',taken:'Übernommen',ready:'Vorbereitet',collected:'Abgeholt',confirmed:'Intern bestätigt',declined:'Intern abgelehnt'};
 const actions=row=>row.woo_attention?[]:row.status==='open'?['taken']:
@@ -15,6 +16,8 @@ export function mountFriedrichTeamPilot({db,host,allowed}){
   const reviewRows=make('ul');review.append(make('h3','Shop-Bestellungen zur Prüfung'),reviewRows);
   section.append(make('p','Bestellungen und Reservierungen · Änderungen gelten nur intern.'),refresh,status,review,grid);
   host.append(section);
+  const daily=mountTeamDayOverview(section);
+  let goal=null, goalDay=null, nextGoalCheck=0, rowsForDay=[];
   let open=false,generation=0,busy=false;
   const active=n=>open&&allowed()&&n===generation;
   function enable(disabled){
@@ -56,10 +59,19 @@ export function mountFriedrichTeamPilot({db,host,allowed}){
     const {data,error}=await db.rpc('friedrich_team_pilot_feed');
     if(!active(n))return;
     if(error||!Array.isArray(data)){
-      grid.replaceChildren();
+      grid.replaceChildren();review.hidden=true;reviewRows.replaceChildren();daily.clear();
       throw Error(message+'Die Team-Übersicht ist gerade nicht verfügbar.');
     }
     draw(data,n);
+    rowsForDay=data.filter(row=>!row.woo_attention);daily.update(rowsForDay,goal);
+    const day=todayVienna(), now=Date.now();
+    if(goalDay!==day || now>=nextGoalCheck){
+      if(goalDay!==day){goal=null;goalDay=day;}
+      nextGoalCheck=now+300000;
+      void Promise.resolve(db.rpc('friedrich_team_goal_progress')).then(({data,error})=>{
+        if(!error&&active(n)&&day===todayVienna()){goal=data;daily.update(rowsForDay,goal);}
+      }).catch(()=>{});
+    }
     const held=await db.rpc('friedrich_team_woo_review');
     if(!active(n))return;
     if(!held.error&&Array.isArray(held.data)){
@@ -78,7 +90,7 @@ export function mountFriedrichTeamPilot({db,host,allowed}){
     const show=next&&allowed();
     if(open===show&&section.hidden===!show)return;
     open=show;++generation;busy=false;
-    section.hidden=!show;grid.replaceChildren();review.hidden=true;reviewRows.replaceChildren();enable(false);
+    section.hidden=!show;grid.replaceChildren();review.hidden=true;reviewRows.replaceChildren();daily.clear();goal=null;goalDay=null;nextGoalCheck=0;rowsForDay=[];enable(false);
     status.textContent=show?'Wird geladen …':'';
     const n=generation;
     if(open)void run(n,()=>load(n));
@@ -89,5 +101,8 @@ export function mountFriedrichTeamPilot({db,host,allowed}){
   section.hidden=true;
   refresh.onclick=()=>{const n=generation;void run(n,()=>load(n));};
   doc.defaultView?.addEventListener('gp:friedrich-ai-area',({detail})=>setOpen(detail===true));
+  const refreshVisible=()=>{const n=generation;if(active(n)&&!doc.hidden)void run(n,()=>load(n));};
+  doc.addEventListener('visibilitychange',refreshVisible);
+  doc.defaultView?.setInterval(refreshVisible,60000);
   return {sync};
 }

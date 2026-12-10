@@ -1,9 +1,12 @@
+import {mountTeamDayOverview,todayVienna} from './day-overview.mjs?v=20261210-day';
 const API='https://sjnwfwcpgwsavygewwzb.supabase.co/rest/v1/rpc/';
 const KEY='sb_publishable__tucXG-IQGUhibMqMSUzCw_5RnH_sbQ';
 const STORE='das-friedrich-ai:team-device:v1';
 const isToken=v=>typeof v==='string' && /^[a-f0-9]{64}$/.test(v);
 const id=n=>document.getElementById(n);
 const status=id('teamStatus'), cards=id('teamCards'), board=id('teamBoard');
+const daily=mountTeamDayOverview(board);
+let goal=null, goalDay=null, nextGoalCheck=0, rowsForDay=[];
 const activate=id('activateDevice'), refresh=id('refreshTeam'), form=id('groupJoin'), join=id('joinTeam');
 const fragment=new URLSearchParams(location.hash.slice(1));
 let invite=fragment.get('einladung'), token=localStorage.getItem(STORE), busy=false;
@@ -59,13 +62,22 @@ async function load(){
   const rows=await request('friedrich_team_feed',{p_token:token});
   if(!Array.isArray(rows))throw new Error('inaccessible');
   board.hidden=false;render(rows);
+  rowsForDay=rows.filter(row=>!row.woo_attention);daily.update(rowsForDay,goal);
+  const day=todayVienna(), activeToken=token, now=Date.now();
+  if(goalDay!==day || now>=nextGoalCheck){
+    if(goalDay!==day){goal=null;goalDay=day;}
+    nextGoalCheck=now+300000;
+    void request('friedrich_team_goal_progress',{p_token:activeToken}).then(data=>{
+      if(token===activeToken && !board.hidden && day===todayVienna()){goal=data;daily.update(rowsForDay,goal);}
+    }).catch(()=>{});
+  }
   status.textContent=rows.length?'Aktuelle Aufgaben · Änderungen bleiben intern.':'Keine Einträge vorhanden. Das ist keine Bestätigung, dass der Mailabruf läuft.';
 }
 async function run(fn){
   if(busy)return;
   busy=true;refresh.disabled=true;activate.disabled=true;join.disabled=true;
   try{await fn();}catch(e){
-    if(e.auth){localStorage.removeItem(STORE);token=null;board.hidden=true;cards.replaceChildren();
+    if(e.auth){localStorage.removeItem(STORE);token=null;board.hidden=true;cards.replaceChildren(); daily.clear();goal=null;goalDay=null;nextGoalCheck=0;
       form.hidden=false;status.textContent='Anmeldung abgelehnt. Bitte Team-Passwort prüfen oder bei Markus nachfragen.';}
     else status.textContent='Verbindung oder Änderung fehlgeschlagen. Bitte aktualisieren.';
   }finally{busy=false;refresh.disabled=false;activate.disabled=false;join.disabled=false;}
@@ -98,3 +110,5 @@ if(isToken(invite)){activate.hidden=false;status.textContent='Persönliche Einla
 else if(token) void run(load);
 else {form.hidden=false;status.textContent='Melde dein Handy einmal mit deinem Namen und dem Team-Passwort an.';}
 setInterval(()=>{if(token&&!document.hidden)void run(load);},60000);
+
+document.addEventListener('visibilitychange',()=>{if(token&&!document.hidden)void run(load);});
