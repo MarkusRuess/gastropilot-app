@@ -26,7 +26,7 @@ export function mountFriedrichTeamPilot({db,host,allowed}){
     refresh.disabled=disabled;
     for(const option of grid.querySelectorAll('button'))option.disabled=disabled;
   }
-  function draw(rows,n){
+  function draw(rows,n,contacts){
     grid.replaceChildren();
     for(const task of [...rows].sort((a,b)=>(Date.parse(a.event_at)||0)-(Date.parse(b.event_at)||0))){
       if(!['order','reservation_request'].includes(task.kind)||typeof task.id!=='string'||!Number.isSafeInteger(task.version))continue;
@@ -35,8 +35,17 @@ export function mountFriedrichTeamPilot({db,host,allowed}){
       if(order&&!task.woo_attention&&(card.dataset.category==='orders'||task.status==='collected'))card.dataset.pickupDay=calendarDay(task.event_at);
       const number=typeof task.details?.orderNumber==='string' && /^\d{1,12}$/.test(task.details.orderNumber)?' #'+task.details.orderNumber:'';
       card.append(make('h3',order?'Bestellung'+number:'Tischreservierung'),
-        make('p',(Number.isFinite(when.getTime())?time.format(when)+' · ':'')+(wooStatus[task.woo_attention]??labels[task.status]??'Bitte prüfen')));
+        make('p',(Number.isFinite(when.getTime())?(order?'Abholung: ':'')+time.format(when)+' · ':'')+(wooStatus[task.woo_attention]??labels[task.status]??'Bitte prüfen')));
       if(order&&typeof task.woo_pickup_until==='string')card.append(make('p','Abholfenster bis '+task.woo_pickup_until.slice(0,5)+' Uhr'));
+      const contact=order&&contacts[task.id];
+      if(contact&&typeof contact.name==='string'&&contact.name)card.append(make('p','Name: '+contact.name));
+      if(contact&&typeof contact.phone==='string'&&/^[+0-9(). /-]+$/.test(contact.phone)){
+        const dial=contact.phone.replace(/[^+\d]/g,'');
+        if(/^\+?\d{5,20}$/.test(dial)){
+          const phone=make('a',contact.phone);phone.href='tel:'+dial;
+          const line=make('p','Telefon: ');line.append(phone);card.append(line);
+        }
+      }
       if(order&&Array.isArray(task.details?.positions)){
         const list=make('ul');
         for(const item of task.details.positions){
@@ -67,7 +76,16 @@ export function mountFriedrichTeamPilot({db,host,allowed}){
       grid.replaceChildren();reviewRows.replaceChildren();cockpit.setHeld(0);daily.clear();
       throw Error(message+'Die Team-Übersicht ist gerade nicht verfügbar.');
     }
-    draw(data,n);
+    const ids=data.filter(row=>row.kind==='order'&&typeof row.id==='string'&&/^[0-9a-f-]{36}$/i.test(row.id)).map(row=>row.id).slice(0,100);
+    let contacts={};
+    if(ids.length){
+      try{
+        const result=await db.rpc('friedrich_team_pilot_contacts',{p_ids:ids});
+        if(!result.error&&result.data&&typeof result.data==='object'&&!Array.isArray(result.data))contacts=result.data;
+      }catch{}
+    }
+    if(!active(n))return;
+    draw(data,n,contacts);
     rowsForDay=data.filter(row=>!row.woo_attention);daily.update(rowsForDay,goal);
     const day=todayVienna(), now=Date.now();
     if(goalDay!==day || now>=nextGoalCheck){

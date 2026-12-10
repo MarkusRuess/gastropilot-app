@@ -26,6 +26,7 @@ test('@smoke Friedrich inbox and AI tiles open the right destinations for the ow
         if(mode)throw Error('unauthorized account should not reach the queue');
         if(name==='friedrich_team_goal_progress')return {data:{percent:28.1,day:new Intl.DateTimeFormat('sv-SE',{timeZone:'Europe/Vienna'}).format(new Date())}};
         if(name==='friedrich_team_pilot_feed')return {data:[{id:'00000000-0000-4000-8000-000000000456',kind:'reservation_request',event_at:'2026-12-10T18:00:00Z',details:{guests:4,name:'Testgast Pilot'},status:version===1?'open':'taken',version},{id:'00000000-0000-4000-8000-000000000457',kind:'order',event_at:'2026-12-10T23:15:00Z',details:{orderNumber:'999',positions:[{product:'Testbrötchen',quantity:2}]},status:'ready',version:1}]};
+        if(name==='friedrich_team_pilot_contacts')return {data:{'00000000-0000-4000-8000-000000000457':{name:'Testkontakt Kalender',phone:'+43 1234567'}}};
         if(name==='friedrich_team_pilot_change'&&args.p_status==='taken')return {data:++version};
         return {error:true};
       }};
@@ -80,6 +81,9 @@ test('@smoke Friedrich inbox and AI tiles open the right destinations for the ow
   await ownerTab.getByRole('button',{name:'Abholkalender',exact:true}).click();
   await ownerTab.getByLabel('Abholdatum').fill('2026-12-11');
   await expect(ownerTab.getByText('2 × Testbrötchen',{exact:true})).toBeVisible();
+  await expect(ownerTab.getByText('Name: Testkontakt Kalender')).toBeVisible();
+  await expect(ownerTab.getByRole('link',{name:'+43 1234567'})).toHaveAttribute('href','tel:+431234567');
+  await expect(ownerTab.getByText(/Abholung:.*00:15/)).toBeVisible();
   const month=ownerTab.getByRole('region',{name:'Monatsübersicht'});
   await expect(month.getByRole('heading',{name:'Dezember 2026'})).toBeVisible();
   await month.getByRole('button',{name:/11. Dezember 2026 · 1 Abholung$/}).click();
