@@ -3,7 +3,7 @@
  * The collector must provide a trusted envelope, never values parsed from quoted mail.
  * This module performs no I/O, persists no content, and cannot send mail or book orders.
  */
-const mailbox = 'office@dasfriedrich.at';
+const mailbox = 'pilot-eingang@dasfriedrich.at';
 const normalize = x => typeof x === 'string' ? x.normalize('NFKC').trim() : '';
 const dateText = value => normalize(value).slice(0, 40);
 const messageKey = (folder, validity, uid) => [folder, validity, uid].join(':');
