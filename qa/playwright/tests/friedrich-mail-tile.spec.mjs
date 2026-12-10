@@ -8,16 +8,33 @@ test('@smoke Friedrich inbox and AI tiles open the right destinations for the ow
   const nav=app.match(/<nav id="gpCockpitNav"[^>]*>[^]*?<\/nav>/)?.[0];
   expect(nav).toContain('friedrichOwnerMailTile');
   expect(app).toContain("friedrichai:['friedrichTeamPilotHost']");
-  expect(app).toContain("params.get('ansicht')==='friedrich-ai'&&canOpenFriedrichOwner()");
+  expect(nav).toContain('href="./friedrich-ai/pilot.html"');
   let reads=0;
   const added=[];
   await page.exposeFunction('recordTeamAdd',(data)=>added.push(data));
   await page.exposeFunction('countInboxRead',()=>{reads++;});
+  await context.route('https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/+esm',async route=>route.fulfill({
+    contentType:'text/javascript',headers:{'Access-Control-Allow-Origin':fixture},
+    body:`export function createClient(){
+      const mode=new URLSearchParams(location.search).get('qa');let version=1;
+      const member={select(){return this},eq(){return this},limit(){return this},
+        maybeSingle:async()=>({data:mode==='other'?null:{role:'owner'}})};
+      return {auth:{
+        getSession:async()=>({data:{session:mode==='signed-out'?null:{user:{id:'qa-owner'}}}}),
+        onAuthStateChange(fn){window.addEventListener('qa:logout',()=>fn('SIGNED_OUT',null));}
+      },from:()=>member,rpc:async (name,args)=>{
+        if(mode)throw Error('unauthorized account should not reach the queue');
+        if(name==='friedrich_team_pilot_feed')return {data:[{id:'00000000-0000-4000-8000-000000000456',kind:'reservation_request',event_at:'2026-12-10T18:00:00Z',details:{guests:4,name:'Testgast Pilot'},status:version===1?'open':'taken',version}]};
+        if(name==='friedrich_team_pilot_change'&&args.p_status==='taken')return {data:++version};
+        return {error:true};
+      }};
+    }`}));
   await context.route(fixture+'/**',async route=>{
     const f=new URL(route.request().url()).pathname.slice(1);
     if(files.has(f))return route.fulfill({contentType:'text/javascript',body:await readFile(new URL(f,root),'utf8')});
-    const incoming=new URL(route.request().url());
-    if(f!=='fixture' && !(f===''&&incoming.searchParams.get('ansicht')==='friedrich-ai'))return route.abort();
+    const standalone={'friedrich-ai/pilot.html':'text/html','friedrich-ai/pilot.mjs':'text/javascript','friedrich-ai/pilot.css':'text/css','friedrich-ai/team.css':'text/css'};
+    if(Object.hasOwn(standalone,f))return route.fulfill({contentType:standalone[f],body:await readFile(new URL(f,root),'utf8')});
+    if(f!=='fixture')return route.abort();
     return route.fulfill({contentType:'text/html',body:`<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width">
       <main id="app">${nav}<section id="gpMockupDetailBody"></section><div id="mail-host"></div><div id="team-host"></div></main>
       <button id="leave">Betrieb wechseln</button>
@@ -50,10 +67,21 @@ test('@smoke Friedrich inbox and AI tiles open the right destinations for the ow
   const ownerTab=await context.newPage();
   const url=await ai.getAttribute('href');
   await ownerTab.goto(new URL(url,page.url()).href);
+  await expect(ownerTab).toHaveTitle('Friedrich AI · Verwaltung');
+  await expect(ownerTab.getByRole('heading',{name:'Friedrich AI',exact:true})).toBeVisible();
+  await expect(ownerTab.getByText('Mit deiner Pilot-Anmeldung geöffnet.')).toBeVisible();
+  await expect(ownerTab.getByLabel('Team-Passwort')).toHaveCount(0);
   await expect(ownerTab.getByText('Testgast Pilot · 4 Gäste',{exact:true})).toBeVisible();
   await ownerTab.getByRole('button',{name:'Übernommen',exact:true}).click();
   await expect(ownerTab.getByText(/Status gespeichert/)).toBeVisible();
   await expect(page).toHaveURL(fixture+'/fixture');
+  await ownerTab.evaluate(()=>window.dispatchEvent(new Event('qa:logout')));
+  await expect(ownerTab.getByText('Testgast Pilot · 4 Gäste',{exact:true})).toHaveCount(0);
+  for(const [mode,notice] of [['other',/keinen Verwaltungszugriff/],['signed-out',/Bitte melde dich zuerst/]]){
+    await ownerTab.goto(new URL(url+'?qa='+mode,page.url()).href);
+    await expect(ownerTab.getByRole('status')).toContainText(notice);
+    await expect(ownerTab.getByText('Testgast Pilot · 4 Gäste',{exact:true})).toHaveCount(0);
+  }
   await ownerTab.close();
   expect(reads).toBe(0);
   await tile.click();
