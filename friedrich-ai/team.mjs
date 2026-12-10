@@ -1,5 +1,5 @@
 import {mountTeamDayOverview,todayVienna} from './day-overview.mjs?v=20261210-day';
-import {category,mountCockpit} from './cockpit.mjs?v=20261210-cockpit';
+import {calendarDay,category,mountCockpit} from './cockpit.mjs?v=20261210-month';
 const API='https://sjnwfwcpgwsavygewwzb.supabase.co/rest/v1/rpc/';
 const KEY='sb_publishable__tucXG-IQGUhibMqMSUzCw_5RnH_sbQ';
 const STORE='das-friedrich-ai:team-device:v1';
@@ -7,7 +7,7 @@ const isToken=v=>typeof v==='string' && /^[a-f0-9]{64}$/.test(v);
 const id=n=>document.getElementById(n);
 const status=id('teamStatus'), cards=id('teamCards'), board=id('teamBoard');
 const daily=mountTeamDayOverview(board);
-const cockpit=mountCockpit(cards);
+const cockpit=mountCockpit(cards,null,{pickupCalendar:true});
 let goal=null, goalDay=null, nextGoalCheck=0, rowsForDay=[];
 const activate=id('activateDevice'), refresh=id('refreshTeam'), form=id('groupJoin'), join=id('joinTeam');
 const fragment=new URLSearchParams(location.hash.slice(1));
@@ -16,6 +16,7 @@ if(location.hash) history.replaceState(null,'',location.pathname);
 if(!isToken(token)) token=null;
 const buttons={taken:'Übernommen',ready:'Vorbereitet',collected:'Abgeholt',confirmed:'Intern bestätigt',declined:'Intern abgelehnt'};
 const labels={open:'Offen',taken:'Übernommen',ready:'Vorbereitet',collected:'Abgeholt',confirmed:'Intern bestätigt',declined:'Intern abgelehnt'};
+const euros=new Intl.NumberFormat('de-AT',{style:'currency',currency:'EUR'});
 const time=new Intl.DateTimeFormat('de-AT',{dateStyle:'short',timeStyle:'short',timeZone:'Europe/Vienna'});
 const actionFor=row=>row.woo_attention?[]:row.status==='open'?['taken']:
   row.kind==='order'?(row.status==='taken'?['ready']:row.status==='ready'?['collected']:[]):
@@ -38,17 +39,37 @@ function render(rows){
     if(!['order','reservation_request'].includes(row.kind))continue;
     const card=elem('li'), order=row.kind==='order', when=new Date(row.event_at);
     card.dataset.category=category(row);
+    if(order&&!row.woo_attention&&(card.dataset.category==='orders'||row.status==='collected'))card.dataset.pickupDay=calendarDay(row.event_at);
     const number=typeof row.details?.orderNumber==='string' && /^\d{1,12}$/.test(row.details.orderNumber)?' #'+row.details.orderNumber:'';
     card.append(elem('h2',order?'Bestellung'+number:'Tischreservierung'),
-      elem('p',(Number.isFinite(when.getTime())?time.format(when)+' · ':'')+(wooStatus[row.woo_attention]??labels[row.status]??'Bitte prüfen')));
+      elem('p',(Number.isFinite(when.getTime())?(order?'Abholung: ':'')+time.format(when)+' · ':'')+(wooStatus[row.woo_attention]??labels[row.status]??'Bitte prüfen')));
     if(order&&typeof row.woo_pickup_until==='string')card.append(elem('p','Abholfenster bis '+row.woo_pickup_until.slice(0,5)+' Uhr'));
+    const contact=order&&row.contact;
+    if(contact&&typeof contact.name==='string'&&contact.name)card.append(elem('p','Name: '+contact.name));
+    if(contact&&typeof contact.phone==='string'&&/^[+0-9(). /-]+$/.test(contact.phone)){
+      const dial=contact.phone.replace(/[^+\d]/g,'');
+      if(/^\+?\d{5,20}$/.test(dial)){
+        const phone=elem('a',contact.phone);phone.href='tel:'+dial;
+        const line=elem('p','Telefon: ');line.append(phone);card.append(line);
+      }
+    }
     if(order && Array.isArray(row.details?.positions)){
       const items=elem('ul');
-      for(const p of row.details.positions){
+      for(const [index,p] of row.details.positions.entries()){
         if(!p||typeof p.product!=='string'||!Number.isSafeInteger(p.quantity)||p.quantity<=0)continue;
-        items.append(elem('li',p.quantity+' × '+p.product+(p.variant?' · '+p.variant:'')+(p.note?' · '+p.note:'')));
+        const line=row.shop?.items?.[index], li=elem('li');
+        if(typeof line?.image==='string'&&/^https:\/\/(www\.)?dasfriedrich\.at\/wp-content\/uploads\/[^?#\s]+$/.test(line.image)){
+          const img=elem('img');img.src=line.image;img.alt='';img.width=40;img.height=40;img.loading='lazy';img.className='friedrich-shop-thumb';li.append(img);
+        }
+        li.append(elem('span',p.quantity+' × '+p.product+(p.variant?' · '+p.variant:'')+(p.note?' · '+p.note:'')+
+          (line?.sku?' · '+line.sku:'')+(Number.isSafeInteger(line?.price)?' · '+euros.format(line.price/100):'')));
+        items.append(li);
       }
       card.append(items);
+      if(row.shop&&Number.isSafeInteger(row.shop.total)&&row.shop.currency==='EUR'){
+        card.append(elem('p','Gesamt: '+euros.format(row.shop.total/100)),elem('p',row.shop.atPickup?'Zahlung bei Abholung · bar oder Karte':'Zahlung im Shop prüfen'));
+        if(typeof row.shop.address==='string'&&row.shop.address)card.append(elem('p','Rechnungsadresse: '+row.shop.address));
+      }
     }
     if(!order&&Number.isSafeInteger(row.details?.guests))card.append(elem('p',(row.details.name?row.details.name+' · ':'')+row.details.guests+' Gäste'));
     for(const action of actionFor(row)){
