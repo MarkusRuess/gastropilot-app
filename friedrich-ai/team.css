@@ -11,3 +11,5 @@ button:disabled{opacity:.55;cursor:default}
 #groupJoin:not([hidden]){display:grid;max-width:440px;gap:12px;margin:12px 0}
 #groupJoin label{display:grid;gap:3px}
 #groupJoin input{box-sizing:border-box;width:100%;padding:10px;font:inherit;border:1px solid #aa9091;border-radius:8px}
+
+.team-install{box-sizing:border-box;max-width:520px;margin:12px 0 16px;padding:12px 15px;background:#fff;border:1px solid #e7d8ca;border-radius:12px}.team-install p{margin:5px 0 0}.team-install h2{color:#40252b}

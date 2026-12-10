@@ -80,3 +80,21 @@ test('@smoke Friedrich inbox and AI tiles open the right destinations for the ow
   await expect(page.getByText('Synthetische Friedrich-Testmail')).toHaveCount(0);
   await expect(page.getByText(/test@example.invalid/)).toHaveCount(0);
 });
+
+
+test('@smoke team phone instructions are always visible above registration',async({page})=>{
+  await page.route(fixture+'/**',async route=>{
+    const f=new URL(route.request().url()).pathname.slice(1);
+    const formats={'friedrich-ai/':'text/html','friedrich-ai/team.css':'text/css','friedrich-ai/team.mjs':'text/javascript'};
+    if(!Object.hasOwn(formats,f))return route.abort();
+    return route.fulfill({contentType:formats[f],body:await readFile(new URL(f==='friedrich-ai/'?f+'index.html':f,root),'utf8')});
+  });
+  await page.goto(fixture+'/friedrich-ai/');
+  const guide=page.getByRole('region',{name:'Friedrich AI auf dem Handy speichern'});
+  await expect(guide.getByText('iPhone:',{exact:true})).toBeVisible();
+  await expect(guide.getByText('Android:',{exact:true})).toBeVisible();
+  const field=page.getByLabel('Dein Name',{exact:true});
+  await expect(field).toBeVisible();
+  const [box,name]=await Promise.all([guide.boundingBox(),field.boundingBox()]);
+  expect(box.y+box.height).toBeLessThan(name.y);
+});
