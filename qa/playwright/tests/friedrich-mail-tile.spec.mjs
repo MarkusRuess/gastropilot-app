@@ -2,12 +2,14 @@ import { expect,test } from '@playwright/test';
 import { readFile } from 'node:fs/promises';
 const root=new URL('../../../',import.meta.url);
 const fixture='http://friedrich-mail.test';
-const files=new Set(['friedrich-stock.js','friedrich-stock-engine.mjs','friedrich-stock-costs.mjs','friedrich-owner-inbox.mjs']);
+const files=new Set(['friedrich-stock.js','friedrich-stock-engine.mjs','friedrich-stock-costs.mjs','friedrich-owner-inbox.mjs','friedrich-team-owner.mjs','friedrich-team-intake-owner.mjs']);
 test('@smoke Friedrich inbox tile sits beside inventory, opens immediately, and is owner only',async({page})=>{
   const app=await readFile(new URL('index.html',root),'utf8');
   const nav=app.match(/<nav id="gpCockpitNav"[^>]*>[^]*?<\/nav>/)?.[0];
   expect(nav).toContain('friedrichOwnerMailTile');
   let reads=0;
+  const added=[];
+  await page.exposeFunction('recordTeamAdd',(data)=>added.push(data));
   await page.exposeFunction('countInboxRead',()=>{reads++;});
   await page.route(fixture+'/**',async route=>{
     const f=new URL(route.request().url()).pathname.slice(1);
@@ -21,7 +23,7 @@ test('@smoke Friedrich inbox tile sits beside inventory, opens immediately, and 
        import {FRIEDRICH} from '/friedrich-stock-engine.mjs';
        import {mountFriedrichOwnerInbox} from '/friedrich-owner-inbox.mjs';
        let isOwner=true;
-       const db={functions:{invoke:async()=>{await window.countInboxRead();return {data:{source:'pilot-eingang@dasfriedrich.at',
+       const db={rpc:async(name,data)=>{if(name==='friedrich_team_owner_add'){await window.recordTeamAdd(data);return {data:'added'};}return {data:[]};},functions:{invoke:async()=>{await window.countInboxRead();return {data:{source:'pilot-eingang@dasfriedrich.at',
          count:1,rows:[{subject:'Synthetische Friedrich-Testmail'}]}};}}};
        const tile=document.getElementById('friedrichOwnerMailTile');
        const inbox=mountFriedrichOwnerInbox({db,host:document.getElementById('mail-host'),tile,allowed:()=>isOwner});
@@ -38,7 +40,17 @@ test('@smoke Friedrich inbox tile sits beside inventory, opens immediately, and 
   await tile.click();
   await expect(page.getByText('Synthetische Friedrich-Testmail')).toBeVisible();
   expect(reads).toBe(1);
+  await page.getByText('Bestellung oder Reservierung ans Team',{exact:true}).click();
+  await page.getByLabel('Datum',{exact:true}).fill('2026-12-10');
+  await page.getByLabel('Uhrzeit (Wien)').fill('15:00');
+  await page.getByLabel('Shop-Bestellnummer').fill('12345');
+  await page.getByLabel('Produkte und Mengen, je eine Zeile').fill('4 × Lachs-Baguette');
+  await page.getByRole('button',{name:'Fürs Team eintragen'}).click();
+  await expect(page.getByText('Ans Team übergeben.',{exact:true})).toBeVisible();
+  expect(added).toEqual([{p_kind:'order',p_ref:'12345',p_day:'2026-12-10',p_time:'15:00',p_details:{positions:[{product:'Lachs-Baguette',quantity:4}]}}]);
+
   await page.getByRole('button',{name:'Betrieb wechseln'}).click();
   await expect(tile).toBeHidden();
+  await expect(page.getByText('Bestellung oder Reservierung ans Team',{exact:true})).toBeHidden();
   await expect(page.getByText('Synthetische Friedrich-Testmail')).toHaveCount(0);
 });
