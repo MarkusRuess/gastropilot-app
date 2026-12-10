@@ -14,7 +14,7 @@ test('@smoke Friedrich inbox and AI tiles open the right destinations for the ow
   await context.route(fixture+'/**',async route=>{
     const f=new URL(route.request().url()).pathname.slice(1);
     if(files.has(f))return route.fulfill({contentType:'text/javascript',body:await readFile(new URL(f,root),'utf8')});
-    if(f==='friedrich-ai/')return route.fulfill({contentType:'text/html',body:'<h1>Friedrich AI · Team</h1>'});
+    if(f==='friedrich-ai/index.html')return route.fulfill({contentType:'text/html',body:await readFile(new URL(f,root),'utf8')});
     if(f!=='fixture')return route.abort();
     return route.fulfill({contentType:'text/html',body:`<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width">
       <main id="app">${nav}<section id="gpMockupDetailBody"></section><div id="mail-host"></div></main>
@@ -40,10 +40,10 @@ test('@smoke Friedrich inbox and AI tiles open the right destinations for the ow
   const ai=page.getByRole('link',{name:/Friedrich AI/});
   await expect(ai).toBeVisible();
   expect(await page.locator('#friedrichOwnerMailTile + #friedrichAiTile').count()).toBe(1);
-  const [team]=await Promise.all([page.waitForEvent('popup'),ai.click()]);
-  await expect(team.getByRole('heading',{name:'Friedrich AI · Team'})).toBeVisible();
-  await expect(team).toHaveURL(fixture+'/friedrich-ai/');
-  await team.close();
+  await ai.click();
+  await expect(page).toHaveURL(fixture+'/friedrich-ai/index.html');
+  await expect(page.getByRole('heading',{name:'Bestellungen & Reservierungen'})).toBeVisible();
+  await page.goto(fixture+'/fixture');
   expect(reads).toBe(0);
   await tile.click();
   await expect(page.getByText('Synthetische Friedrich-Testmail')).toBeVisible();
