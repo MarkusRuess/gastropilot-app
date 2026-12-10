@@ -84,8 +84,11 @@ function render(rows){
   cockpit.sync();
 }
 async function load(){
-  const rows=await request('friedrich_team_feed',{p_token:token});
+  const loadToken=token;
+  const rows=await request('friedrich_team_feed',{p_token:loadToken});
+  if(token!==loadToken)return;
   if(!Array.isArray(rows))throw new Error('inaccessible');
+  if(!document.hidden)void request('friedrich_team_presence',{p_token:token,p_active:true}).catch(()=>{});
   board.hidden=false;render(rows);
   rowsForDay=rows.filter(row=>!row.woo_attention);daily.update(rowsForDay,goal);
   const day=todayVienna(), activeToken=token, now=Date.now();
@@ -129,7 +132,12 @@ form.onsubmit=event=>{
     }finally{pass.value='';}
   });
 };
-id('leaveTeam').onclick=()=>{localStorage.removeItem(STORE);location.reload();};
+id('leaveTeam').onclick=async()=>{
+  const leaving=token;token=null;board.hidden=true;cards.replaceChildren();cockpit.reset();daily.clear();
+  localStorage.removeItem(STORE);
+  if(leaving)await Promise.race([request('friedrich_team_presence',{p_token:leaving,p_active:false}).catch(()=>{}),new Promise(resolve=>setTimeout(resolve,750))]);
+  location.reload();
+};
 refresh.onclick=()=>void run(load);
 if(isToken(invite)){activate.hidden=false;status.textContent='Persönliche Einladung zum Friedrich-Team. Bitte verwende dein eigenes Handy.';}
 else if(token) void run(load);
