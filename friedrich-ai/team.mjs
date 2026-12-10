@@ -4,7 +4,7 @@ const STORE='das-friedrich-ai:team-device:v1';
 const isToken=v=>typeof v==='string' && /^[a-f0-9]{64}$/.test(v);
 const id=n=>document.getElementById(n);
 const status=id('teamStatus'), cards=id('teamCards'), board=id('teamBoard');
-const activate=id('activateDevice'), refresh=id('refreshTeam');
+const activate=id('activateDevice'), refresh=id('refreshTeam'), form=id('groupJoin'), join=id('joinTeam');
 const fragment=new URLSearchParams(location.hash.slice(1));
 let invite=fragment.get('einladung'), token=localStorage.getItem(STORE), busy=false;
 if(location.hash) history.replaceState(null,'',location.pathname);
@@ -61,12 +61,12 @@ async function load(){
 }
 async function run(fn){
   if(busy)return;
-  busy=true;refresh.disabled=true;activate.disabled=true;
+  busy=true;refresh.disabled=true;activate.disabled=true;join.disabled=true;
   try{await fn();}catch(e){
     if(e.auth){localStorage.removeItem(STORE);token=null;board.hidden=true;cards.replaceChildren();
-      status.textContent='Der Zugang ist ungültig oder abgelaufen. Bitte um einen neuen Einladungslink.';}
+      form.hidden=false;status.textContent='Anmeldung abgelehnt. Bitte Team-Passwort prüfen oder bei Markus nachfragen.';}
     else status.textContent='Verbindung oder Änderung fehlgeschlagen. Bitte aktualisieren.';
-  }finally{busy=false;refresh.disabled=false;activate.disabled=false;}
+  }finally{busy=false;refresh.disabled=false;activate.disabled=false;join.disabled=false;}
 }
 activate.onclick=()=>void run(async()=>{
   const data=await request('friedrich_team_activate',{p_invite:invite});
@@ -75,8 +75,24 @@ activate.onclick=()=>void run(async()=>{
   invite=null;activate.hidden=true;
   await load();
 });
+form.onsubmit=event=>{
+  event.preventDefault();
+  void run(async()=>{
+    const pass=id('joinPassword');
+    try{
+      const data=await request('friedrich_team_group_join',{
+        p_name:id('joinName').value.trim(),p_username:id('joinUsername').value.trim(),
+        p_password:pass.value.trim()
+      });
+      if(!isToken(data?.device_token)) throw new Error('invalid');
+      token=data.device_token;localStorage.setItem(STORE,token);
+      form.hidden=true;form.reset();await load();
+    }finally{pass.value='';}
+  });
+};
 id('leaveTeam').onclick=()=>{localStorage.removeItem(STORE);location.reload();};
 refresh.onclick=()=>void run(load);
 if(isToken(invite)){activate.hidden=false;status.textContent='Persönliche Einladung zum Friedrich-Team. Bitte verwende dein eigenes Handy.';}
 else if(token) void run(load);
+else {form.hidden=false;status.textContent='Melde dein Handy einmal mit deinem Namen und dem Team-Passwort an.';}
 setInterval(()=>{if(token&&!document.hidden)void run(load);},60000);
