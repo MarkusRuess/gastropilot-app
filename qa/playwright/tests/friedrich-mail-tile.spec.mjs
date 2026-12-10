@@ -38,6 +38,7 @@ test('@smoke Friedrich inbox and AI tiles open the right destinations for the ow
     if(Object.hasOwn(standalone,f))return route.fulfill({contentType:standalone[f],body:await readFile(new URL(f,root),'utf8')});
     if(f!=='fixture')return route.abort();
     return route.fulfill({contentType:'text/html',body:`<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width">
+      <style>@media(max-width:680px){#app section.card.mobileHidden{display:none!important}}</style>
       <main id="app">${nav}<section id="gpMockupDetailBody"></section><div id="mail-host"></div><div id="team-host"></div></main>
       <button id="leave">Betrieb wechseln</button>
       <script type="module">
@@ -50,6 +51,7 @@ test('@smoke Friedrich inbox and AI tiles open the right destinations for the ow
          count:1,rows:[{subject:'Synthetische Friedrich-Testmail',receivedAt:'2026-12-10T14:00:00Z',sender:{name:'Testkunde',address:'test@example.invalid'},replyTo:'antwort@example.invalid'}]}};}}};
        const tile=document.getElementById('friedrichOwnerMailTile');
        const inbox=mountFriedrichOwnerInbox({db,host:document.getElementById('mail-host'),tile,aiTile:document.getElementById('friedrichAiTile'),allowed:()=>isOwner});
+       for(const card of document.querySelectorAll('#app section.card'))card.classList.add('mobileHidden');
        const pilot=mountFriedrichTeamPilot({db,host:document.getElementById('team-host'),allowed:()=>isOwner});
        if(new URLSearchParams(location.search).get('ansicht')==='friedrich-ai') window.dispatchEvent(new CustomEvent('gp:friedrich-ai-area',{detail:true}));
        tile.onclick=()=>{window.dispatchEvent(new CustomEvent('gp:friedrich-ai-area',{detail:false}));window.dispatchEvent(new CustomEvent('gp:friedrich-mail-area',{detail:true}));};

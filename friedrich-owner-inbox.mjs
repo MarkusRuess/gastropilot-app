@@ -3,13 +3,14 @@ import {mountTeamIntake} from './friedrich-team-intake-owner.mjs';
 export function mountFriedrichOwnerInbox({db,host,tile,aiTile,allowed}){
   const doc=host.ownerDocument;
   const make=(tag,value)=>Object.assign(doc.createElement(tag),value?{textContent:value}:{});
-  const section=make('section');section.className='card';section.hidden=true;
+  // The cockpit host controls navigation. A generic section.card is hidden by the legacy mobile tab switcher.
+  const section=make('section');section.className='friedrich-owner-mail-panel';section.hidden=true;
   const panel=make('details'), summary=make('summary','✉ Posteingang – Das Friedrich');
   const intro=make('p','Eigener Pilot-Eingang: pilot-eingang@dasfriedrich.at. Nur lesend, keine Weiterleitung vom Büro-Postfach.');
   const status=make('p');status.setAttribute('role','status');
   const list=make('ul');list.className='friedrich-mail-rows';const button=make('button','Posteingang aktualisieren');button.type='button';
-  panel.append(summary,intro,button,status,list);section.append(panel);host.append(section);
-  const teamHost=make('div');teamHost.className='friedrich-team-tools';panel.append(teamHost);
+  const teamHost=make('div');teamHost.className='friedrich-team-tools';
+  panel.append(summary,intro,teamHost,button,status,list);section.append(panel);host.append(section);
   const teamAllowed=()=>allowed()&&panel.open&&!section.hidden;
   const invites=mountTeamInvites({db,host:teamHost,allowed:teamAllowed});
   const intake=mountTeamIntake({db,host:teamHost,allowed:teamAllowed});
@@ -54,7 +55,7 @@ export function mountFriedrichOwnerInbox({db,host,tile,aiTile,allowed}){
   panel.addEventListener('toggle',()=>{syncTeam();if(panel.open)void load();else clear();});
   button.addEventListener('click',()=>void load());
   doc.defaultView?.addEventListener('gp:friedrich-mail-area',({detail})=>{
-    if(detail===true&&allowed()){panel.open=true;}
+    if(detail===true&&allowed()){section.hidden=false;panel.open=true;syncTeam();}
     else{panel.open=false;clear();}
   });
   sync();
