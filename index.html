@@ -3417,7 +3417,7 @@ function openArea(name){
  detail.scrollIntoView({behavior:'smooth',block:'start'});
  if(name==='archive')window.dispatchEvent(new Event('gp:archive-open'));
 }
-window.addEventListener('gp:friedrich-ai-open',()=>openArea('friedrichai'));
+document.defaultView?.addEventListener('gp:friedrich-ai-open',()=>openArea('friedrichai'));
 window.addEventListener('gp:stock-open',()=>{if(!document.body.classList.contains('gp-judith-design'))openArea('stock');});
 function home(){area=null;document.defaultView?.dispatchEvent(new document.defaultView.CustomEvent('gp:friedrich-mail-area',{detail:false}));document.defaultView?.dispatchEvent(new document.defaultView.CustomEvent('gp:friedrich-ai-area',{detail:false}));document.body.classList.remove('gp-article-area-active','gp-shopping-area-active');setDailyCalendarVisibility(false);const d=el('gpMockupDetail');if(d)d.hidden=true;document.querySelectorAll('#gpCockpitNav [data-gp-area]').forEach(b=>b.setAttribute('aria-current','false'));window.scrollTo({top:0,behavior:'smooth'});}
 function init(){
