@@ -25,7 +25,7 @@ test('@smoke Friedrich inbox and AI tiles open the right destinations for the ow
       },from:()=>member,rpc:async (name,args)=>{
         if(mode)throw Error('unauthorized account should not reach the queue');
         if(name==='friedrich_team_goal_progress')return {data:{percent:28.1,day:new Intl.DateTimeFormat('sv-SE',{timeZone:'Europe/Vienna'}).format(new Date())}};
-        if(name==='friedrich_team_pilot_feed')return {data:[{id:'00000000-0000-4000-8000-000000000456',kind:'reservation_request',event_at:'2026-12-10T18:00:00Z',details:{guests:4,name:'Testgast Pilot'},status:version===1?'open':'taken',version}]};
+        if(name==='friedrich_team_pilot_feed')return {data:[{id:'00000000-0000-4000-8000-000000000456',kind:'reservation_request',event_at:'2026-12-10T18:00:00Z',details:{guests:4,name:'Testgast Pilot'},status:version===1?'open':'taken',version},{id:'00000000-0000-4000-8000-000000000457',kind:'order',event_at:'2026-12-10T23:15:00Z',details:{orderNumber:'999',positions:[{product:'Testbrötchen',quantity:2}]},status:'ready',version:1}]};
         if(name==='friedrich_team_pilot_change'&&args.p_status==='taken')return {data:++version};
         return {error:true};
       }};
@@ -77,6 +77,12 @@ test('@smoke Friedrich inbox and AI tiles open the right destinations for the ow
   await expect(ownerTab.getByLabel('Team-Passwort')).toHaveCount(0);
   const cockpitNav=ownerTab.getByRole('navigation',{name:'Friedrich AI Bereiche'});
   await expect(cockpitNav.getByRole('button')).toHaveCount(4);
+  await ownerTab.getByRole('button',{name:'Abholkalender',exact:true}).click();
+  await ownerTab.getByLabel('Abholdatum').fill('2026-12-11');
+  await expect(ownerTab.getByText('2 × Testbrötchen',{exact:true})).toBeVisible();
+  await ownerTab.getByRole('button',{name:'Vorheriger Tag'}).click();
+  await expect(ownerTab.getByText('Keine Abholungen an diesem Tag.')).toBeVisible();
+  await ownerTab.getByRole('button',{name:'Zur Übersicht'}).click();
   await cockpitNav.getByRole('button',{name:/Reservierungen/}).click();
   await expect(ownerTab.getByText('Testgast Pilot · 4 Gäste',{exact:true})).toBeVisible();
   await ownerTab.getByRole('button',{name:'Übernommen',exact:true}).click();

@@ -1,5 +1,5 @@
 import {mountTeamDayOverview,todayVienna} from './friedrich-ai/day-overview.mjs?v=20261210-day';
-import {category,mountCockpit} from './friedrich-ai/cockpit.mjs?v=20261210-cockpit';
+import {calendarDay,category,mountCockpit} from './friedrich-ai/cockpit.mjs?v=20261210-pickup';
 const time=new Intl.DateTimeFormat('de-AT',{dateStyle:'short',timeStyle:'short',timeZone:'Europe/Vienna'});
 const labels={open:'Offen',taken:'Übernommen',ready:'Vorbereitet',collected:'Abgeholt',confirmed:'Intern bestätigt',declined:'Intern abgelehnt'};
 const actions=row=>row.woo_attention?[]:row.status==='open'?['taken']:
@@ -17,7 +17,7 @@ export function mountFriedrichTeamPilot({db,host,allowed}){
   const reviewRows=make('ul');review.append(make('h3','Shop-Bestellungen zur Prüfung'),reviewRows);
   section.append(make('p','Bestellungen und Reservierungen · Änderungen gelten nur intern.'),refresh,status,review,grid);
   host.append(section);
-  const cockpit=mountCockpit(grid,review);
+  const cockpit=mountCockpit(grid,review,{pickupCalendar:true});
   const daily=mountTeamDayOverview(section);
   let goal=null, goalDay=null, nextGoalCheck=0, rowsForDay=[];
   let open=false,generation=0,busy=false;
@@ -28,10 +28,11 @@ export function mountFriedrichTeamPilot({db,host,allowed}){
   }
   function draw(rows,n){
     grid.replaceChildren();
-    for(const task of rows){
+    for(const task of [...rows].sort((a,b)=>(Date.parse(a.event_at)||0)-(Date.parse(b.event_at)||0))){
       if(!['order','reservation_request'].includes(task.kind)||typeof task.id!=='string'||!Number.isSafeInteger(task.version))continue;
       const card=make('li'), order=task.kind==='order', when=new Date(task.event_at??'');
       card.dataset.category=category(task);
+      if(order&&!task.woo_attention&&(card.dataset.category==='orders'||task.status==='collected'))card.dataset.pickupDay=calendarDay(task.event_at);
       const number=typeof task.details?.orderNumber==='string' && /^\d{1,12}$/.test(task.details.orderNumber)?' #'+task.details.orderNumber:'';
       card.append(make('h3',order?'Bestellung'+number:'Tischreservierung'),
         make('p',(Number.isFinite(when.getTime())?time.format(when)+' · ':'')+(wooStatus[task.woo_attention]??labels[task.status]??'Bitte prüfen')));
