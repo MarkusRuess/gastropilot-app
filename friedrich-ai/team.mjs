@@ -1,0 +1,82 @@
+const API='https://sjnwfwcpgwsavygewwzb.supabase.co/rest/v1/rpc/';
+const KEY='sb_publishable__tucXG-IQGUhibMqMSUzCw_5RnH_sbQ';
+const STORE='das-friedrich-ai:team-device:v1';
+const isToken=v=>typeof v==='string' && /^[a-f0-9]{64}$/.test(v);
+const id=n=>document.getElementById(n);
+const status=id('teamStatus'), cards=id('teamCards'), board=id('teamBoard');
+const activate=id('activateDevice'), refresh=id('refreshTeam');
+const fragment=new URLSearchParams(location.hash.slice(1));
+let invite=fragment.get('einladung'), token=localStorage.getItem(STORE), busy=false;
+if(location.hash) history.replaceState(null,'',location.pathname);
+if(!isToken(token)) token=null;
+const buttons={taken:'Übernommen',ready:'Vorbereitet',collected:'Abgeholt',confirmed:'Intern bestätigt',declined:'Intern abgelehnt'};
+const labels={open:'Offen',taken:'Übernommen',ready:'Vorbereitet',collected:'Abgeholt',confirmed:'Intern bestätigt',declined:'Intern abgelehnt'};
+const time=new Intl.DateTimeFormat('de-AT',{dateStyle:'short',timeStyle:'short',timeZone:'Europe/Vienna'});
+const actionFor=row=>row.status==='open'?['taken']:
+  row.kind==='order'?(row.status==='taken'?['ready']:row.status==='ready'?['collected']:[]):
+  row.status==='taken'?['confirmed','declined']:[];
+const elem=(n,t)=>Object.assign(document.createElement(n),{textContent:t??''});
+
+async function request(name,body){
+  const res=await fetch(API+name,{method:'POST',credentials:'omit',cache:'no-store',
+    referrerPolicy:'no-referrer',headers:{apikey:KEY,'Content-Type':'application/json'},body:JSON.stringify(body)});
+  if(!res.ok){
+    const error=new Error('request_failed');
+    error.auth=res.status===401||res.status===403;throw error;
+  }
+  return res.json();
+}
+function render(rows){
+  cards.replaceChildren();
+  for(const row of rows){
+    if(!['order','reservation_request'].includes(row.kind))continue;
+    const card=elem('li'), order=row.kind==='order', when=new Date(row.event_at);
+    const number=typeof row.details?.orderNumber==='string' && /^\d{1,12}$/.test(row.details.orderNumber)?' #'+row.details.orderNumber:'';
+    card.append(elem('h2',order?'Bestellung'+number:'Tischreservierung'),
+      elem('p',(Number.isFinite(when.getTime())?time.format(when)+' · ':'')+(labels[row.status]??'Bitte prüfen')));
+    if(order && Array.isArray(row.details?.positions)){
+      const items=elem('ul');
+      for(const p of row.details.positions){
+        if(!p||typeof p.product!=='string'||!Number.isSafeInteger(p.quantity)||p.quantity<=0)continue;
+        items.append(elem('li',p.quantity+' × '+p.product+(p.variant?' · '+p.variant:'')+(p.note?' · '+p.note:'')));
+      }
+      card.append(items);
+    }
+    if(!order&&Number.isSafeInteger(row.details?.guests))card.append(elem('p',row.details.guests+' Gäste'));
+    for(const action of actionFor(row)){
+      const button=elem('button',buttons[action]);button.type='button';
+      button.onclick=()=>void run(async()=>{
+        await request('friedrich_team_change',{p_token:token,p_id:row.id,p_version:row.version,p_status:action});
+        await load();
+      });card.append(button);
+    }
+    cards.append(card);
+  }
+}
+async function load(){
+  const rows=await request('friedrich_team_feed',{p_token:token});
+  if(!Array.isArray(rows))throw new Error('inaccessible');
+  board.hidden=false;render(rows);
+  status.textContent=rows.length?'Aktuelle Aufgaben · Änderungen bleiben intern.':'Keine Einträge vorhanden. Das ist keine Bestätigung, dass der Mailabruf läuft.';
+}
+async function run(fn){
+  if(busy)return;
+  busy=true;refresh.disabled=true;activate.disabled=true;
+  try{await fn();}catch(e){
+    if(e.auth){localStorage.removeItem(STORE);token=null;board.hidden=true;cards.replaceChildren();
+      status.textContent='Der Zugang ist ungültig oder abgelaufen. Bitte um einen neuen Einladungslink.';}
+    else status.textContent='Verbindung oder Änderung fehlgeschlagen. Bitte aktualisieren.';
+  }finally{busy=false;refresh.disabled=false;activate.disabled=false;}
+}
+activate.onclick=()=>void run(async()=>{
+  const data=await request('friedrich_team_activate',{p_invite:invite});
+  if(!isToken(data?.device_token)) throw new Error('invalid');
+  token=data.device_token;localStorage.setItem(STORE,token);
+  invite=null;activate.hidden=true;
+  await load();
+});
+id('leaveTeam').onclick=()=>{localStorage.removeItem(STORE);location.reload();};
+refresh.onclick=()=>void run(load);
+if(isToken(invite)){activate.hidden=false;status.textContent='Persönliche Einladung zum Friedrich-Team. Bitte verwende dein eigenes Handy.';}
+else if(token) void run(load);
+setInterval(()=>{if(token&&!document.hidden)void run(load);},60000);
