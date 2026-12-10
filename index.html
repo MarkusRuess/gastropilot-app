@@ -272,6 +272,7 @@ body.gp-cockpit-active #app .gp-area-hidden{display:none!important}
 .friedrich-team-pilot[hidden]{display:none!important}.friedrich-pilot-tasks{list-style:none;padding:0;display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,255px),1fr));gap:12px}.friedrich-pilot-tasks>li{padding:13px;border:1px solid #d5e7e0;border-radius:10px;background:#f3f9f6;overflow-wrap:anywhere}.friedrich-pilot-tasks h3{margin:0 0 5px}.friedrich-pilot-tasks button{margin:8px 6px 0 0}
 #gpCockpitNav #friedrichOwnerMailTile:not([hidden]){background:#e8f4ff;border-color:#9fc6e5}
 #gpMockupShell #friedrichOwnerMailTile strong,#gpMockupShell #friedrichAiTile strong{font-size:clamp(16px,1.35vw,22px)!important}
+#friedrichOwnerMailHost .friedrich-owner-mail-panel:not([hidden]){background:#fff;border:1px solid #dce5eb;border-radius:13px;padding:14px;margin:0 0 12px}
 #friedrichOwnerMailHost summary{font-weight:750;font-size:clamp(18px,2vw,24px);cursor:pointer}
 #friedrichOwnerMailHost li{padding:.55rem .1rem}
 #friedrichOwnerMailHost .friedrich-mail-rows{padding:0;list-style:none}#friedrichOwnerMailHost .friedrich-mail-rows li{display:grid;gap:.22rem;padding:.7rem .75rem;margin:.5rem 0;background:#f4f8fc;border:1px solid #dce5eb;border-radius:8px;overflow-wrap:anywhere}#friedrichOwnerMailHost .friedrich-mail-rows span{font-size:.92em;color:#3e5261}
@@ -800,7 +801,7 @@ body:has(.judith-theme) #ledgerComparisonSection .ledger-actions,body:has(.judit
 <script src="./business-switch.js"></script><script type="module">
 import {calculatedFriedrichCost} from './friedrich-calculated-cost.mjs?v=20261210';
 import {bonitReceiptAverage} from './bonit-receipt-average.mjs?v=20261210';
-import {mountFriedrichOwnerInbox} from './friedrich-owner-inbox.mjs?v=20261210-presence';
+import {mountFriedrichOwnerInbox} from './friedrich-owner-inbox.mjs?v=20261210-mobile-inbox';
 import {mountFriedrichTeamPilot} from './friedrich-team-pilot.mjs?v=20261210-cockpit';
 import {createClient} from 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/+esm';
 import {loadBankFixedCosts} from './bank-costs-integration.js';
