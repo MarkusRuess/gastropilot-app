@@ -151,4 +151,19 @@ test('@smoke team phone instructions are always visible above registration',asyn
   await expect(field).toBeVisible();
   const [box,name]=await Promise.all([guide.boundingBox(),field.boundingBox()]);
   expect(box.y+box.height).toBeLessThan(name.y);
+
+  await page.route('https://sjnwfwcpgwsavygewwzb.supabase.co/rest/v1/rpc/**',route=>{
+    const cors={'Access-Control-Allow-Origin':fixture,'Access-Control-Allow-Methods':'POST, OPTIONS','Access-Control-Allow-Headers':'apikey, content-type'};
+    if(route.request().method()==='OPTIONS')return route.fulfill({status:204,headers:cors});
+    const rows=[{id:'00000000-0000-4000-8000-000000000457',kind:'order',event_at:'2026-12-11T09:00:00Z',woo_pickup_until:'10:15:00',details:{orderNumber:'999',positions:[{product:'Testbrötchen',quantity:2}]},contact:{name:'Team-Testkontakt',phone:'+43 1234567'},status:'open',version:1}];
+    return route.fulfill({headers:cors,json:route.request().url().endsWith('friedrich_team_feed')?rows:{}});
+  });
+  await page.evaluate(()=>localStorage.setItem('das-friedrich-ai:team-device:v1','a'.repeat(64)));
+  await page.reload();
+  await page.getByRole('button',{name:'Abholkalender',exact:true}).click();
+  await page.getByLabel('Abholdatum').fill('2026-12-11');
+  await expect(page.getByText('Name: Team-Testkontakt')).toBeVisible();
+  await expect(page.getByRole('link',{name:'+43 1234567'})).toHaveAttribute('href','tel:+431234567');
+  await expect(page.getByText(/Abholung:.*10:00/)).toBeVisible();
+  await expect(page.getByText('2 × Testbrötchen',{exact:true})).toBeVisible();
 });

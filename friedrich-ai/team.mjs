@@ -1,5 +1,5 @@
 import {mountTeamDayOverview,todayVienna} from './day-overview.mjs?v=20261210-day';
-import {category,mountCockpit} from './cockpit.mjs?v=20261210-cockpit';
+import {calendarDay,category,mountCockpit} from './cockpit.mjs?v=20261210-month';
 const API='https://sjnwfwcpgwsavygewwzb.supabase.co/rest/v1/rpc/';
 const KEY='sb_publishable__tucXG-IQGUhibMqMSUzCw_5RnH_sbQ';
 const STORE='das-friedrich-ai:team-device:v1';
@@ -7,7 +7,7 @@ const isToken=v=>typeof v==='string' && /^[a-f0-9]{64}$/.test(v);
 const id=n=>document.getElementById(n);
 const status=id('teamStatus'), cards=id('teamCards'), board=id('teamBoard');
 const daily=mountTeamDayOverview(board);
-const cockpit=mountCockpit(cards);
+const cockpit=mountCockpit(cards,null,{pickupCalendar:true});
 let goal=null, goalDay=null, nextGoalCheck=0, rowsForDay=[];
 const activate=id('activateDevice'), refresh=id('refreshTeam'), form=id('groupJoin'), join=id('joinTeam');
 const fragment=new URLSearchParams(location.hash.slice(1));
@@ -38,10 +38,20 @@ function render(rows){
     if(!['order','reservation_request'].includes(row.kind))continue;
     const card=elem('li'), order=row.kind==='order', when=new Date(row.event_at);
     card.dataset.category=category(row);
+    if(order&&!row.woo_attention&&(card.dataset.category==='orders'||row.status==='collected'))card.dataset.pickupDay=calendarDay(row.event_at);
     const number=typeof row.details?.orderNumber==='string' && /^\d{1,12}$/.test(row.details.orderNumber)?' #'+row.details.orderNumber:'';
     card.append(elem('h2',order?'Bestellung'+number:'Tischreservierung'),
-      elem('p',(Number.isFinite(when.getTime())?time.format(when)+' · ':'')+(wooStatus[row.woo_attention]??labels[row.status]??'Bitte prüfen')));
+      elem('p',(Number.isFinite(when.getTime())?(order?'Abholung: ':'')+time.format(when)+' · ':'')+(wooStatus[row.woo_attention]??labels[row.status]??'Bitte prüfen')));
     if(order&&typeof row.woo_pickup_until==='string')card.append(elem('p','Abholfenster bis '+row.woo_pickup_until.slice(0,5)+' Uhr'));
+    const contact=order&&row.contact;
+    if(contact&&typeof contact.name==='string'&&contact.name)card.append(elem('p','Name: '+contact.name));
+    if(contact&&typeof contact.phone==='string'&&/^[+0-9(). /-]+$/.test(contact.phone)){
+      const dial=contact.phone.replace(/[^+\d]/g,'');
+      if(/^\+?\d{5,20}$/.test(dial)){
+        const phone=elem('a',contact.phone);phone.href='tel:'+dial;
+        const line=elem('p','Telefon: ');line.append(phone);card.append(line);
+      }
+    }
     if(order && Array.isArray(row.details?.positions)){
       const items=elem('ul');
       for(const p of row.details.positions){
