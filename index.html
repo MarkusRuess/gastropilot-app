@@ -3389,13 +3389,13 @@ function openArea(name){
  el('gpMockupDetailTitle').textContent=areaNames[name]||name;const charts=el('gpMockupDailyCharts');if(charts)charts.hidden=name!=='daily'&&name!=='all';if(name==='daily'||name==='all')gpRenderCharts();
  if(name==='ledger'||name==='all'){const ledgerSection=el('ledgerComparisonSection');if(ledgerSection&&ledgerSection.parentElement!==body){body.appendChild(ledgerSection);}if(ledgerSection){ledgerSection.classList.remove('gp-area-hidden');ledgerSection.style.setProperty('display','block','important');ledgerSection.hidden=false;}const ledgerDisclosure=el('ledgerComparisonDisclosure');if(ledgerDisclosure)ledgerDisclosure.open=true;const ledgerTable=el('ledgerTablePanel');if(ledgerTable)ledgerTable.open=true;const panel=el('friedrichLedgerAnalysis')?.hidden?el('judithLedgerAnalysis'):el('friedrichLedgerAnalysis');if(panel&&!panel.hidden)panel.open=true;}
  detail.hidden=false;
- window.dispatchEvent(new CustomEvent('gp:friedrich-mail-area',{detail:name==='mail'}));
+ document.defaultView?.dispatchEvent(new document.defaultView.CustomEvent('gp:friedrich-mail-area',{detail:name==='mail'}));
  document.querySelectorAll('#gpCockpitNav [data-gp-area]').forEach(b=>b.setAttribute('aria-current',String(b.dataset.gpArea===name)));
  detail.scrollIntoView({behavior:'smooth',block:'start'});
  if(name==='archive')window.dispatchEvent(new Event('gp:archive-open'));
 }
 window.addEventListener('gp:stock-open',()=>{if(!document.body.classList.contains('gp-judith-design'))openArea('stock');});
-function home(){area=null;window.dispatchEvent(new CustomEvent('gp:friedrich-mail-area',{detail:false}));document.body.classList.remove('gp-article-area-active','gp-shopping-area-active');setDailyCalendarVisibility(false);const d=el('gpMockupDetail');if(d)d.hidden=true;document.querySelectorAll('#gpCockpitNav [data-gp-area]').forEach(b=>b.setAttribute('aria-current','false'));window.scrollTo({top:0,behavior:'smooth'});}
+function home(){area=null;document.defaultView?.dispatchEvent(new document.defaultView.CustomEvent('gp:friedrich-mail-area',{detail:false}));document.body.classList.remove('gp-article-area-active','gp-shopping-area-active');setDailyCalendarVisibility(false);const d=el('gpMockupDetail');if(d)d.hidden=true;document.querySelectorAll('#gpCockpitNav [data-gp-area]').forEach(b=>b.setAttribute('aria-current','false'));window.scrollTo({top:0,behavior:'smooth'});}
 function init(){
  const app=el('app'),switcher=el('businessSwitchCard'),nav=el('gpCockpitNav'),quick=el('gpCockpitQuick'),head=app?.querySelector(':scope > .row'),kpis=el('quickKpis'),summary=el('summary');
  if(!app||!switcher||!nav||!head||!kpis)return;
