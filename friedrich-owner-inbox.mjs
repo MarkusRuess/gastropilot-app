@@ -1,3 +1,5 @@
+import {mountTeamInvites} from './friedrich-team-owner.mjs';
+import {mountTeamIntake} from './friedrich-team-intake-owner.mjs';
 export function mountFriedrichOwnerInbox({db,host,tile,allowed}){
   const doc=host.ownerDocument;
   const make=(tag,value)=>Object.assign(doc.createElement(tag),value?{textContent:value}:{});
@@ -7,13 +9,18 @@ export function mountFriedrichOwnerInbox({db,host,tile,allowed}){
   const status=make('p');status.setAttribute('role','status');
   const list=make('ul');const button=make('button','Posteingang aktualisieren');button.type='button';
   panel.append(summary,intro,button,status,list);section.append(panel);host.append(section);
+  const teamHost=make('div');teamHost.className='friedrich-team-tools';panel.append(teamHost);
+  const teamAllowed=()=>allowed()&&panel.open&&!section.hidden;
+  const invites=mountTeamInvites({db,host:teamHost,allowed:teamAllowed});
+  const intake=mountTeamIntake({db,host:teamHost,allowed:teamAllowed});
+  const syncTeam=()=>{invites.sync();intake.sync();};
   const date=new Intl.DateTimeFormat('de-AT',{dateStyle:'short',timeStyle:'short',timeZone:'Europe/Vienna'});
   let generation=0;
   function clear(){++generation;list.replaceChildren();status.textContent='';button.disabled=false;}
   function sync(){
     if(tile)tile.hidden=!allowed();
-    if(!allowed()){panel.open=false;section.hidden=true;clear();return;}
-    section.hidden=false;
+    if(!allowed()){panel.open=false;section.hidden=true;clear();syncTeam();return;}
+    section.hidden=false;syncTeam();
   }
   async function load(){
     if(!allowed()||!panel.open||section.hidden||button.disabled)return;
@@ -34,7 +41,7 @@ export function mountFriedrichOwnerInbox({db,host,tile,allowed}){
     }catch{if(run===generation&&allowed()&&panel.open)status.textContent='Der Pilot-Posteingang ist aktuell nicht erreichbar. Das Büro-Postfach ist davon getrennt.';}
     finally{if(run===generation)button.disabled=false;}
   }
-  panel.addEventListener('toggle',()=>{if(panel.open)void load();else clear();});
+  panel.addEventListener('toggle',()=>{syncTeam();if(panel.open)void load();else clear();});
   button.addEventListener('click',()=>void load());
   doc.defaultView?.addEventListener('gp:friedrich-mail-area',({detail})=>{
     if(detail===true&&allowed()){panel.open=true;}
