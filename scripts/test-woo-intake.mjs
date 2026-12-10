@@ -29,3 +29,13 @@ test('incomplete and holidays go to review, cancellations do not add a card',asy
   assert.deepEqual(results.map(x=>[x.kind,x.reason]),[['review','Abholung nicht eindeutig'],['review','Feiertags-Abholung telefonisch abstimmen'],['withdraw',undefined]]);
   assert.ok(results.every(x=>!Object.hasOwn(x,'positions')));
 });
+test('private contact is forwarded only after verified ingestion, separately from the team payload',async()=>{
+  let feed=[],contacts=[];
+  const handle=createWooHandler({secret,store:async state=>{feed.push(state);return 'order';},storeContact:async state=>contacts.push(state)});
+  const sample={...order,billing:{first_name:'Test',last_name:'Kontakt',phone:'+43 1234567',email:'keep-out@example.invalid',address_1:'keep-out'}};
+  assert.equal((await handle(make(sample,{bad:true}))).status,401);
+  assert.equal(contacts.length,0);
+  assert.equal((await handle(make(sample))).status,200);
+  assert.equal(JSON.stringify(feed).includes('Kontakt'),false);
+  assert.deepEqual(contacts,[{p_order_id:1234,p_number:'1234',p_source_modified:'2026-12-10T12:15:00Z',p_customer_name:'Test Kontakt',p_customer_phone:'+43 1234567'}]);
+});
