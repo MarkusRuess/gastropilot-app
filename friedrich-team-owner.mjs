@@ -8,11 +8,18 @@ export function mountTeamInvites({db,host,allowed}){
   const list=make('ul');const msg=make('p');msg.setAttribute('role','status');
   const copy=make('button','Link kopieren');copy.type='button';copy.hidden=true;
   const manual=make('input');manual.type='url';manual.readOnly=true;manual.hidden=true;manual.setAttribute('aria-label','Persönlicher Einladungslink');
-  box.append(make('summary','Friedrich AI · Team-Zugänge'),label,issue,refresh,msg,copy,manual,list);
+  const group=make('button','Gemeinsamen Gruppenlink erstellen');group.type='button';
+  const close=make('button','Gruppenanmeldung schließen');close.type='button';
+  const groupText=make('textarea');groupText.readOnly=true;groupText.hidden=true;groupText.rows=5;
+  groupText.setAttribute('aria-label','Link und Anmeldedaten für die Gruppe');
+  const groupCopy=make('button','Gruppennachricht kopieren');groupCopy.type='button';groupCopy.hidden=true;
+  const activity=make('ul');
+  box.append(make('summary','Friedrich AI · Team-Zugänge'),group,close,groupText,groupCopy,
+    label,issue,refresh,msg,copy,manual,list,make('h4','Letzte Änderungen'),activity);
   host.append(box);
   let gen=0;
   const active=n=>n===gen&&allowed()&&box.open;
-  const clear=()=>{manual.value='';manual.hidden=true;copy.hidden=true;};
+  const clear=()=>{manual.value='';manual.hidden=true;copy.hidden=true;groupText.value='';groupText.hidden=true;groupCopy.hidden=true;};
   async function load(n){
     const res=await db.rpc('friedrich_team_devices');
     if(!active(n))return;
@@ -35,12 +42,21 @@ export function mountTeamInvites({db,host,allowed}){
       }
       list.append(entry);
     }
+    const history=await db.rpc('friedrich_team_activity');
+    if(!active(n))return;
+    activity.replaceChildren();
+    const statusNames={taken:'übernommen',ready:'vorbereitet',collected:'abgeholt',confirmed:'intern bestätigt',declined:'intern abgelehnt'};
+    if(!history.error&&Array.isArray(history.data))for(const row of history.data){
+      const t=new Date(row.recorded_at);
+      const time=Number.isFinite(t.getTime())?new Intl.DateTimeFormat('de-AT',{dateStyle:'short',timeStyle:'short',timeZone:'Europe/Vienna'}).format(t):'';
+      activity.append(make('li',time+' · '+row.employee_name+' · '+(row.kind==='order'?'Bestellung':'Reservierung')+' '+(statusNames[row.status]??row.status)));
+    }
   }
   async function guarded(fn){
     if(!active(gen))return;
-    const n=gen; issue.disabled=true;refresh.disabled=true;
+    const n=gen; issue.disabled=true;refresh.disabled=true;group.disabled=true;close.disabled=true;
     try{await fn(n);}catch{if(active(n))msg.textContent='Team-Zugänge sind noch nicht verfügbar.';}
-    finally{if(active(n)){issue.disabled=false;refresh.disabled=false;}}
+    finally{if(active(n)){issue.disabled=false;refresh.disabled=false;group.disabled=false;close.disabled=false;}}
   }
   issue.onclick=()=>void guarded(async n=>{
     clear(); const value=field.value.trim();
@@ -59,10 +75,33 @@ export function mountTeamInvites({db,host,allowed}){
     try{await doc.defaultView.navigator.clipboard.writeText(manual.value);msg.textContent='Persönlichen Link kopiert. Bitte nur diesem Mitarbeiter schicken.';}
     catch{manual.focus();manual.select();}
   };
+  group.onclick=()=>void guarded(async n=>{
+    if(!doc.defaultView.confirm('Eine neue Gruppenanmeldung erstellen? Das vorige Team-Passwort wird ungültig. Bereits angemeldete Handys bleiben angemeldet.'))return;
+    clear();const r=await db.rpc('friedrich_team_group_open',{p_slots:30});
+    if(!active(n))return;
+    if(r.error||!(/^[a-f0-9]{24}$/.test(r.data?.password??'')))throw Error('enrollment unavailable');
+    const url=new URL('./friedrich-ai/',doc.location.href);
+    groupText.value=['Friedrich AI für unser Team: '+url.href,
+      'Benutzername: '+r.data.username,'Team-Passwort: '+r.data.password,
+      'Bitte im Browser öffnen und zuerst als Symbol zum Startbildschirm hinzufügen. Dann einmal mit deinem eigenen Namen anmelden. Passwort nicht weitergeben.'].join('\n');
+    groupText.hidden=false;groupCopy.hidden=false;
+    msg.textContent='Gemeinsame Anmeldung: 72 Stunden gültig. Bereits angemeldete Geräte bleiben aktiv.';
+  });
+  groupCopy.onclick=async()=>{
+    if(!active(gen)||!groupText.value)return;
+    try{await doc.defaultView.navigator.clipboard.writeText(groupText.value);msg.textContent='Gruppennachricht kopiert. Bitte nur mit dem Friedrich-Team teilen.';}
+    catch{groupText.focus();groupText.select();}
+  };
+  close.onclick=()=>void guarded(async n=>{
+    if(!doc.defaultView.confirm('Neue Gruppenanmeldungen sperren? Bereits angemeldete Geräte bleiben aktiv.'))return;
+    const r=await db.rpc('friedrich_team_group_close');if(!active(n))return;
+    if(r.error||!r.data)throw Error('close not confirmed');
+    clear();msg.textContent='Gruppenanmeldung geschlossen.';
+  });
   refresh.onclick=()=>void guarded(load);
-  box.addEventListener('toggle',()=>{if(box.open&&allowed())void guarded(load);else{++gen;clear();list.replaceChildren();issue.disabled=false;refresh.disabled=false;}});
+  box.addEventListener('toggle',()=>{if(box.open&&allowed())void guarded(load);else{++gen;clear();list.replaceChildren();activity.replaceChildren();issue.disabled=false;refresh.disabled=false;group.disabled=false;close.disabled=false;}});
   function sync(){
-    if(!allowed()){++gen;box.open=false;clear();field.value='';msg.textContent='';list.replaceChildren();issue.disabled=false;refresh.disabled=false;}
+    if(!allowed()){++gen;box.open=false;clear();field.value='';msg.textContent='';list.replaceChildren();activity.replaceChildren();issue.disabled=false;refresh.disabled=false;group.disabled=false;close.disabled=false;}
     box.hidden=!allowed();
   }
   sync();
