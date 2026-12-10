@@ -1,0 +1,20 @@
+<!doctype html>
+<html lang="de-AT">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex,nofollow">
+<meta name="referrer" content="no-referrer">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; connect-src https://sjnwfwcpgwsavygewwzb.supabase.co; base-uri 'none'; form-action 'none'">
+<title>Friedrich AI · Team</title>
+<link rel="stylesheet" href="./team.css">
+<main>
+<header><p>Das Friedrich</p><h1>Bestellungen &amp; Reservierungen</h1></header>
+<p id="teamStatus" role="status">Bitte öffne deinen persönlichen Einladungslink.</p>
+<button id="activateDevice" hidden type="button">Dieses Handy freischalten</button>
+<section id="teamBoard" hidden aria-label="Team-Aufgaben">
+<nav><button id="refreshTeam" type="button">Aktualisieren</button><button id="leaveTeam" type="button">Auf diesem Gerät abmelden</button></nav>
+<ul id="teamCards"></ul>
+</section>
+</main>
+<script type="module" src="./team.mjs"></script>
+</html>
