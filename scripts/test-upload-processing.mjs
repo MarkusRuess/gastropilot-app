@@ -2,6 +2,8 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { runInNewContext } from 'node:vm';
+import { isHobexPdfName } from '../friedrich-hobex-invoice.mjs';
+import './test-friedrich-hobex-invoice.mjs';
 
 const html = readFileSync(new URL('../index.html', import.meta.url), 'utf8');
 const source = html.slice(html.indexOf('const uploadArchiveDirty='), html.indexOf('function review(doc'));
@@ -22,7 +24,7 @@ function fixture(business, options = {}) {
       if (!nodes.has(id)) nodes.set(id, {textContent: '', replaceChildren() {}, append() {}});
       return nodes.get(id);
     },
-    drawQueue() {}, friedrichBankOwner:()=>!options.notOwner,
+    drawQueue() {}, isHobexPdfName, friedrichBankOwner:()=>!options.notOwner,
     previewFriedrichBank:async file=>bankFiles.push(file.name), payrollFileKind() {}, withTimeout: async promise => promise,
     secureOriginal: async file => {
       if (file.name === options.failOriginal) throw Error('Upload fehlgeschlagen');

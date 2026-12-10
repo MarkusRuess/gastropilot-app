@@ -101,3 +101,28 @@ test('switches businesses after a successful upload while receipts are still loa
   const uploads = await page.evaluate(() => window.uploadFixture.saved);
   expect(uploads.map(upload => upload.name)).toEqual(['erfolg-judith.png']);
 });
+
+test('Friedrich Hobex drop is read-only, repeat safe, and not visible in Judith', async ({page}) => {
+  await expect(page.locator('#friedrichHobex')).toBeHidden();
+  await switchBusiness(page, 'Das Friedrich');
+  await expect(page.locator('#friedrichHobex')).toBeVisible();
+  await page.route('https://cdnjs.cloudflare.com/ajax/libs/pdf.js/4.10.38/pdf.min.mjs', route => route.fulfill({
+    contentType:'text/javascript', headers:{'Access-Control-Allow-Origin':'*'}, body:`
+    export const GlobalWorkerOptions={};
+    const lines=['Brot & Wasser RA GmbH','Datum: 28.02.2026','Rechnung Nr. DIS2526-999 999','Verarbeitungszeitraum','Disagio Rechnungsbetrag','Total EUR 50,00 10,00 60,00','Gesamt EUR 50,00 10,00 60,00'];
+    export function getDocument(){return {promise:Promise.resolve({numPages:1,getPage:async()=>({getTextContent:async()=>({items:lines.map((str,i)=>({str,transform:[1,0,0,1,1,100-i]}))})})}),destroy:async()=>{}}}
+    `
+  }));
+  const file={name:'Rechnung_DIS2526-999 999.pdf',mimeType:'application/pdf',buffer:Buffer.from('%PDF-1.7 fixture')};
+  for(let i=0;i<2;i++){
+    await page.locator('#fileInput').setInputFiles(file);
+    await page.locator('#confirmUpload').click();
+    await expect(page.locator('#friedrichHobexResult')).toContainText(/Brutto 60,00/);
+    await expect(page.locator('#uploadStatus')).toContainText('1 Hobex-Beleg(e) nur gelesen.');
+    await expect(page.locator('#confirmUpload')).toBeDisabled();
+  }
+  expect(await page.evaluate(()=>window.uploadFixture.saved)).toEqual([]);
+  await switchBusiness(page, 'Judith und die Torten');
+  await expect(page.locator('#friedrichHobex')).toBeHidden();
+  await expect(page.locator('#friedrichHobexResult')).toBeEmpty();
+});
