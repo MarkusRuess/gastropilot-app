@@ -1,4 +1,5 @@
 import {mountTeamDayOverview,todayVienna} from './day-overview.mjs?v=20261210-day';
+import {category,mountCockpit} from './cockpit.mjs?v=20261210-cockpit';
 const API='https://sjnwfwcpgwsavygewwzb.supabase.co/rest/v1/rpc/';
 const KEY='sb_publishable__tucXG-IQGUhibMqMSUzCw_5RnH_sbQ';
 const STORE='das-friedrich-ai:team-device:v1';
@@ -6,6 +7,7 @@ const isToken=v=>typeof v==='string' && /^[a-f0-9]{64}$/.test(v);
 const id=n=>document.getElementById(n);
 const status=id('teamStatus'), cards=id('teamCards'), board=id('teamBoard');
 const daily=mountTeamDayOverview(board);
+const cockpit=mountCockpit(cards);
 let goal=null, goalDay=null, nextGoalCheck=0, rowsForDay=[];
 const activate=id('activateDevice'), refresh=id('refreshTeam'), form=id('groupJoin'), join=id('joinTeam');
 const fragment=new URLSearchParams(location.hash.slice(1));
@@ -35,6 +37,7 @@ function render(rows){
   for(const row of rows){
     if(!['order','reservation_request'].includes(row.kind))continue;
     const card=elem('li'), order=row.kind==='order', when=new Date(row.event_at);
+    card.dataset.category=category(row);
     const number=typeof row.details?.orderNumber==='string' && /^\d{1,12}$/.test(row.details.orderNumber)?' #'+row.details.orderNumber:'';
     card.append(elem('h2',order?'Bestellung'+number:'Tischreservierung'),
       elem('p',(Number.isFinite(when.getTime())?time.format(when)+' · ':'')+(wooStatus[row.woo_attention]??labels[row.status]??'Bitte prüfen')));
@@ -57,6 +60,7 @@ function render(rows){
     }
     cards.append(card);
   }
+  cockpit.sync();
 }
 async function load(){
   const rows=await request('friedrich_team_feed',{p_token:token});
@@ -77,7 +81,7 @@ async function run(fn){
   if(busy)return;
   busy=true;refresh.disabled=true;activate.disabled=true;join.disabled=true;
   try{await fn();}catch(e){
-    if(e.auth){localStorage.removeItem(STORE);token=null;board.hidden=true;cards.replaceChildren(); daily.clear();goal=null;goalDay=null;nextGoalCheck=0;
+    if(e.auth){localStorage.removeItem(STORE);token=null;board.hidden=true;cards.replaceChildren();cockpit.reset();daily.clear();goal=null;goalDay=null;nextGoalCheck=0;
       form.hidden=false;status.textContent='Anmeldung abgelehnt. Bitte Team-Passwort prüfen oder bei Markus nachfragen.';}
     else status.textContent='Verbindung oder Änderung fehlgeschlagen. Bitte aktualisieren.';
   }finally{busy=false;refresh.disabled=false;activate.disabled=false;join.disabled=false;}
