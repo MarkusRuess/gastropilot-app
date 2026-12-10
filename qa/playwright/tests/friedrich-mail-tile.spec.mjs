@@ -2,7 +2,7 @@ import { expect,test } from '@playwright/test';
 import { readFile } from 'node:fs/promises';
 const root=new URL('../../../',import.meta.url);
 const fixture='http://friedrich-mail.test';
-const files=new Set(['friedrich-stock.js','friedrich-stock-engine.mjs','friedrich-stock-costs.mjs','friedrich-owner-inbox.mjs','friedrich-team-owner.mjs','friedrich-team-intake-owner.mjs','friedrich-team-pilot.mjs']);
+const files=new Set(['friedrich-stock.js','friedrich-stock-engine.mjs','friedrich-stock-costs.mjs','friedrich-owner-inbox.mjs','friedrich-team-owner.mjs','friedrich-team-intake-owner.mjs','friedrich-team-pilot.mjs','friedrich-ai/day-overview.mjs']);
 test('@smoke Friedrich inbox and AI tiles open the right destinations for the owner',async({page,context})=>{
   const app=await readFile(new URL('index.html',root),'utf8');
   const nav=app.match(/<nav id="gpCockpitNav"[^>]*>[^]*?<\/nav>/)?.[0];
@@ -24,6 +24,7 @@ test('@smoke Friedrich inbox and AI tiles open the right destinations for the ow
         onAuthStateChange(fn){window.addEventListener('qa:logout',()=>fn('SIGNED_OUT',null));}
       },from:()=>member,rpc:async (name,args)=>{
         if(mode)throw Error('unauthorized account should not reach the queue');
+        if(name==='friedrich_team_goal_progress')return {data:{percent:28.1,day:new Intl.DateTimeFormat('sv-SE',{timeZone:'Europe/Vienna'}).format(new Date())}};
         if(name==='friedrich_team_pilot_feed')return {data:[{id:'00000000-0000-4000-8000-000000000456',kind:'reservation_request',event_at:'2026-12-10T18:00:00Z',details:{guests:4,name:'Testgast Pilot'},status:version===1?'open':'taken',version}]};
         if(name==='friedrich_team_pilot_change'&&args.p_status==='taken')return {data:++version};
         return {error:true};
@@ -70,12 +71,16 @@ test('@smoke Friedrich inbox and AI tiles open the right destinations for the ow
   await expect(ownerTab).toHaveTitle('Friedrich AI · Verwaltung');
   await expect(ownerTab.getByRole('heading',{name:'Friedrich AI',exact:true})).toBeVisible();
   await expect(ownerTab.getByText('Mit deiner Pilot-Anmeldung geöffnet.')).toBeVisible();
+  const day=ownerTab.getByRole('region',{name:'Überblick für heute'});
+  await expect(day.getByText('28,1 %',{exact:true})).toBeVisible();
+  await expect(day.getByText(/Monatsende|Letzter Tag des Monats/)).toBeVisible();
   await expect(ownerTab.getByLabel('Team-Passwort')).toHaveCount(0);
   await expect(ownerTab.getByText('Testgast Pilot · 4 Gäste',{exact:true})).toBeVisible();
   await ownerTab.getByRole('button',{name:'Übernommen',exact:true}).click();
   await expect(ownerTab.getByText(/Status gespeichert/)).toBeVisible();
   await expect(page).toHaveURL(fixture+'/fixture');
   await ownerTab.evaluate(()=>window.dispatchEvent(new Event('qa:logout')));
+  await expect(day).toBeHidden();
   await expect(ownerTab.getByText('Testgast Pilot · 4 Gäste',{exact:true})).toHaveCount(0);
   for(const [mode,notice] of [['other',/keinen Verwaltungszugriff/],['signed-out',/Bitte melde dich zuerst/]]){
     await ownerTab.goto(new URL(url+'?qa='+mode,page.url()).href);
@@ -113,7 +118,7 @@ test('@smoke Friedrich inbox and AI tiles open the right destinations for the ow
 test('@smoke team phone instructions are always visible above registration',async({page})=>{
   await page.route(fixture+'/**',async route=>{
     const f=new URL(route.request().url()).pathname.slice(1);
-    const formats={'friedrich-ai/':'text/html','friedrich-ai/team.css':'text/css','friedrich-ai/team.mjs':'text/javascript'};
+    const formats={'friedrich-ai/':'text/html','friedrich-ai/team.css':'text/css','friedrich-ai/team.mjs':'text/javascript','friedrich-ai/day-overview.mjs':'text/javascript'};
     if(!Object.hasOwn(formats,f))return route.abort();
     return route.fulfill({contentType:formats[f],body:await readFile(new URL(f==='friedrich-ai/'?f+'index.html':f,root),'utf8')});
   });
