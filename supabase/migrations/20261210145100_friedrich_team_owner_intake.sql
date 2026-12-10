@@ -1,12 +1,18 @@
 alter table friedrich_team_private.tasks
-  drop constraint tasks_check1,
-  add constraint friedrich_team_task_details check (
-    (kind='order' and jsonb_typeof(details->'positions')='array'
-      and jsonb_array_length(details->'positions') between 1 and 100
-      and details ? 'orderNumber' and (details - array['positions','orderNumber'])='{}'::jsonb)
-    or (kind='reservation_request' and jsonb_typeof(details->'guests')='number'
-      and (details - array['guests','name'])='{}'::jsonb)
-  );
+  add column reservation_name text
+  check (reservation_name is null or (kind='reservation_request' and length(reservation_name) between 2 and 80));
+create or replace function public.friedrich_team_feed(p_token text)
+returns jsonb language plpgsql security definer set search_path='' as $$
+begin
+  if friedrich_team_private.auth_device(p_token) is null then raise insufficient_privilege; end if;
+  return coalesce((select jsonb_agg(to_jsonb(t)) from
+    (select id,kind,event_at,details || case when reservation_name is not null
+     then jsonb_build_object('name',reservation_name) else '{}'::jsonb end as details,status,version
+     from friedrich_team_private.tasks
+     where event_at>=now()-interval '7 days' and event_at<=now()+interval '180 days'
+     order by event_at,id limit 100) t),'[]'::jsonb);
+end $$;
+
 -- Only the Friedrich owner can release a manually verified card. The staff
 -- endpoint never receives order values, email content, or financial data.
 create function public.friedrich_team_owner_add(p_kind text,p_ref text,p_day date,p_time time,p_details jsonb)
@@ -16,6 +22,7 @@ declare
   v_at timestamptz;
   v_item jsonb;
   v_id uuid;
+  v_name text;
 begin
   if not friedrich_team_private.is_owner() then raise insufficient_privilege; end if;
   if p_day is null or p_time is null or p_time >= time '24:00' or
@@ -52,10 +59,12 @@ begin
       raise exception 'Personenzahl fehlt' using errcode='22023'; end if;
     if (p_details->>'guests')::integer>150 then
       raise exception 'Ungültige Personenzahl' using errcode='22023'; end if;
-    v_ref:=encode(sha256(convert_to(jsonb_build_array(extract(epoch from v_at),lower(btrim(p_details->>'name')))::text,'UTF8')),'hex');
+    v_name:=btrim(p_details->>'name');
+    v_ref:=encode(sha256(convert_to(jsonb_build_array(extract(epoch from v_at),lower(v_name))::text,'UTF8')),'hex');
+    p_details:=p_details-'name';
   end if;
-  insert into friedrich_team_private.tasks(external_key,kind,event_at,details)
-    values (p_kind||':'||v_ref,p_kind,v_at,p_details)
+  insert into friedrich_team_private.tasks(external_key,kind,event_at,details,reservation_name)
+    values (p_kind||':'||v_ref,p_kind,v_at,p_details,v_name)
     on conflict(external_key) do nothing returning id into v_id;
   return case when v_id is null then 'duplicate' else 'added' end;
 end $$;
