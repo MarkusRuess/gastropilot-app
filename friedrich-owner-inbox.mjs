@@ -7,7 +7,7 @@ export function mountFriedrichOwnerInbox({db,host,tile,allowed}){
   const panel=make('details'), summary=make('summary','✉ Posteingang – Das Friedrich');
   const intro=make('p','Eigener Pilot-Eingang: pilot-eingang@dasfriedrich.at. Nur lesend, keine Weiterleitung vom Büro-Postfach.');
   const status=make('p');status.setAttribute('role','status');
-  const list=make('ul');const button=make('button','Posteingang aktualisieren');button.type='button';
+  const list=make('ul');list.className='friedrich-mail-rows';const button=make('button','Posteingang aktualisieren');button.type='button';
   panel.append(summary,intro,button,status,list);section.append(panel);host.append(section);
   const teamHost=make('div');teamHost.className='friedrich-team-tools';panel.append(teamHost);
   const teamAllowed=()=>allowed()&&panel.open&&!section.hidden;
@@ -33,9 +33,17 @@ export function mountFriedrichOwnerInbox({db,host,tile,allowed}){
       for(const row of answer.data.rows.slice(0,12)){
         if(typeof row.subject!=='string') continue;
         const t=new Date(row.receivedAt??'');
-        list.append(make('li',(Number.isFinite(t.getTime())?date.format(t)+' · ':'')+row.subject.slice(0,200)));
+        const item=make('li');
+        const title=make('strong',row.subject.slice(0,200));
+        const address=typeof row.sender?.address==='string'?row.sender.address.slice(0,254):'';
+        const label=typeof row.sender?.name==='string'?row.sender.name.slice(0,120):'';
+        const sender=make('span','Von: '+(address?(label?label+' <'+address+'>':address):'Nicht verfügbar'));
+        const timeLabel=make('span','Eingang: '+(Number.isFinite(t.getTime())?date.format(t):'Nicht verfügbar'));
+        item.append(title,sender);
+        if(typeof row.replyTo==='string'&&row.replyTo)item.append(make('span','Antwortadresse: '+row.replyTo.slice(0,254)));
+        item.append(timeLabel);list.append(item);
       }
-      status.textContent=list.childElementCount?list.childElementCount+' aktuelle Betreffzeilen angezeigt.':
+      status.textContent=list.childElementCount?list.childElementCount+(list.childElementCount===1?' aktuelle E-Mail':' aktuelle E-Mails'):
         answer.data.count===0?'Das separate Pilot-Postfach ist leer.':
           'Das Postfach ist erreichbar. Es gibt keine Betreffzeilen im letzten geprüften Bereich.';
     }catch{if(run===generation&&allowed()&&panel.open)status.textContent='Der Pilot-Posteingang ist aktuell nicht erreichbar. Das Büro-Postfach ist davon getrennt.';}

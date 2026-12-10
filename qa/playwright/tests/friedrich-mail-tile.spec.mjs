@@ -24,7 +24,7 @@ test('@smoke Friedrich inbox tile sits beside inventory, opens immediately, and 
        import {mountFriedrichOwnerInbox} from '/friedrich-owner-inbox.mjs';
        let isOwner=true;
        const db={rpc:async(name,data)=>{if(name==='friedrich_team_owner_add'){await window.recordTeamAdd(data);return {data:'added'};}return {data:[]};},functions:{invoke:async()=>{await window.countInboxRead();return {data:{source:'pilot-eingang@dasfriedrich.at',
-         count:1,rows:[{subject:'Synthetische Friedrich-Testmail'}]}};}}};
+         count:1,rows:[{subject:'Synthetische Friedrich-Testmail',receivedAt:'2026-12-10T14:00:00Z',sender:{name:'Testkunde',address:'test@example.invalid'},replyTo:'antwort@example.invalid'}]}};}}};
        const tile=document.getElementById('friedrichOwnerMailTile');
        const inbox=mountFriedrichOwnerInbox({db,host:document.getElementById('mail-host'),tile,allowed:()=>isOwner});
        tile.onclick=()=>window.dispatchEvent(new CustomEvent('gp:friedrich-mail-area',{detail:true}));
@@ -40,6 +40,10 @@ test('@smoke Friedrich inbox tile sits beside inventory, opens immediately, and 
   await tile.click();
   await expect(page.getByText('Synthetische Friedrich-Testmail')).toBeVisible();
   expect(reads).toBe(1);
+  await expect(page.getByText('Von: Testkunde <test@example.invalid>',{exact:true})).toBeVisible();
+  await expect(page.getByText('Antwortadresse: antwort@example.invalid',{exact:true})).toBeVisible();
+  await expect(page.getByText(/Eingang:.*15:00/)).toBeVisible();
+
   await page.getByText('Bestellung oder Reservierung ans Team',{exact:true}).click();
   await page.getByLabel('Datum',{exact:true}).fill('2026-12-10');
   await page.getByLabel('Uhrzeit (Wien)').fill('15:00');
@@ -53,4 +57,5 @@ test('@smoke Friedrich inbox tile sits beside inventory, opens immediately, and 
   await expect(tile).toBeHidden();
   await expect(page.getByText('Bestellung oder Reservierung ans Team',{exact:true})).toBeHidden();
   await expect(page.getByText('Synthetische Friedrich-Testmail')).toHaveCount(0);
+  await expect(page.getByText(/test@example.invalid/)).toHaveCount(0);
 });

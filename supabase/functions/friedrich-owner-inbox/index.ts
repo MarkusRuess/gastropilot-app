@@ -1,4 +1,4 @@
-import {decodeSubject,ownerInboxHandler,prepareRecentUids} from "./core.mjs";
+import {decodeAddressHeaders,decodeSubject,ownerInboxHandler,prepareRecentUids} from "./core.mjs";
 
 const host="ws29.inname.net", mailbox="pilot-eingang@dasfriedrich.at";
 const encoder=new TextEncoder(), decoder=new TextDecoder();
@@ -56,11 +56,11 @@ async function readInbox(){
     const uids=prepareRecentUids(search.lines,next);
     const rows=[];
     for(const [i,uid] of uids.entries()){
-      const msg=await cmd("R"+i,"UID FETCH "+uid+" (UID INTERNALDATE BODY.PEEK[HEADER.FIELDS (SUBJECT)])");
+      const msg=await cmd("R"+i,"UID FETCH "+uid+" (UID INTERNALDATE BODY.PEEK[HEADER.FIELDS (FROM REPLY-TO SUBJECT)])");
       const date=msg.lines.map(x=>/\bINTERNALDATE "([^"]+)"./i.exec(x+" ")?.[1]).find(Boolean);
       const time=Date.parse(date??"");
       if(msg.literals.length!==1)continue;
-      rows.push({uid,receivedAt:Number.isFinite(time)?new Date(time).toISOString():null,subject:decodeSubject(msg.literals[0])});
+      rows.push({uid,receivedAt:Number.isFinite(time)?new Date(time).toISOString():null,subject:decodeSubject(msg.literals[0]),...decodeAddressHeaders(msg.literals[0])});
     }
     return {count,rows};
   })();
