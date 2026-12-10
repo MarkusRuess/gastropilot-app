@@ -15,9 +15,10 @@ if(!isToken(token)) token=null;
 const buttons={taken:'Übernommen',ready:'Vorbereitet',collected:'Abgeholt',confirmed:'Intern bestätigt',declined:'Intern abgelehnt'};
 const labels={open:'Offen',taken:'Übernommen',ready:'Vorbereitet',collected:'Abgeholt',confirmed:'Intern bestätigt',declined:'Intern abgelehnt'};
 const time=new Intl.DateTimeFormat('de-AT',{dateStyle:'short',timeStyle:'short',timeZone:'Europe/Vienna'});
-const actionFor=row=>row.status==='open'?['taken']:
+const actionFor=row=>row.woo_attention?[]:row.status==='open'?['taken']:
   row.kind==='order'?(row.status==='taken'?['ready']:row.status==='ready'?['collected']:[]):
   row.status==='taken'?['confirmed','declined']:[];
+const wooStatus={review:'Shop-Änderung · bitte prüfen, nicht vorbereiten',withdrawn:'Im Shop storniert · nicht vorbereiten',closed:'Im Shop abgeschlossen'};
 const elem=(n,t)=>Object.assign(document.createElement(n),{textContent:t??''});
 
 async function request(name,body){
@@ -36,7 +37,8 @@ function render(rows){
     const card=elem('li'), order=row.kind==='order', when=new Date(row.event_at);
     const number=typeof row.details?.orderNumber==='string' && /^\d{1,12}$/.test(row.details.orderNumber)?' #'+row.details.orderNumber:'';
     card.append(elem('h2',order?'Bestellung'+number:'Tischreservierung'),
-      elem('p',(Number.isFinite(when.getTime())?time.format(when)+' · ':'')+(labels[row.status]??'Bitte prüfen')));
+      elem('p',(Number.isFinite(when.getTime())?time.format(when)+' · ':'')+(wooStatus[row.woo_attention]??labels[row.status]??'Bitte prüfen')));
+    if(order&&typeof row.woo_pickup_until==='string')card.append(elem('p','Abholfenster bis '+row.woo_pickup_until.slice(0,5)+' Uhr'));
     if(order && Array.isArray(row.details?.positions)){
       const items=elem('ul');
       for(const p of row.details.positions){
@@ -60,7 +62,7 @@ async function load(){
   const rows=await request('friedrich_team_feed',{p_token:token});
   if(!Array.isArray(rows))throw new Error('inaccessible');
   board.hidden=false;render(rows);
-  rowsForDay=rows;daily.update(rows,goal);
+  rowsForDay=rows.filter(row=>!row.woo_attention);daily.update(rowsForDay,goal);
   const day=todayVienna(), activeToken=token, now=Date.now();
   if(goalDay!==day || now>=nextGoalCheck){
     if(goalDay!==day){goal=null;goalDay=day;}

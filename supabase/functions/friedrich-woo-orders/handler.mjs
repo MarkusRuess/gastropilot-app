@@ -1,0 +1,56 @@
+import {planAuthenticatedWooOrder} from './order.mjs';
+const domain='https://dasfriedrich.at';
+const MAX=512*1024;
+const isoUtc=s=>typeof s==='string' && /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}Z?$/.test(s)?(s.endsWith('Z')?s:s+'Z'):null;
+const textEncoder=new TextEncoder();
+const json=(status,body)=>Response.json(body,{status,headers:{'Cache-Control':'no-store'}});
+export function createWooHandler({secret,store}) {
+  return async request=>{
+    if(request.method!=='POST')return json(405,{error:'method'});
+    if(typeof secret!=='string'||!/^\S{32,128}$/.test(secret))return json(503,{error:'not_configured'});
+    // Woo tests that the delivery URL exists when a webhook is enabled.
+    // Its unsigned form ping cannot reach the order store.
+    if(request.headers.get('content-type')?.split(';')[0]==='application/x-www-form-urlencoded'
+       && !request.headers.has('x-wc-webhook-signature'))return new Response(null,{status:204});
+    const source=request.headers.get('x-wc-webhook-source')??'';
+    const topic=request.headers.get('x-wc-webhook-topic');
+    const signed=request.headers.get('x-wc-webhook-signature')??'';
+    if(source.replace(/\/$/,'')!==domain||!['order.created','order.updated'].includes(topic)
+       ||!(/^[a-z0-9+/]{43}=$/i.test(signed)))return json(401,{error:'unauthorized'});
+    const length=Number(request.headers.get('content-length')??0);
+    if(length>MAX)return json(413,{error:'size'});
+    let body;
+    try{
+      const reader=request.body?.getReader();
+      if(!reader)return json(400,{error:'body'});
+      const parts=[];let total=0;
+      for(;;){const {done,value}=await reader.read();if(done)break;total+=value.length;
+        if(total>MAX){await reader.cancel();return json(413,{error:'size'});}
+        parts.push(value);
+      }
+      body=new Uint8Array(total);let offset=0;
+      for(const value of parts){body.set(value,offset);offset+=value.length;}
+      const key=await crypto.subtle.importKey('raw',textEncoder.encode(secret),{name:'HMAC',hash:'SHA-256'},false,['verify']);
+      if(!(await crypto.subtle.verify('HMAC',key,Uint8Array.from(atob(signed),c=>c.charCodeAt(0)),body)))
+        return json(401,{error:'unauthorized'});
+    }catch{return json(400,{error:'body'});}
+    let order;
+    try{order=JSON.parse(new TextDecoder('utf-8',{fatal:true}).decode(body));}catch{return json(400,{error:'json'});}
+    if(!Number.isSafeInteger(order?.id)||order.id<1)return json(422,{error:'order_id'});
+    const modified=isoUtc(order.date_modified_gmt??order.date_created_gmt);
+    if(!modified)return json(422,{error:'order_timestamp'});
+    if(modified&&!Number.isFinite(Date.parse(modified)))return json(422,{error:'order_timestamp'});
+    const operation=planAuthenticatedWooOrder(order);
+    let kind=operation.action;
+    if(order.status==='completed')kind='complete';
+    const rawNumber=String(order.number??'');
+    const number=/^\d{1,12}$/.test(rawNumber)?rawNumber:null;
+    try{
+      const result=await store({order_id:order.id,number,modified,kind,
+        ...(kind==='order'?{day:operation.pickup.day,start:operation.pickup.start,end:operation.pickup.end,positions:operation.details.positions}:{}),
+        ...(kind==='review'?{reason:operation.reason}:{}),
+      });
+      return json(200,{outcome:result});
+    }catch{return json(503,{error:'not_saved'});}
+  };
+}
