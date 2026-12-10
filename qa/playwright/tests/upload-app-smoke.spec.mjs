@@ -117,7 +117,7 @@ test('Friedrich Hobex drop is read-only, repeat safe, and not visible in Judith'
   for(let i=0;i<2;i++){
     await page.locator('#fileInput').setInputFiles(file);
     await page.locator('#confirmUpload').click();
-    await expect(page.locator('#friedrichHobexResult')).toContainText(/Brutto 60,00/);
+    await expect(page.locator('#friedrichHobexResult')).toContainText(/Brutto\s+€\s*60,00/);
     await expect(page.locator('#uploadStatus')).toContainText('1 Hobex-Beleg(e) nur gelesen.');
     await expect(page.locator('#confirmUpload')).toBeDisabled();
   }
