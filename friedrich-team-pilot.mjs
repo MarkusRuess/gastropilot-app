@@ -1,5 +1,5 @@
 import {mountTeamDayOverview,todayVienna} from './friedrich-ai/day-overview.mjs?v=20261210-day';
-import {calendarDay,category,mountCockpit} from './friedrich-ai/cockpit.mjs?v=20261210-pickup';
+import {calendarDay,category,mountCockpit} from './friedrich-ai/cockpit.mjs?v=20261210-month';
 const time=new Intl.DateTimeFormat('de-AT',{dateStyle:'short',timeStyle:'short',timeZone:'Europe/Vienna'});
 const labels={open:'Offen',taken:'Übernommen',ready:'Vorbereitet',collected:'Abgeholt',confirmed:'Intern bestätigt',declined:'Intern abgelehnt'};
 const actions=row=>row.woo_attention?[]:row.status==='open'?['taken']:

@@ -22,15 +22,63 @@ export function mountCockpit(grid,review,{pickupCalendar=false}={}){
  function move(delta){const d=new Date((date.value||calendarDay(new Date().toISOString()))+'T12:00:00Z');d.setUTCDate(d.getUTCDate()+delta);date.value=d.toISOString().slice(0,10);sync();}
  prev.onclick=()=>move(-1);next.onclick=()=>move(1);today.onclick=()=>{date.value=calendarDay(new Date().toISOString());sync();};date.onchange=sync;
  calendar.onclick=()=>{selected='calendar';sync();heading.focus();};
+ const month=doc.createElement('section'),monthHead=doc.createElement('div'),monthTitle=doc.createElement('h3'),monthDays=doc.createElement('div');
+ const priorMonth=doc.createElement('button'),nextMonth=doc.createElement('button');
+ const monthFormat=new Intl.DateTimeFormat('de-AT',{month:'long',year:'numeric',timeZone:'UTC'});
+ const fullDate=new Intl.DateTimeFormat('de-AT',{dateStyle:'full',timeZone:'UTC'});
+ month.className='friedrich-pickup-month';
+ month.setAttribute('aria-label','Monatsübersicht');
+ monthHead.className='friedrich-month-heading';monthDays.className='friedrich-month-days';
+ monthTitle.setAttribute('aria-live','polite');
+ priorMonth.type=nextMonth.type='button';
+ priorMonth.textContent='‹';nextMonth.textContent='›';
+ priorMonth.setAttribute('aria-label','Vorheriger Monat');nextMonth.setAttribute('aria-label','Nächster Monat');
+ monthHead.append(priorMonth,monthTitle,nextMonth);month.append(monthHead,monthDays);
+ function monthAt(delta=0){
+   const first=new Date((date.value||calendarDay(new Date().toISOString())).slice(0,7)+'-01T12:00:00Z');
+   first.setUTCMonth(first.getUTCMonth()+delta);
+   return first;
+ }
+ function moveMonth(delta){const first=monthAt(delta);date.value=first.toISOString().slice(0,10);sync();}
+ priorMonth.onclick=()=>moveMonth(-1);nextMonth.onclick=()=>moveMonth(1);
+ function drawMonth(cards){
+   const first=monthAt(),days=new Date(Date.UTC(first.getUTCFullYear(),first.getUTCMonth()+1,0)).getUTCDate();
+   const monthKey=first.toISOString().slice(0,7),activeDay=monthDays.contains(doc.activeElement)?doc.activeElement.dataset.day:null;
+   const byDay=new Map(),dayToday=calendarDay(new Date().toISOString());
+   for(const c of cards)if(c.dataset.pickupDay)byDay.set(c.dataset.pickupDay,(byDay.get(c.dataset.pickupDay)||0)+1);
+   const title=monthFormat.format(first);if(monthTitle.textContent!==title)monthTitle.textContent=title;
+   const nodes=[];
+   for(const label of ['Mo','Di','Mi','Do','Fr','Sa','So']){
+     const n=doc.createElement('span');n.className='friedrich-month-weekday';n.textContent=label;nodes.push(n);
+   }
+   for(let i=0;i<(first.getUTCDay()+6)%7;i++){
+     const n=doc.createElement('span');n.setAttribute('aria-hidden','true');nodes.push(n);
+   }
+   for(let day=1;day<=days;day++){
+     const key=monthKey+'-'+String(day).padStart(2,'0'),amount=byDay.get(key)||0;
+     const b=doc.createElement('button'),number=doc.createElement('span'),count=doc.createElement('small');
+     b.type='button';b.dataset.day=key;b.className='friedrich-month-day';
+     b.setAttribute('aria-pressed',String(key===date.value));
+     if(key===dayToday)b.setAttribute('aria-current','date');
+     b.setAttribute('aria-label',fullDate.format(new Date(key+'T12:00:00Z'))+' · '+amount+' '+(amount===1?'Abholung':'Abholungen'));
+     number.textContent=String(day);count.textContent=amount?String(amount):'';count.className='friedrich-month-count';
+     if(amount)b.classList.add('has-pickups');b.append(number,count);
+     b.onclick=()=>{date.value=key;sync();};
+     nodes.push(b);
+   }
+   monthDays.replaceChildren(...nodes);
+   if(activeDay)for(const n of nodes)if(n.dataset?.day===activeDay){n.focus({preventScroll:true});break;}
+ }
  heading.tabIndex=-1;
  grid.before(nav,back,heading,empty);
- if(pickupCalendar){nav.after(calendar);heading.after(controls);}
+ if(pickupCalendar){nav.after(calendar);heading.after(month,controls);}
  back.onclick=()=>{const wasCalendar=selected==='calendar';selected=null;sync();(wasCalendar?calendar:buttons[0].b).focus();};
  function sync(){
    const cards=Array.from(grid.children),inCalendar=selected==='calendar';
    for(const {key,count} of buttons)count.textContent=String(cards.filter(c=>c.dataset.category===key).length+(key==='review'?held:0));
    nav.hidden=calendar.hidden=selected!==null;back.hidden=heading.hidden=selected===null;
-   controls.hidden=!inCalendar;
+   month.hidden=controls.hidden=!inCalendar;
+   if(inCalendar)drawMonth(cards);
    heading.textContent=inCalendar?'Abholkalender':buttons.find(b=>b.key===selected)?.title??'';
    grid.hidden=selected===null;
    for(const c of cards)c.hidden=inCalendar?(!c.dataset.pickupDay||c.dataset.pickupDay!==date.value):c.dataset.category!==selected;
