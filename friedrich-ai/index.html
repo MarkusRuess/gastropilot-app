@@ -1,0 +1,31 @@
+<!doctype html>
+<html lang="de-AT">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex,nofollow">
+<meta name="referrer" content="no-referrer">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; connect-src https://sjnwfwcpgwsavygewwzb.supabase.co; base-uri 'none'; form-action 'none'">
+<title>Friedrich AI · Team</title>
+<link rel="stylesheet" href="./team.css">
+<main>
+<header><p>Das Friedrich</p><h1>Bestellungen &amp; Reservierungen</h1></header>
+<p id="teamStatus" role="status">Bitte öffne deinen persönlichen Einladungslink.</p>
+<form id="groupJoin" hidden>
+<label>Dein Name <input id="joinName" autocomplete="name" required minlength="2" maxlength="80"></label>
+<label>Benutzername <input id="joinUsername" autocomplete="username" required value="friedrich-team" maxlength="30"></label>
+<label>Team-Passwort <input id="joinPassword" type="password" autocomplete="current-password" required maxlength="24"></label>
+<button id="joinTeam" type="submit">Dieses Handy anmelden</button>
+</form>
+<button id="activateDevice" hidden type="button">Dieses Handy freischalten</button>
+<section id="teamBoard" hidden aria-label="Team-Aufgaben">
+<nav><button id="refreshTeam" type="button">Aktualisieren</button><button id="leaveTeam" type="button">Auf diesem Gerät abmelden</button></nav>
+<ul id="teamCards"></ul>
+</section>
+<details><summary>Friedrich AI auf dem Handy speichern</summary>
+<p><strong>iPhone:</strong> In Safari öffnen. Teilen → Zu Home-Bildschirm hinzufügen → Hinzufügen.</p>
+<p><strong>Android:</strong> In Chrome öffnen. ⋮ → Zum Startbildschirm hinzufügen → Verknüpfung erstellen.</p>
+<p>Öffne danach das neue Symbol und melde dieses Handy an.</p>
+</details>
+</main>
+<script type="module" src="./team.mjs"></script>
+</html>
