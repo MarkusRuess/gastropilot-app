@@ -8,6 +8,7 @@ test('@smoke Friedrich inbox and AI tiles open the right destinations for the ow
   const nav=app.match(/<nav id="gpCockpitNav"[^>]*>[^]*?<\/nav>/)?.[0];
   expect(nav).toContain('friedrichOwnerMailTile');
   expect(app).toContain("friedrichai:['friedrichTeamPilotHost']");
+  expect(app).toContain("params.get('ansicht')==='friedrich-ai'&&canOpenFriedrichOwner()");
   let reads=0;
   const added=[];
   await page.exposeFunction('recordTeamAdd',(data)=>added.push(data));
@@ -15,7 +16,8 @@ test('@smoke Friedrich inbox and AI tiles open the right destinations for the ow
   await context.route(fixture+'/**',async route=>{
     const f=new URL(route.request().url()).pathname.slice(1);
     if(files.has(f))return route.fulfill({contentType:'text/javascript',body:await readFile(new URL(f,root),'utf8')});
-    if(f!=='fixture')return route.abort();
+    const incoming=new URL(route.request().url());
+    if(f!=='fixture' && !(f===''&&incoming.searchParams.get('ansicht')==='friedrich-ai'))return route.abort();
     return route.fulfill({contentType:'text/html',body:`<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width">
       <main id="app">${nav}<section id="gpMockupDetailBody"></section><div id="mail-host"></div><div id="team-host"></div></main>
       <button id="leave">Betrieb wechseln</button>
@@ -30,7 +32,7 @@ test('@smoke Friedrich inbox and AI tiles open the right destinations for the ow
        const tile=document.getElementById('friedrichOwnerMailTile');
        const inbox=mountFriedrichOwnerInbox({db,host:document.getElementById('mail-host'),tile,aiTile:document.getElementById('friedrichAiTile'),allowed:()=>isOwner});
        const pilot=mountFriedrichTeamPilot({db,host:document.getElementById('team-host'),allowed:()=>isOwner});
-       document.getElementById('friedrichAiTile').onclick=()=>window.dispatchEvent(new CustomEvent('gp:friedrich-ai-area',{detail:true}));
+       if(new URLSearchParams(location.search).get('ansicht')==='friedrich-ai') window.dispatchEvent(new CustomEvent('gp:friedrich-ai-area',{detail:true}));
        tile.onclick=()=>{window.dispatchEvent(new CustomEvent('gp:friedrich-ai-area',{detail:false}));window.dispatchEvent(new CustomEvent('gp:friedrich-mail-area',{detail:true}));};
        document.getElementById('leave').onclick=()=>{isOwner=false;inbox.sync();pilot.sync();};
        await mountStock(db,()=>FRIEDRICH);
@@ -40,14 +42,19 @@ test('@smoke Friedrich inbox and AI tiles open the right destinations for the ow
   const tile=page.getByRole('button',{name:/Posteingang/});
   await expect(tile).toBeVisible();
   expect(await page.locator('#friedrichStockTile + #friedrichOwnerMailTile').count()).toBe(1);
-  const ai=page.getByRole('button',{name:/Friedrich AI/});
+  const ai=page.getByRole('link',{name:/Friedrich AI/});
   await expect(ai).toBeVisible();
   expect(await page.locator('#friedrichOwnerMailTile + #friedrichAiTile').count()).toBe(1);
-  await ai.click();
+  await expect(ai).toHaveAttribute('target','_blank');
+  await expect(ai).toHaveAttribute('rel','noopener');
+  const ownerTab=await context.newPage();
+  const url=await ai.getAttribute('href');
+  await ownerTab.goto(new URL(url,page.url()).href);
+  await expect(ownerTab.getByText('Testgast Pilot · 4 Gäste',{exact:true})).toBeVisible();
+  await ownerTab.getByRole('button',{name:'Übernommen',exact:true}).click();
+  await expect(ownerTab.getByText(/Status gespeichert/)).toBeVisible();
   await expect(page).toHaveURL(fixture+'/fixture');
-  await expect(page.getByText('Testgast Pilot · 4 Gäste',{exact:true})).toBeVisible();
-  await page.getByRole('button',{name:'Übernommen',exact:true}).click();
-  await expect(page.getByText(/Status gespeichert/)).toBeVisible();
+  await ownerTab.close();
   expect(reads).toBe(0);
   await tile.click();
   await expect(page.getByText('Testgast Pilot · 4 Gäste',{exact:true})).toHaveCount(0);
