@@ -2811,6 +2811,15 @@ const friedrichBankOwner=()=>BID===FR_BANK_ID&&authorizedBusinesses.some(m=>m.bu
 const canOpenFriedrichOwner=()=>!!user&&!E('app').classList.contains('hidden')&&friedrichBankOwner();
 const friedrichMail=mountFriedrichOwnerInbox({db,host:E('friedrichOwnerMailHost'),tile:E('friedrichOwnerMailTile'),aiTile:E('friedrichAiTile'),allowed:canOpenFriedrichOwner});
 const friedrichTeamPilot=mountFriedrichTeamPilot({db,host:E('friedrichTeamPilotHost'),allowed:canOpenFriedrichOwner});
+// The team view opens in a second tab. Drop cached cards on a sign-out
+// propagated by Supabase, including when it starts in a different tab.
+db.auth.onAuthStateChange((event)=>{
+ if(event!=='SIGNED_OUT')return;
+ user=null;BID=null;
+ E('app').classList.add('hidden');E('businessHome').classList.add('hidden');E('login').classList.remove('hidden');
+ friedrichMail.sync();friedrichTeamPilot.sync();
+ if(!E('friedrichAiTile').hidden)E('friedrichAiTile').hidden=true;
+});
 async function friedrichBankExisting(statement){
  const all=[];
  for(let offset=0;;offset+=500){
