@@ -1,4 +1,4 @@
-export function mountFriedrichOwnerInbox({db,host,allowed}){
+export function mountFriedrichOwnerInbox({db,host,tile,allowed}){
   const doc=host.ownerDocument;
   const make=(tag,value)=>Object.assign(doc.createElement(tag),value?{textContent:value}:{});
   const section=make('section');section.className='card';section.hidden=true;
@@ -11,6 +11,7 @@ export function mountFriedrichOwnerInbox({db,host,allowed}){
   let generation=0;
   function clear(){++generation;list.replaceChildren();status.textContent='';button.disabled=false;}
   function sync(){
+    if(tile)tile.hidden=!allowed();
     if(!allowed()){panel.open=false;section.hidden=true;clear();return;}
     section.hidden=false;
   }
@@ -34,6 +35,11 @@ export function mountFriedrichOwnerInbox({db,host,allowed}){
     finally{if(run===generation)button.disabled=false;}
   }
   panel.addEventListener('toggle',()=>{if(panel.open)void load();else clear();});
-  button.addEventListener('click',()=>void load());sync();
+  button.addEventListener('click',()=>void load());
+  doc.defaultView?.addEventListener('gp:friedrich-mail-area',({detail})=>{
+    if(detail===true&&allowed()){panel.open=true;void load();}
+    else{panel.open=false;clear();}
+  });
+  sync();
   return {sync,load};
 }
