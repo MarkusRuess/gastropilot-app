@@ -1,3 +1,4 @@
+import {calculatedFriedrichCost} from '../../../friedrich-calculated-cost.mjs';
 import { readFile } from 'node:fs/promises';
 import {bonitReceiptAverage} from '../../../bonit-receipt-average.mjs';
 import { expect, test } from '@playwright/test';
@@ -197,4 +198,25 @@ test('@smoke Friedrich headline average uses recorded BONit receipts for the sel
     window.runMetrics({month:'2026-12',businessId:fid,friedrichBonitAverage:result,paid:700,paidGross:15480.20});
   },{fid,result});
   await expect(tile).toContainText('—');
+});
+
+test('@smoke Friedrich headline cost shows recipe cost or a clear missing-data explanation',async({page})=>{
+  const html=await readFile(new URL('../../../index.html',import.meta.url),'utf8');
+  expect(html).toContain('calculatedFriedrichCost({sales:articles,closings:bonit,costs:articleCosts.data,month:selectedMonth})');
+  const metrics=html.slice(html.indexOf('function monthText(){'),html.indexOf('let gpLatest=null;'));
+  const fid='6a5484d1-daf6-4263-897d-24cdf536aa29';
+  await page.setContent('<div id="app" data-kpi-business="'+fid+'"><input id="month" type="month" value="2026-12"><div id="gpMockupMetrics"></div></div>');
+  await page.addScriptTag({content:`const el=id=>document.getElementById(id); const fmtEUR=n=>typeof n==='number'&&Number.isFinite(n)?String(n):'—';
+    let gpLatest=null;${metrics}
+    window.runMetrics=(report)=>{gpLatest=report;updateMetrics();};`});
+  const data={month:'2026-12',sales:[{closing_date:'2026-12-01',article_name:'Lachs-Baguette',quantity:4,gross_amount:48}],
+    closings:[{closing_date:'2026-12-01',gross_amount:48,net_amount:40}],costs:[]};
+  const tile=page.locator('.gp-metric').filter({hasText:'Kalkulatorischer Wareneinsatz'});
+  const render=async result=>page.evaluate(report=>window.runMetrics(report),{month:'2026-12',businessId:fid,friedrichCalculatedCost:result,purchasePercent:4.9});
+  await render(calculatedFriedrichCost(data));
+  await expect(tile).toContainText('Rezeptkosten fehlen');
+  await expect(tile).not.toContainText('4,9');
+  await render(calculatedFriedrichCost({...data,costs:[{article_name:'Lachs-Baguette',cost_net:2.40}]}));
+  await expect(tile).toContainText('24,0');
+  await expect(tile).toContainText('Verkäufe × Rezeptkosten');
 });
