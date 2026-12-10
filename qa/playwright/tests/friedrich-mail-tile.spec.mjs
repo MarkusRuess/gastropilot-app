@@ -2,7 +2,7 @@ import { expect,test } from '@playwright/test';
 import { readFile } from 'node:fs/promises';
 const root=new URL('../../../',import.meta.url);
 const fixture='http://friedrich-mail.test';
-const files=new Set(['friedrich-stock.js','friedrich-stock-engine.mjs','friedrich-stock-costs.mjs','friedrich-owner-inbox.mjs','friedrich-team-owner.mjs','friedrich-team-intake-owner.mjs','friedrich-team-pilot.mjs','friedrich-ai/day-overview.mjs']);
+const files=new Set(['friedrich-stock.js','friedrich-stock-engine.mjs','friedrich-stock-costs.mjs','friedrich-owner-inbox.mjs','friedrich-team-owner.mjs','friedrich-team-intake-owner.mjs','friedrich-team-pilot.mjs','friedrich-ai/day-overview.mjs','friedrich-ai/cockpit.mjs']);
 test('@smoke Friedrich inbox and AI tiles open the right destinations for the owner',async({page,context})=>{
   const app=await readFile(new URL('index.html',root),'utf8');
   const nav=app.match(/<nav id="gpCockpitNav"[^>]*>[^]*?<\/nav>/)?.[0];
@@ -75,6 +75,9 @@ test('@smoke Friedrich inbox and AI tiles open the right destinations for the ow
   await expect(day.getByText('28,1 %',{exact:true})).toBeVisible();
   await expect(day.getByText(/Monatsende|Letzter Tag des Monats/)).toBeVisible();
   await expect(ownerTab.getByLabel('Team-Passwort')).toHaveCount(0);
+  const cockpitNav=ownerTab.getByRole('navigation',{name:'Friedrich AI Bereiche'});
+  await expect(cockpitNav.getByRole('button')).toHaveCount(4);
+  await cockpitNav.getByRole('button',{name:/Reservierungen/}).click();
   await expect(ownerTab.getByText('Testgast Pilot · 4 Gäste',{exact:true})).toBeVisible();
   await ownerTab.getByRole('button',{name:'Übernommen',exact:true}).click();
   await expect(ownerTab.getByText(/Status gespeichert/)).toBeVisible();
@@ -118,7 +121,7 @@ test('@smoke Friedrich inbox and AI tiles open the right destinations for the ow
 test('@smoke team phone instructions are always visible above registration',async({page})=>{
   await page.route(fixture+'/**',async route=>{
     const f=new URL(route.request().url()).pathname.slice(1);
-    const formats={'friedrich-ai/':'text/html','friedrich-ai/team.css':'text/css','friedrich-ai/team.mjs':'text/javascript','friedrich-ai/day-overview.mjs':'text/javascript'};
+    const formats={'friedrich-ai/':'text/html','friedrich-ai/team.css':'text/css','friedrich-ai/team.mjs':'text/javascript','friedrich-ai/day-overview.mjs':'text/javascript','friedrich-ai/cockpit.mjs':'text/javascript'};
     if(!Object.hasOwn(formats,f))return route.abort();
     return route.fulfill({contentType:formats[f],body:await readFile(new URL(f==='friedrich-ai/'?f+'index.html':f,root),'utf8')});
   });
