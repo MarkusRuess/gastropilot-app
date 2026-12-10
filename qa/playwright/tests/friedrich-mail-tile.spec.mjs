@@ -2,11 +2,12 @@ import { expect,test } from '@playwright/test';
 import { readFile } from 'node:fs/promises';
 const root=new URL('../../../',import.meta.url);
 const fixture='http://friedrich-mail.test';
-const files=new Set(['friedrich-stock.js','friedrich-stock-engine.mjs','friedrich-stock-costs.mjs','friedrich-owner-inbox.mjs','friedrich-team-owner.mjs','friedrich-team-intake-owner.mjs']);
+const files=new Set(['friedrich-stock.js','friedrich-stock-engine.mjs','friedrich-stock-costs.mjs','friedrich-owner-inbox.mjs','friedrich-team-owner.mjs','friedrich-team-intake-owner.mjs','friedrich-team-pilot.mjs']);
 test('@smoke Friedrich inbox and AI tiles open the right destinations for the owner',async({page,context})=>{
   const app=await readFile(new URL('index.html',root),'utf8');
   const nav=app.match(/<nav id="gpCockpitNav"[^>]*>[^]*?<\/nav>/)?.[0];
   expect(nav).toContain('friedrichOwnerMailTile');
+  expect(app).toContain("friedrichai:['friedrichTeamPilotHost']");
   let reads=0;
   const added=[];
   await page.exposeFunction('recordTeamAdd',(data)=>added.push(data));
@@ -14,22 +15,24 @@ test('@smoke Friedrich inbox and AI tiles open the right destinations for the ow
   await context.route(fixture+'/**',async route=>{
     const f=new URL(route.request().url()).pathname.slice(1);
     if(files.has(f))return route.fulfill({contentType:'text/javascript',body:await readFile(new URL(f,root),'utf8')});
-    if(f==='friedrich-ai/index.html')return route.fulfill({contentType:'text/html',body:await readFile(new URL(f,root),'utf8')});
     if(f!=='fixture')return route.abort();
     return route.fulfill({contentType:'text/html',body:`<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width">
-      <main id="app">${nav}<section id="gpMockupDetailBody"></section><div id="mail-host"></div></main>
+      <main id="app">${nav}<section id="gpMockupDetailBody"></section><div id="mail-host"></div><div id="team-host"></div></main>
       <button id="leave">Betrieb wechseln</button>
       <script type="module">
        import {mountStock} from '/friedrich-stock.js';
        import {FRIEDRICH} from '/friedrich-stock-engine.mjs';
        import {mountFriedrichOwnerInbox} from '/friedrich-owner-inbox.mjs';
-       let isOwner=true;
-       const db={rpc:async(name,data)=>{if(name==='friedrich_team_owner_add'){await window.recordTeamAdd(data);return {data:'added'};}return {data:[]};},functions:{invoke:async()=>{await window.countInboxRead();return {data:{source:'pilot-eingang@dasfriedrich.at',
+       import {mountFriedrichTeamPilot} from '/friedrich-team-pilot.mjs';
+       let isOwner=true, version=1;
+       const db={rpc:async(name,data)=>{if(name==='friedrich_team_pilot_feed')return {data:[{id:'00000000-0000-4000-8000-000000000456',kind:'reservation_request',event_at:'2026-12-10T18:00:00Z',details:{guests:4,name:'Testgast Pilot'},status:version===1?'open':'taken',version}]};if(name==='friedrich_team_pilot_change'){if(data.p_status==='taken')return {data:++version};return {error:true};}if(name==='friedrich_team_owner_add'){await window.recordTeamAdd(data);return {data:'added'};}return {data:[]};},functions:{invoke:async()=>{await window.countInboxRead();return {data:{source:'pilot-eingang@dasfriedrich.at',
          count:1,rows:[{subject:'Synthetische Friedrich-Testmail',receivedAt:'2026-12-10T14:00:00Z',sender:{name:'Testkunde',address:'test@example.invalid'},replyTo:'antwort@example.invalid'}]}};}}};
        const tile=document.getElementById('friedrichOwnerMailTile');
        const inbox=mountFriedrichOwnerInbox({db,host:document.getElementById('mail-host'),tile,aiTile:document.getElementById('friedrichAiTile'),allowed:()=>isOwner});
-       tile.onclick=()=>window.dispatchEvent(new CustomEvent('gp:friedrich-mail-area',{detail:true}));
-       document.getElementById('leave').onclick=()=>{isOwner=false;inbox.sync();};
+       const pilot=mountFriedrichTeamPilot({db,host:document.getElementById('team-host'),allowed:()=>isOwner});
+       document.getElementById('friedrichAiTile').onclick=()=>window.dispatchEvent(new CustomEvent('gp:friedrich-ai-area',{detail:true}));
+       tile.onclick=()=>{window.dispatchEvent(new CustomEvent('gp:friedrich-ai-area',{detail:false}));window.dispatchEvent(new CustomEvent('gp:friedrich-mail-area',{detail:true}));};
+       document.getElementById('leave').onclick=()=>{isOwner=false;inbox.sync();pilot.sync();};
        await mountStock(db,()=>FRIEDRICH);
       </script>`});
   });
@@ -37,15 +40,17 @@ test('@smoke Friedrich inbox and AI tiles open the right destinations for the ow
   const tile=page.getByRole('button',{name:/Posteingang/});
   await expect(tile).toBeVisible();
   expect(await page.locator('#friedrichStockTile + #friedrichOwnerMailTile').count()).toBe(1);
-  const ai=page.getByRole('link',{name:/Friedrich AI/});
+  const ai=page.getByRole('button',{name:/Friedrich AI/});
   await expect(ai).toBeVisible();
   expect(await page.locator('#friedrichOwnerMailTile + #friedrichAiTile').count()).toBe(1);
   await ai.click();
-  await expect(page).toHaveURL(fixture+'/friedrich-ai/index.html');
-  await expect(page.getByRole('heading',{name:'Bestellungen & Reservierungen'})).toBeVisible();
-  await page.goto(fixture+'/fixture');
+  await expect(page).toHaveURL(fixture+'/fixture');
+  await expect(page.getByText('Testgast Pilot · 4 Gäste',{exact:true})).toBeVisible();
+  await page.getByRole('button',{name:'Übernommen',exact:true}).click();
+  await expect(page.getByText(/Status gespeichert/)).toBeVisible();
   expect(reads).toBe(0);
   await tile.click();
+  await expect(page.getByText('Testgast Pilot · 4 Gäste',{exact:true})).toHaveCount(0);
   await expect(page.getByText('Synthetische Friedrich-Testmail')).toBeVisible();
   expect(reads).toBe(1);
   await expect(page.getByText('Von: Testkunde <test@example.invalid>',{exact:true})).toBeVisible();

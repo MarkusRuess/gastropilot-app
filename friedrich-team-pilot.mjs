@@ -1,0 +1,83 @@
+const time=new Intl.DateTimeFormat('de-AT',{dateStyle:'short',timeStyle:'short',timeZone:'Europe/Vienna'});
+const labels={open:'Offen',taken:'Übernommen',ready:'Vorbereitet',collected:'Abgeholt',confirmed:'Intern bestätigt',declined:'Intern abgelehnt'};
+const actions=row=>row.status==='open'?['taken']:
+  row.kind==='order'?(row.status==='taken'?['ready']:row.status==='ready'?['collected']:[]):
+  row.status==='taken'?['confirmed','declined']:[];
+export function mountFriedrichTeamPilot({db,host,allowed}){
+  const doc=host.ownerDocument;
+  const make=(tag,label)=>Object.assign(doc.createElement(tag),label?{textContent:label}:{});
+  const section=make('section');section.className='card friedrich-team-pilot';
+  const refresh=make('button','Team-Übersicht aktualisieren');refresh.type='button';
+  const status=make('p');status.setAttribute('role','status');
+  const grid=make('ul');grid.className='friedrich-pilot-tasks';
+  section.append(make('p','Bestellungen und Reservierungen · Änderungen gelten nur intern.'),refresh,status,grid);
+  host.append(section);
+  let open=false,generation=0,busy=false;
+  const active=n=>open&&allowed()&&n===generation;
+  function enable(disabled){
+    refresh.disabled=disabled;
+    for(const option of grid.querySelectorAll('button'))option.disabled=disabled;
+  }
+  function draw(rows,n){
+    grid.replaceChildren();
+    for(const task of rows){
+      if(!['order','reservation_request'].includes(task.kind)||typeof task.id!=='string'||!Number.isSafeInteger(task.version))continue;
+      const card=make('li'), order=task.kind==='order', when=new Date(task.event_at??'');
+      const number=typeof task.details?.orderNumber==='string' && /^\d{1,12}$/.test(task.details.orderNumber)?' #'+task.details.orderNumber:'';
+      card.append(make('h3',order?'Bestellung'+number:'Tischreservierung'),
+        make('p',(Number.isFinite(when.getTime())?time.format(when)+' · ':'')+(labels[task.status]??'Bitte prüfen')));
+      if(order&&Array.isArray(task.details?.positions)){
+        const list=make('ul');
+        for(const item of task.details.positions){
+          if(!item||typeof item.product!=='string'||!Number.isSafeInteger(item.quantity)||item.quantity<1)continue;
+          list.append(make('li',item.quantity+' × '+item.product+(item.variant?' · '+item.variant:'')+(item.note?' · '+item.note:'')));
+        }
+        card.append(list);
+      }
+      if(!order&&Number.isSafeInteger(task.details?.guests))card.append(make('p',(task.details.name?task.details.name+' · ':'')+task.details.guests+' Gäste'));
+      for(const action of actions(task)){
+        const button=make('button',labels[action]);button.type='button';
+        button.onclick=()=>void run(n,async()=>{
+          const {data,error}=await db.rpc('friedrich_team_pilot_change',{p_id:task.id,p_version:task.version,p_status:action});
+          if(!active(n))return;
+          if(error||data!==task.version+1)throw Error('Status nicht bestätigt. Bitte aktualisieren.');
+          await load(n,'Status gespeichert. ');
+        });
+        card.append(button);
+      }
+      grid.append(card);
+    }
+  }
+  async function load(n,message=''){
+    const {data,error}=await db.rpc('friedrich_team_pilot_feed');
+    if(!active(n))return;
+    if(error||!Array.isArray(data)){
+      grid.replaceChildren();
+      throw Error(message+'Die Team-Übersicht ist gerade nicht verfügbar.');
+    }
+    draw(data,n);
+    status.textContent=message+(grid.childElementCount?'Aktuelle Aufgaben': 'Noch keine Bestellungen oder Reservierungen in Friedrich AI.');
+  }
+  async function run(n,fn){
+    if(!active(n)||busy)return;
+    busy=true;enable(true);
+    try{await fn();}catch(err){if(active(n))status.textContent=err.message||'Verbindung fehlgeschlagen.';}
+    finally{if(active(n)){busy=false;enable(false);}}
+  }
+  function setOpen(next){
+    const show=next&&allowed();
+    if(open===show&&section.hidden===!show)return;
+    open=show;++generation;busy=false;
+    section.hidden=!show;grid.replaceChildren();enable(false);
+    status.textContent=show?'Wird geladen …':'';
+    const n=generation;
+    if(open)void run(n,()=>load(n));
+  }
+  function sync(){
+    if(!allowed())setOpen(false);
+  }
+  section.hidden=true;
+  refresh.onclick=()=>{const n=generation;void run(n,()=>load(n));};
+  doc.defaultView?.addEventListener('gp:friedrich-ai-area',({detail})=>setOpen(detail===true));
+  return {sync};
+}
