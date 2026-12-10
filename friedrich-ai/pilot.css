@@ -1,0 +1,6 @@
+#pilotTeamBoard[hidden],.friedrich-team-pilot[hidden]{display:none}
+.friedrich-pilot-tasks{list-style:none;padding:0;display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,245px),1fr));gap:12px}
+.friedrich-pilot-tasks>li{padding:14px;border:1px solid #e7d8ca;border-radius:12px;background:#fff;overflow-wrap:anywhere}
+.friedrich-pilot-tasks h3,.friedrich-pilot-tasks p{margin:0 0 6px}
+.friedrich-pilot-tasks button{margin:8px 6px 0 0}
+a{color:#65333e;text-underline-offset:2px}
