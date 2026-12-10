@@ -1,4 +1,4 @@
-import {mountTeamInvites} from './friedrich-team-owner.mjs';
+import {mountTeamInvites} from './friedrich-team-owner.mjs?v=20261210-presence';
 import {mountTeamIntake} from './friedrich-team-intake-owner.mjs';
 export function mountFriedrichOwnerInbox({db,host,tile,aiTile,allowed}){
   const doc=host.ownerDocument;

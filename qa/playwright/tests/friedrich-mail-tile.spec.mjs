@@ -46,7 +46,7 @@ test('@smoke Friedrich inbox and AI tiles open the right destinations for the ow
        import {mountFriedrichOwnerInbox} from '/friedrich-owner-inbox.mjs';
        import {mountFriedrichTeamPilot} from '/friedrich-team-pilot.mjs';
        let isOwner=true, version=1;
-       const db={rpc:async(name,data)=>{if(name==='friedrich_team_pilot_feed')return {data:[{id:'00000000-0000-4000-8000-000000000456',kind:'reservation_request',event_at:'2026-12-10T18:00:00Z',details:{guests:4,name:'Testgast Pilot'},status:version===1?'open':'taken',version}]};if(name==='friedrich_team_pilot_change'){if(data.p_status==='taken')return {data:++version};return {error:true};}if(name==='friedrich_team_owner_add'){await window.recordTeamAdd(data);return {data:'added'};}return {data:[]};},functions:{invoke:async()=>{await window.countInboxRead();return {data:{source:'pilot-eingang@dasfriedrich.at',
+       const db={rpc:async(name,data)=>{if(name==='friedrich_team_pilot_feed')return {data:[{id:'00000000-0000-4000-8000-000000000456',kind:'reservation_request',event_at:'2026-12-10T18:00:00Z',details:{guests:4,name:'Testgast Pilot'},status:version===1?'open':'taken',version}]};if(name==='friedrich_team_pilot_change'){if(data.p_status==='taken')return {data:++version};return {error:true};}if(name==='friedrich_team_devices')return {data:[{id:'00000000-0000-4000-8000-000000000458',label:'Küche Test',activated_at:'2026-12-10',token_until:'2099-12-10',online:true},{id:'00000000-0000-4000-8000-000000000459',label:'Service Test',activated_at:'2026-12-10',token_until:'2099-12-10',online:false}]};if(name==='friedrich_team_owner_add'){await window.recordTeamAdd(data);return {data:'added'};}return {data:[]};},functions:{invoke:async()=>{await window.countInboxRead();return {data:{source:'pilot-eingang@dasfriedrich.at',
          count:1,rows:[{subject:'Synthetische Friedrich-Testmail',receivedAt:'2026-12-10T14:00:00Z',sender:{name:'Testkunde',address:'test@example.invalid'},replyTo:'antwort@example.invalid'}]}};}}};
        const tile=document.getElementById('friedrichOwnerMailTile');
        const inbox=mountFriedrichOwnerInbox({db,host:document.getElementById('mail-host'),tile,aiTile:document.getElementById('friedrichAiTile'),allowed:()=>isOwner});
@@ -127,6 +127,10 @@ test('@smoke Friedrich inbox and AI tiles open the right destinations for the ow
   await expect(page.getByText('Ans Team übergeben.',{exact:true})).toBeVisible();
   expect(added).toEqual([{p_kind:'order',p_ref:'12345',p_day:'2026-12-10',p_time:'15:00',p_details:{positions:[{product:'Lachs-Baguette',quantity:4}]}}]);
 
+  await page.getByText('Friedrich AI · Team-Zugänge',{exact:true}).click();
+  await expect(page.getByText('1 Gerät online',{exact:true})).toBeVisible();
+  await expect(page.getByText('Küche Test · Online',{exact:true})).toBeVisible();
+  await expect(page.getByText('Service Test · Offline',{exact:true})).toBeVisible();
   await page.getByRole('button',{name:'Betrieb wechseln'}).click();
   await expect(tile).toBeHidden();
   await expect(ai).toBeHidden();
@@ -159,7 +163,9 @@ test('@smoke team phone instructions are always visible above registration',asyn
     return route.fulfill({headers:cors,json:route.request().url().endsWith('friedrich_team_feed')?rows:{}});
   });
   await page.evaluate(()=>localStorage.setItem('das-friedrich-ai:team-device:v1','a'.repeat(64)));
+  const heartbeat=page.waitForRequest(r=>r.method()==='POST'&&r.url().endsWith('friedrich_team_presence'));
   await page.reload();
+  expect((await heartbeat).postDataJSON().p_active).toBe(true);
   await page.getByRole('button',{name:'Abholkalender',exact:true}).click();
   await page.getByLabel('Abholdatum').fill('2026-12-11');
   await expect(page.getByText('Name: Team-Testkontakt')).toBeVisible();

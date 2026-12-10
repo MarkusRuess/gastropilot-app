@@ -14,20 +14,24 @@ export function mountTeamInvites({db,host,allowed}){
   groupText.setAttribute('aria-label','Link und Anmeldedaten für die Gruppe');
   const groupCopy=make('button','Gruppennachricht kopieren');groupCopy.type='button';groupCopy.hidden=true;
   const activity=make('ul');
+  const presence=make('p');
   box.append(make('summary','Friedrich AI · Team-Zugänge'),group,close,groupText,groupCopy,
-    label,issue,refresh,msg,copy,manual,list,make('h4','Letzte Änderungen'),activity);
+    label,issue,refresh,msg,copy,manual,presence,list,make('h4','Letzte Änderungen'),activity);
   host.append(box);
-  let gen=0;
+  let gen=0,refreshing=false;
   const active=n=>n===gen&&allowed()&&box.open;
   const clear=()=>{manual.value='';manual.hidden=true;copy.hidden=true;groupText.value='';groupText.hidden=true;groupCopy.hidden=true;};
-  async function load(n){
+  async function load(n,includeHistory=true){
     const res=await db.rpc('friedrich_team_devices');
     if(!active(n))return;
     if(res.error||!Array.isArray(res.data))throw Error('not available');
     list.replaceChildren();
+    const online=res.data.filter(device=>device.online===true).length;
+    presence.textContent=online===1?'1 Gerät online':online+' Geräte online';
     for(const device of res.data){
       const disabled=!!device.revoked_at, expired=Date.parse(device.token_until??device.invite_until)<=Date.now();
-      const entry=make('li',device.label+' · '+(disabled?'Gesperrt':expired?'Abgelaufen':device.activated_at?'Aktiv':'Einladung offen'));
+      const entry=make('li');
+      entry.append(make('span',device.label+' · '+(disabled?'Gesperrt':expired?'Abgelaufen':device.activated_at?(device.online===true?'Online':'Offline'):'Einladung offen')),' ');
       if(!disabled&&!expired){
         const revoke=make('button','Zugang sperren');revoke.type='button';
         revoke.onclick=async()=>{
@@ -42,6 +46,7 @@ export function mountTeamInvites({db,host,allowed}){
       }
       list.append(entry);
     }
+    if(!includeHistory)return;
     const history=await db.rpc('friedrich_team_activity');
     if(!active(n))return;
     activity.replaceChildren();
@@ -99,9 +104,17 @@ export function mountTeamInvites({db,host,allowed}){
     clear();msg.textContent='Gruppenanmeldung geschlossen.';
   });
   refresh.onclick=()=>void guarded(load);
-  box.addEventListener('toggle',()=>{if(box.open&&allowed())void guarded(load);else{++gen;clear();list.replaceChildren();activity.replaceChildren();issue.disabled=false;refresh.disabled=false;group.disabled=false;close.disabled=false;}});
+  doc.defaultView?.setInterval(()=>{
+    if(!active(gen)||doc.hidden||refresh.disabled||refreshing)return;
+    const n=gen;
+    refreshing=true;
+    void load(n,false).catch(()=>{
+      if(active(n)){presence.textContent='Online-Status gerade nicht verfügbar.';list.replaceChildren();}
+    }).finally(()=>{refreshing=false;});
+  },30000);
+  box.addEventListener('toggle',()=>{if(box.open&&allowed())void guarded(load);else{++gen;clear();list.replaceChildren();presence.textContent='';activity.replaceChildren();issue.disabled=false;refresh.disabled=false;group.disabled=false;close.disabled=false;}});
   function sync(){
-    if(!allowed()){++gen;box.open=false;clear();field.value='';msg.textContent='';list.replaceChildren();activity.replaceChildren();issue.disabled=false;refresh.disabled=false;group.disabled=false;close.disabled=false;}
+    if(!allowed()){++gen;box.open=false;clear();field.value='';msg.textContent='';list.replaceChildren();presence.textContent='';activity.replaceChildren();issue.disabled=false;refresh.disabled=false;group.disabled=false;close.disabled=false;}
     box.hidden=!allowed();
   }
   sync();
