@@ -1,8 +1,9 @@
 const time=new Intl.DateTimeFormat('de-AT',{dateStyle:'short',timeStyle:'short',timeZone:'Europe/Vienna'});
 const labels={open:'Offen',taken:'Übernommen',ready:'Vorbereitet',collected:'Abgeholt',confirmed:'Intern bestätigt',declined:'Intern abgelehnt'};
-const actions=row=>row.status==='open'?['taken']:
+const actions=row=>row.woo_attention?[]:row.status==='open'?['taken']:
   row.kind==='order'?(row.status==='taken'?['ready']:row.status==='ready'?['collected']:[]):
   row.status==='taken'?['confirmed','declined']:[];
+const wooStatus={review:'Shop-Änderung · bitte prüfen, nicht vorbereiten',withdrawn:'Im Shop storniert · nicht vorbereiten',closed:'Im Shop abgeschlossen'};
 export function mountFriedrichTeamPilot({db,host,allowed}){
   const doc=host.ownerDocument;
   const make=(tag,label)=>Object.assign(doc.createElement(tag),label?{textContent:label}:{});
@@ -10,7 +11,9 @@ export function mountFriedrichTeamPilot({db,host,allowed}){
   const refresh=make('button','Team-Übersicht aktualisieren');refresh.type='button';
   const status=make('p');status.setAttribute('role','status');
   const grid=make('ul');grid.className='friedrich-pilot-tasks';
-  section.append(make('p','Bestellungen und Reservierungen · Änderungen gelten nur intern.'),refresh,status,grid);
+  const review=make('section');review.hidden=true;
+  const reviewRows=make('ul');review.append(make('h3','Shop-Bestellungen zur Prüfung'),reviewRows);
+  section.append(make('p','Bestellungen und Reservierungen · Änderungen gelten nur intern.'),refresh,status,review,grid);
   host.append(section);
   let open=false,generation=0,busy=false;
   const active=n=>open&&allowed()&&n===generation;
@@ -25,7 +28,8 @@ export function mountFriedrichTeamPilot({db,host,allowed}){
       const card=make('li'), order=task.kind==='order', when=new Date(task.event_at??'');
       const number=typeof task.details?.orderNumber==='string' && /^\d{1,12}$/.test(task.details.orderNumber)?' #'+task.details.orderNumber:'';
       card.append(make('h3',order?'Bestellung'+number:'Tischreservierung'),
-        make('p',(Number.isFinite(when.getTime())?time.format(when)+' · ':'')+(labels[task.status]??'Bitte prüfen')));
+        make('p',(Number.isFinite(when.getTime())?time.format(when)+' · ':'')+(wooStatus[task.woo_attention]??labels[task.status]??'Bitte prüfen')));
+      if(order&&typeof task.woo_pickup_until==='string')card.append(make('p','Abholfenster bis '+task.woo_pickup_until.slice(0,5)+' Uhr'));
       if(order&&Array.isArray(task.details?.positions)){
         const list=make('ul');
         for(const item of task.details.positions){
@@ -56,6 +60,12 @@ export function mountFriedrichTeamPilot({db,host,allowed}){
       throw Error(message+'Die Team-Übersicht ist gerade nicht verfügbar.');
     }
     draw(data,n);
+    const held=await db.rpc('friedrich_team_woo_review');
+    if(!active(n))return;
+    if(!held.error&&Array.isArray(held.data)){
+      reviewRows.replaceChildren(...held.data.filter(x=>typeof x.reason==='string'&&/^\d{1,16}$/.test(x.order_number??'')).map(x=>make('li','Bestellung #'+x.order_number+' · '+x.reason)));
+      review.hidden=!reviewRows.childElementCount;
+    }else{review.hidden=true;reviewRows.replaceChildren();}
     status.textContent=message+(grid.childElementCount?'Aktuelle Aufgaben': 'Noch keine Bestellungen oder Reservierungen in Friedrich AI.');
   }
   async function run(n,fn){
@@ -68,7 +78,7 @@ export function mountFriedrichTeamPilot({db,host,allowed}){
     const show=next&&allowed();
     if(open===show&&section.hidden===!show)return;
     open=show;++generation;busy=false;
-    section.hidden=!show;grid.replaceChildren();enable(false);
+    section.hidden=!show;grid.replaceChildren();review.hidden=true;reviewRows.replaceChildren();enable(false);
     status.textContent=show?'Wird geladen …':'';
     const n=generation;
     if(open)void run(n,()=>load(n));
