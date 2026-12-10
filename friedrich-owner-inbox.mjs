@@ -1,6 +1,6 @@
 import {mountTeamInvites} from './friedrich-team-owner.mjs';
 import {mountTeamIntake} from './friedrich-team-intake-owner.mjs';
-export function mountFriedrichOwnerInbox({db,host,tile,allowed}){
+export function mountFriedrichOwnerInbox({db,host,tile,aiTile,allowed}){
   const doc=host.ownerDocument;
   const make=(tag,value)=>Object.assign(doc.createElement(tag),value?{textContent:value}:{});
   const section=make('section');section.className='card';section.hidden=true;
@@ -18,8 +18,10 @@ export function mountFriedrichOwnerInbox({db,host,tile,allowed}){
   let generation=0;
   function clear(){++generation;list.replaceChildren();status.textContent='';button.disabled=false;}
   function sync(){
-    if(tile)tile.hidden=!allowed();
-    if(!allowed()){panel.open=false;section.hidden=true;clear();syncTeam();return;}
+    const canOpen=allowed();
+    if(tile)tile.hidden=!canOpen;
+    if(aiTile)aiTile.hidden=!canOpen;
+    if(!canOpen){panel.open=false;section.hidden=true;clear();syncTeam();return;}
     section.hidden=false;syncTeam();
   }
   async function load(){

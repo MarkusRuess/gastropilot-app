@@ -3,7 +3,7 @@ import { readFile } from 'node:fs/promises';
 const root=new URL('../../../',import.meta.url);
 const fixture='http://friedrich-mail.test';
 const files=new Set(['friedrich-stock.js','friedrich-stock-engine.mjs','friedrich-stock-costs.mjs','friedrich-owner-inbox.mjs','friedrich-team-owner.mjs','friedrich-team-intake-owner.mjs']);
-test('@smoke Friedrich inbox tile sits beside inventory, opens immediately, and is owner only',async({page})=>{
+test('@smoke Friedrich inbox and AI tiles open the right destinations for the owner',async({page,context})=>{
   const app=await readFile(new URL('index.html',root),'utf8');
   const nav=app.match(/<nav id="gpCockpitNav"[^>]*>[^]*?<\/nav>/)?.[0];
   expect(nav).toContain('friedrichOwnerMailTile');
@@ -11,9 +11,10 @@ test('@smoke Friedrich inbox tile sits beside inventory, opens immediately, and 
   const added=[];
   await page.exposeFunction('recordTeamAdd',(data)=>added.push(data));
   await page.exposeFunction('countInboxRead',()=>{reads++;});
-  await page.route(fixture+'/**',async route=>{
+  await context.route(fixture+'/**',async route=>{
     const f=new URL(route.request().url()).pathname.slice(1);
     if(files.has(f))return route.fulfill({contentType:'text/javascript',body:await readFile(new URL(f,root),'utf8')});
+    if(f==='friedrich-ai/')return route.fulfill({contentType:'text/html',body:'<h1>Friedrich AI · Team</h1>'});
     if(f!=='fixture')return route.abort();
     return route.fulfill({contentType:'text/html',body:`<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width">
       <main id="app">${nav}<section id="gpMockupDetailBody"></section><div id="mail-host"></div></main>
@@ -26,7 +27,7 @@ test('@smoke Friedrich inbox tile sits beside inventory, opens immediately, and 
        const db={rpc:async(name,data)=>{if(name==='friedrich_team_owner_add'){await window.recordTeamAdd(data);return {data:'added'};}return {data:[]};},functions:{invoke:async()=>{await window.countInboxRead();return {data:{source:'pilot-eingang@dasfriedrich.at',
          count:1,rows:[{subject:'Synthetische Friedrich-Testmail',receivedAt:'2026-12-10T14:00:00Z',sender:{name:'Testkunde',address:'test@example.invalid'},replyTo:'antwort@example.invalid'}]}};}}};
        const tile=document.getElementById('friedrichOwnerMailTile');
-       const inbox=mountFriedrichOwnerInbox({db,host:document.getElementById('mail-host'),tile,allowed:()=>isOwner});
+       const inbox=mountFriedrichOwnerInbox({db,host:document.getElementById('mail-host'),tile,aiTile:document.getElementById('friedrichAiTile'),allowed:()=>isOwner});
        tile.onclick=()=>window.dispatchEvent(new CustomEvent('gp:friedrich-mail-area',{detail:true}));
        document.getElementById('leave').onclick=()=>{isOwner=false;inbox.sync();};
        await mountStock(db,()=>FRIEDRICH);
@@ -36,6 +37,13 @@ test('@smoke Friedrich inbox tile sits beside inventory, opens immediately, and 
   const tile=page.getByRole('button',{name:/Posteingang/});
   await expect(tile).toBeVisible();
   expect(await page.locator('#friedrichStockTile + #friedrichOwnerMailTile').count()).toBe(1);
+  const ai=page.getByRole('link',{name:/Friedrich AI/});
+  await expect(ai).toBeVisible();
+  expect(await page.locator('#friedrichOwnerMailTile + #friedrichAiTile').count()).toBe(1);
+  const [team]=await Promise.all([page.waitForEvent('popup'),ai.click()]);
+  await expect(team.getByRole('heading',{name:'Friedrich AI · Team'})).toBeVisible();
+  await expect(team).toHaveURL(fixture+'/friedrich-ai/');
+  await team.close();
   expect(reads).toBe(0);
   await tile.click();
   await expect(page.getByText('Synthetische Friedrich-Testmail')).toBeVisible();
@@ -55,6 +63,7 @@ test('@smoke Friedrich inbox tile sits beside inventory, opens immediately, and 
 
   await page.getByRole('button',{name:'Betrieb wechseln'}).click();
   await expect(tile).toBeHidden();
+  await expect(ai).toBeHidden();
   await expect(page.getByText('Bestellung oder Reservierung ans Team',{exact:true})).toBeHidden();
   await expect(page.getByText('Synthetische Friedrich-Testmail')).toHaveCount(0);
   await expect(page.getByText(/test@example.invalid/)).toHaveCount(0);
