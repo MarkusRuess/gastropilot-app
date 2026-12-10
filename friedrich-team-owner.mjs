@@ -30,7 +30,8 @@ export function mountTeamInvites({db,host,allowed}){
     presence.textContent=online===1?'1 Gerät online':online+' Geräte online';
     for(const device of res.data){
       const disabled=!!device.revoked_at, expired=Date.parse(device.token_until??device.invite_until)<=Date.now();
-      const entry=make('li',device.label+' · '+(disabled?'Gesperrt':expired?'Abgelaufen':device.activated_at?(device.online===true?'Online':'Offline'):'Einladung offen'));
+      const entry=make('li');
+      entry.append(make('span',device.label+' · '+(disabled?'Gesperrt':expired?'Abgelaufen':device.activated_at?(device.online===true?'Online':'Offline'):'Einladung offen')),' ');
       if(!disabled&&!expired){
         const revoke=make('button','Zugang sperren');revoke.type='button';
         revoke.onclick=async()=>{
