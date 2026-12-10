@@ -37,7 +37,7 @@ export function mountFriedrichOwnerInbox({db,host,tile,allowed}){
   panel.addEventListener('toggle',()=>{if(panel.open)void load();else clear();});
   button.addEventListener('click',()=>void load());
   doc.defaultView?.addEventListener('gp:friedrich-mail-area',({detail})=>{
-    if(detail===true&&allowed()){panel.open=true;void load();}
+    if(detail===true&&allowed()){panel.open=true;}
     else{panel.open=false;clear();}
   });
   sync();
