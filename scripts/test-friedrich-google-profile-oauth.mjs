@@ -138,3 +138,48 @@ test('direct publishing is active only on the verified Friedrich production proj
  assert.equal(productionGooglePostsEnabled(production,'false'),false);
  assert.equal(productionGooglePostsEnabled('https://other.invalid','true'),false);
 });
+test('edit is previewed, targets only the current live Friedrich post and PATCHes only text',async()=>{
+ const stored=await seal(secret,'fixture-refresh','owner-1');
+ const providerName=LOCAL_POSTS.split('/v4/')[1]+'/42';
+ let current={name:providerName,state:'LIVE',summary:'Original',updateTime:'2026-12-10T00:00:00Z',callToAction:{actionType:'ORDER',url:'https://dasfriedrich.at/friedrich-shop/'}};
+ let patches=0,claimKey=null;
+ const spy=mock.method(globalThis,'fetch',async(input,init)=>{
+   const u=new URL(input);
+   if(u.pathname==='/auth/v1/user')return j({id:'owner-1'});
+   if(u.pathname==='/rest/v1/business_members')return j([{role:'owner'}]);
+   if(u.pathname.endsWith('connection'))return j(stored);
+   if(u.host==='oauth2.googleapis.com')return j({access_token:'fixture-access',scope:GOOG_SCOPE});
+   if(u.pathname==='/v1/accounts')return j({accounts:[{name:'accounts/118299593833418495329'}]});
+   if(u.pathname==='/v1/accounts/118299593833418495329/locations')return j({locations:[{name:TARGET}]});
+   if(u.pathname.endsWith('post_claim')){const {p_hash}=JSON.parse(init.body);if(claimKey===p_hash)return j('duplicate');claimKey=p_hash;return j('claimed');}
+   if(u.pathname.endsWith('post_result'))return j(null);
+   if(u.origin+u.pathname===LOCAL_POSTS+'/42'){
+     if(init.method==='PATCH'){
+       patches++;assert.equal(u.searchParams.get('updateMask'),'summary');
+       assert.deepEqual(JSON.parse(init.body),{summary:'Neuer Text.'});
+       current={...current,summary:'Neuer Text.',updateTime:'2026-12-11T00:00:00Z'};return j(current);
+     }
+     return j({...current});
+   }
+   throw Error('unexpected');
+ });
+ try{
+   const h=factory(true);
+   const invoke=async(action,extra={})=>(await h(post(action,app,true,extra))).json();
+   const draft={id:'42',summary:'Neuer Text.'};
+   assert.equal((await invoke('preview_edit',{...draft,id:'42/other'})).status,'invalid_post');
+   const preview=await invoke('preview_edit',draft);
+   assert.equal(preview.current,'Original');assert.equal(preview.updated,draft.summary);assert.equal(patches,0);
+   current.summary='Inzwischen extern geändert';
+   assert.equal((await invoke('edit_post',{...draft,confirmation:preview.confirmation})).status,'stale_post');
+   assert.equal(patches,0);
+   current.state='PROCESSING';assert.equal((await invoke('preview_edit',draft)).status,'post_not_editable');
+   current.state='LIVE';
+   const newPreview=await invoke('preview_edit',draft);
+   const result=await invoke('edit_post',{...draft,confirmation:newPreview.confirmation});
+   assert.equal(result.status,'edit_accepted');assert.equal(result.post.summary,draft.summary);
+   assert.equal(current.callToAction.actionType,'ORDER');assert.equal(patches,1);
+   assert.equal((await invoke('edit_post',{...draft,confirmation:newPreview.confirmation})).status,'post_unchanged');
+   assert.equal(patches,1);
+ }finally{spy.mock.restore();}
+});

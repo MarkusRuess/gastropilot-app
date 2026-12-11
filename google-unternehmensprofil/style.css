@@ -12,3 +12,6 @@ fieldset{margin:18px 0 0;padding:16px;border:1px solid #d5e5dc;border-radius:8px
 textarea,input,select{width:100%;margin:4px 0 12px;padding:8px;font:inherit;border:1px solid #7d978e;border-radius:6px;color:inherit;background:#fff}
 #draft-confirm{margin-top:14px;padding:12px;background:#eff8f4;overflow-wrap:anywhere}
 #draft-render{white-space:pre-wrap}[hidden]{display:none!important}
+#posts-list li button{margin-left:8px;font-size:.86rem;background:white;color:#086554}
+#edit-confirm{margin-top:14px;padding:12px;background:#eff8f4;border-radius:8px}
+.post-copy{white-space:pre-wrap;overflow-wrap:anywhere}

@@ -41,3 +41,9 @@ export function publicPost(raw){
 export function isDisabled(data){
   return data?.error?.details?.some?.(d=>['SERVICE_DISABLED','API_DISABLED'].includes(d?.reason))===true;
 }
+export const goodPostId=id=>typeof id==='string'&&/^\d{1,32}$/.test(id);
+export function postRevision(raw){
+  const post=publicPost(raw);
+  if(!post||post.state!=='LIVE'||!normalizePost({summary:raw.summary}))return null;
+  return fingerprint(['localPostTextRevision',post.id,raw.summary,typeof raw.updateTime==='string'?raw.updateTime:'']);
+}

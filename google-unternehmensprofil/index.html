@@ -30,6 +30,20 @@
 <button type="button" id="load-posts">Beiträge direkt prüfen</button>
 <p id="posts-status" role="status"></p>
 <ul id="posts-list"></ul>
+<fieldset id="edit-editor" hidden>
+<legend>Bestehenden Beitrag bearbeiten</legend>
+<label for="edit-summary">Neuer Beitragstext</label>
+<textarea id="edit-summary" rows="5" maxlength="1500"></textarea>
+<div class="actions">
+<button type="button" id="edit-preview">Änderung prüfen</button>
+<button type="button" id="edit-cancel">Abbrechen</button>
+</div>
+<div id="edit-confirm" hidden>
+<p><strong>Bisher:</strong></p><p id="edit-before" class="post-copy"></p>
+<p><strong>Neu:</strong></p><p id="edit-after" class="post-copy"></p>
+<button type="button" id="edit-send">Diese Textänderung bei Google speichern</button>
+</div>
+</fieldset>
 <fieldset id="post-editor" hidden>
 <legend>Beitrag für Das Friedrich</legend>
 <label for="draft-summary">Beitragstext</label>

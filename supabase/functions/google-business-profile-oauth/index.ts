@@ -1,5 +1,5 @@
 import {GOOG_SCOPE,TOKEN,random,hash,goodState,consentUrl,locate,seal,unseal} from './core.mjs';
-import {LOCAL_POSTS,normalizePost,fingerprint,publicPost,isDisabled} from './posts.mjs';
+import {LOCAL_POSTS,normalizePost,fingerprint,publicPost,isDisabled,goodPostId,postRevision} from './posts.mjs';
 const APP='https://markusruess.github.io';
 const LANDING=APP+'/gastropilot-app/google-unternehmensprofil/';
 const REDIRECT='https://sjnwfwcpgwsavygewwzb.supabase.co/functions/v1/google-business-profile-oauth';
@@ -101,18 +101,22 @@ export function handler(config:{url:string;service:string;anon:string;clientId:s
        const draft=normalizePost(args.post);
        return draft?json({status:'preview_ok',draft,confirmation:await fingerprint(draft)}):json({status:'invalid_post'},400);
      }
-     if(!['status','check','posts','publish'].includes(args?.action))return json({status:'invalid'},400);
-     if(args.action==='publish'&&!config.allowPostsWrite)return json({status:'write_disabled'},409);
+     const editing=['preview_edit','edit_post'].includes(args?.action);
+     if(!editing&&!['status','check','posts','publish'].includes(args?.action))return json({status:'invalid'},400);
+     if((editing||args.action==='publish')&&!config.allowPostsWrite)return json({status:'write_disabled'},409);
      const post=args.action==='publish'?normalizePost(args.post):null;
      if(args.action==='publish'&&(!post||typeof args.confirmation!=='string'||
          !goodState(args.confirmation)||args.confirmation!==await fingerprint(post)))return json({status:'invalid_post'},400);
+     const edited=editing?normalizePost({summary:args.summary}):null;
+     if(editing&&(!goodPostId(args.id)||!edited||
+       (args.action==='edit_post'&&!goodState(args.confirmation))))return json({status:'invalid_post'},400);
      const encrypted=await rpc('friedrich_google_connection',{p_owner:uid,p_action:'read'});
      if(!encrypted)return json({status:'not_connected'});
      if(args.action==='status')return json({status:'stored'});
      let refresh:string;
      try {refresh=await unseal(clientSecret,encrypted,uid);}catch{return json({status:'reauthorize'},409);}
      const fresh=await token({grant_type:'refresh_token',refresh_token:refresh});
-     if(args.action==='posts'||args.action==='publish'){
+     if(editing||args.action==='posts'||args.action==='publish'){
        const headers={Authorization:'Bearer '+fresh.access_token};
        if(args.action==='posts'){
          const {res,data}=await request(LOCAL_POSTS+'?pageSize=10',{headers});
@@ -123,24 +127,44 @@ export function handler(config:{url:string;service:string;anon:string;clientId:s
          return json({status:'posts_ok',writeEnabled:config.allowPostsWrite===true,
            posts:(Array.isArray(data.localPosts)?data.localPosts:[]).slice(0,10).map(publicPost).filter(Boolean)});
        }
+       let writeUrl=LOCAL_POSTS,method='POST',claimHash=args.confirmation;
+       let writeBody:object|null=post;
+       if(editing){
+         const endpoint=LOCAL_POSTS+'/'+args.id;
+         const {res,data}=await request(endpoint,{headers});
+         if(!res.ok)return json({status:isDisabled(data)?'posts_api_disabled':'post_not_editable'},502);
+         const current=publicPost(data);
+         const revision=postRevision(data);
+         if(!current||current.id!==args.id||!revision)return json({status:'post_not_editable'},409);
+         if(current.summary===edited!.summary)return json({status:'post_unchanged'});
+         const before=await revision;
+         const confirmation=await fingerprint(['localPostEdit',args.id,before,edited!.summary]);
+         if(args.action==='preview_edit')return json({status:'edit_preview_ok',current:current.summary,updated:edited!.summary,confirmation});
+         if(args.confirmation!==confirmation)return json({status:'stale_post'},409);
+         writeUrl=endpoint+'?updateMask=summary';
+         method='PATCH';
+         writeBody={summary:edited!.summary};
+         // Lock the preceding revision, not just the specific proposal: only one edit wins.
+         claimHash=await fingerprint(['localPostEditClaim',args.id,before]);
+       }
        if(!await verify(fresh.access_token))return json({status:'missing'},409);
-       const claimed=await rpc('friedrich_google_post_claim',{p_owner:uid,p_hash:args.confirmation});
+       const claimed=await rpc('friedrich_google_post_claim',{p_owner:uid,p_hash:claimHash});
        if(claimed!=='claimed')return json({status:'duplicate_post'},409);
        let finalState='uncertain';
        try{
-         const {res,data}=await request(LOCAL_POSTS,{method:'POST',
-           headers:{...headers,'Content-Type':'application/json'},body:JSON.stringify(post)});
+         const {res,data}=await request(writeUrl,{method,
+           headers:{...headers,'Content-Type':'application/json'},body:JSON.stringify(writeBody)});
          if(!res.ok){
            if(res.status>=400&&res.status<500)finalState='denied';
            return json({status:isDisabled(data)?'posts_api_disabled':finalState==='denied'?'posts_denied':'post_uncertain'},502);
          }
          const result=publicPost(data);
-         if(!result)return json({status:'post_uncertain'},502);
+         if(!result||(editing&&(result.id!==args.id||result.summary!==edited!.summary)))return json({status:'post_uncertain'},502);
          finalState='accepted';
-         return json({status:'post_accepted',post:result});
+         return json({status:editing?'edit_accepted':'post_accepted',post:result});
        }catch{return json({status:'post_uncertain'},502);}
        finally{
-         try{await rpc('friedrich_google_post_result',{p_owner:uid,p_hash:args.confirmation,p_state:finalState});}catch{/* claim remains; never resend an ambiguous write */}
+         try{await rpc('friedrich_google_post_result',{p_owner:uid,p_hash:claimHash,p_state:finalState});}catch{/* claim remains; never resend an ambiguous write */}
        }
      }
      if(!await verify(fresh.access_token))return json({status:'missing'},409);

@@ -10,3 +10,5 @@ Die Veröffentlichung ist ausschließlich im verifizierten bestehenden Friedrich
 5. Windsor erst abkoppeln, wenn seine übrigen genutzten Wege separat ersetzt und geprüft wurden. Das umfasst insbesondere Facebook-Seiten und professionelle Instagram-Konten über eigene Meta-Berechtigungen; persönliche Facebook-Profile haben keinen entsprechenden Pages-Endpunkt. Analytics, Search Console und Merchant Center sind separate Quellen.
 
 Die Sperre speichert nur den Fingerabdruck des eingereichten Entwurfs, Inhaberbezug und den Einreichungsstatus, keinen Beitragstext oder Google-Token. Die bestehenden OAuth-Geheimnisse liegen unverändert nur in Supabase.
+
+„Text bearbeiten“ erlaubt nur den Beitragstext sichtbarer Beiträge des einen bestätigten Friedrich-Standorts. Die Vorher/Nachher-Vorschau liest den Beitrag frisch. Änderungen an dieser Fassung vor Bestätigung werden erkannt; konkurrierende GastroPilot-Änderungen derselben Fassung teilen sich eine Einreichungssperre. Bestellbutton und Originalfoto bleiben durch die Feldmaske unverändert. Kein Löschen und kein Ändern von Profilangaben.
