@@ -3,6 +3,24 @@ import { readFile } from 'node:fs/promises';
 const root=new URL('../../../',import.meta.url);
 const fixture='http://friedrich-mail.test';
 const files=new Set(['friedrich-stock.js','friedrich-stock-engine.mjs','friedrich-stock-costs.mjs','friedrich-owner-inbox.mjs','friedrich-team-owner.mjs','friedrich-team-intake-owner.mjs','friedrich-team-pilot.mjs','friedrich-ai/day-overview.mjs','friedrich-ai/cockpit.mjs']);
+const salesPath='friedrich_team_sales_overview';
+const stats={receipt_average_per_day:78,average_receipt:22.11,sales_through:'2026-12-09',articles:['Test-Melange','Test-Bauerntoast'],publication_should_not_render:'Unerlaubte Summe 8888'};
+async function expectSales(page){
+  const overview=page.getByRole('region',{name:'Überblick für heute'});
+  const strip=overview.getByRole('group',{name:'BONit-Belegübersicht'});
+  await expect(strip.getByText('78',{exact:true})).toBeVisible();
+  await expect(strip.getByText(/22,11/)).toBeVisible();
+  await expect(strip.getByText(/30 €/)).toBeVisible();
+  await expect(strip.getByText(/letzter abgeschlossener Tag: 09.12.26/)).toBeVisible();
+  await expect(overview.getByText('Aktiv beraten gehört zur Bestellannahme.',{exact:true})).toBeVisible();
+  await expect(overview.getByText(/Mehlspeise, zum Bauerntoast ein Getränk anbieten. Ein Nein/)).toBeVisible();
+  await expect(overview.getByText(/8888|Besucher/)).toHaveCount(0);
+  const accord=page.locator('details.friedrich-sales-top');
+  await expect(accord).not.toHaveAttribute('open','');
+  await accord.locator('summary').click();
+  await expect(accord.locator('li')).toHaveText(['Test-Melange','Test-Bauerntoast']);
+  await accord.locator('summary').click();
+}
 async function expectCompactCalendar(page){
   const overview=page.getByRole('region',{name:'Überblick für heute'});
   const pickup=page.getByRole('region',{name:'Abholkalender',exact:true});
@@ -10,7 +28,7 @@ async function expectCompactCalendar(page){
   await expect(pickup.getByRole('region',{name:'Monatsübersicht'})).toBeVisible();
   expect(await overview.evaluate(el=>el.nextElementSibling?.getAttribute('aria-label'))).toBe('Abholkalender');
   const box=await overview.boundingBox();
-  expect(box.height).toBeLessThan(172);
+  expect(box.height).toBeLessThan(240);
   expect(await pickup.evaluate(el=>el.scrollWidth<=el.clientWidth+1)).toBe(true);
 }
 
@@ -35,6 +53,7 @@ test('@smoke Friedrich inbox and AI tiles open the right destinations for the ow
         onAuthStateChange(fn){window.addEventListener('qa:logout',()=>fn('SIGNED_OUT',null));}
       },from:()=>member,rpc:async (name,args)=>{
         if(mode)throw Error('unauthorized account should not reach the queue');
+        if(name==='friedrich_team_sales_overview'){if(args?.p_token!=null)throw Error('owner RPC used team token'); return {data:${JSON.stringify(stats)}};}
         if(name==='friedrich_team_goal_progress')return {data:{percent:28.1,day:new Intl.DateTimeFormat('sv-SE',{timeZone:'Europe/Vienna'}).format(new Date())}};
         if(name==='friedrich_team_pilot_feed')return {data:[{id:'00000000-0000-4000-8000-000000000456',kind:'reservation_request',event_at:'2026-12-10T18:00:00Z',details:{guests:4,name:'Testgast Pilot'},status:version===1?'open':'taken',version},{id:'00000000-0000-4000-8000-000000000457',kind:'order',event_at:'2026-12-10T23:15:00Z',details:{orderNumber:'999',positions:[{product:'Testbrötchen',quantity:2}]},status:'ready',version:1}]};
         if(name==='friedrich_team_pilot_contacts')return {data:{'00000000-0000-4000-8000-000000000457':{name:'Testkontakt Kalender',phone:'+43 1234567'}}};
@@ -45,7 +64,7 @@ test('@smoke Friedrich inbox and AI tiles open the right destinations for the ow
   await context.route(fixture+'/**',async route=>{
     const f=new URL(route.request().url()).pathname.slice(1);
     if(files.has(f))return route.fulfill({contentType:'text/javascript',body:await readFile(new URL(f,root),'utf8')});
-    const standalone={'friedrich-ai/pilot.html':'text/html','friedrich-ai/pilot.mjs':'text/javascript','friedrich-ai/pilot.css':'text/css','friedrich-ai/team.css':'text/css'};
+    const standalone={'friedrich-ai/pilot.html':'text/html','friedrich-ai/pilot.mjs':'text/javascript','friedrich-ai/pilot.css':'text/css','friedrich-ai/team.css':'text/css','friedrich-ai/sales-overview.css':'text/css'};
     if(Object.hasOwn(standalone,f))return route.fulfill({contentType:standalone[f],body:await readFile(new URL(f,root),'utf8')});
     if(f!=='fixture')return route.abort();
     return route.fulfill({contentType:'text/html',body:`<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width">
@@ -92,6 +111,7 @@ test('@smoke Friedrich inbox and AI tiles open the right destinations for the ow
   const cockpitNav=ownerTab.getByRole('navigation',{name:'Friedrich AI Bereiche'});
   await expect(cockpitNav.getByRole('button')).toHaveCount(4);
   await expectCompactCalendar(ownerTab);
+  await expectSales(ownerTab);
   await ownerTab.getByLabel('Abholdatum').fill('2026-12-11');
   await expect(ownerTab.getByText('2 × Testbrötchen',{exact:true})).toBeVisible();
   await expect(ownerTab.getByText('Name: Testkontakt Kalender')).toBeVisible();
@@ -118,11 +138,13 @@ test('@smoke Friedrich inbox and AI tiles open the right destinations for the ow
   await expect(page).toHaveURL(fixture+'/fixture');
   await ownerTab.evaluate(()=>window.dispatchEvent(new Event('qa:logout')));
   await expect(day).toBeHidden();
+  await expect(ownerTab.getByText('Test-Melange',{exact:true})).toHaveCount(0);
   await expect(ownerTab.getByText('Testgast Pilot · 4 Gäste',{exact:true})).toHaveCount(0);
   for(const [mode,notice] of [['other',/keinen Verwaltungszugriff/],['signed-out',/Bitte melde dich zuerst/]]){
     await ownerTab.goto(new URL(url+'?qa='+mode,page.url()).href);
     await expect(ownerTab.getByRole('status')).toContainText(notice);
     await expect(ownerTab.getByText('Testgast Pilot · 4 Gäste',{exact:true})).toHaveCount(0);
+    await expect(ownerTab.getByText('Top 30 · Das sollte immer da sein',{exact:true})).toBeHidden();
   }
   await ownerTab.close();
   expect(reads).toBe(0);
@@ -159,7 +181,7 @@ test('@smoke Friedrich inbox and AI tiles open the right destinations for the ow
 test('@smoke team phone instructions are always visible above registration',async({page})=>{
   await page.route(fixture+'/**',async route=>{
     const f=new URL(route.request().url()).pathname.slice(1);
-    const formats={'friedrich-ai/':'text/html','friedrich-ai/team.css':'text/css','friedrich-ai/team.mjs':'text/javascript','friedrich-ai/day-overview.mjs':'text/javascript','friedrich-ai/cockpit.mjs':'text/javascript'};
+    const formats={'friedrich-ai/':'text/html','friedrich-ai/team.css':'text/css','friedrich-ai/team.mjs':'text/javascript','friedrich-ai/sales-overview.css':'text/css','friedrich-ai/day-overview.mjs':'text/javascript','friedrich-ai/cockpit.mjs':'text/javascript'};
     if(!Object.hasOwn(formats,f))return route.abort();
     return route.fulfill({contentType:formats[f],body:await readFile(new URL(f==='friedrich-ai/'?f+'index.html':f,root),'utf8')});
   });
@@ -176,13 +198,19 @@ test('@smoke team phone instructions are always visible above registration',asyn
     const cors={'Access-Control-Allow-Origin':fixture,'Access-Control-Allow-Methods':'POST, OPTIONS','Access-Control-Allow-Headers':'apikey, content-type'};
     if(route.request().method()==='OPTIONS')return route.fulfill({status:204,headers:cors});
     const rows=[{id:'00000000-0000-4000-8000-000000000457',kind:'order',event_at:'2026-12-11T09:00:00Z',woo_pickup_until:'10:15:00',details:{orderNumber:'999',positions:[{product:'Testbrötchen',quantity:2}]},contact:{name:'Team-Testkontakt',phone:'+43 1234567'},shop:{currency:'EUR',total:1040,atPickup:true,address:'Testadresse',items:[{price:1040,sku:'TEST-1'}]},status:'open',version:1}];
-    return route.fulfill({headers:cors,json:route.request().url().endsWith('friedrich_team_feed')?rows:{}});
+    const url=route.request().url();
+    if(url.endsWith(salesPath)){
+      expect(route.request().postDataJSON()).toEqual({p_token:'a'.repeat(64)});
+      return route.fulfill({headers:cors,json:stats});
+    }
+    return route.fulfill({headers:cors,json:url.endsWith('friedrich_team_feed')?rows:null});
   });
   await page.evaluate(()=>localStorage.setItem('das-friedrich-ai:team-device:v1','a'.repeat(64)));
   const heartbeat=page.waitForRequest(r=>r.method()==='POST'&&r.url().endsWith('friedrich_team_presence'));
   await page.reload();
   expect((await heartbeat).postDataJSON().p_active).toBe(true);
   await expectCompactCalendar(page);
+  await expectSales(page);
   await page.getByLabel('Abholdatum').fill('2026-12-11');
   await expect(page.getByText('Name: Team-Testkontakt')).toBeVisible();
   await expect(page.getByRole('link',{name:'+43 1234567'})).toHaveAttribute('href','tel:+431234567');

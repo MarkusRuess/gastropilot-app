@@ -2,13 +2,22 @@ const viennaDay = new Intl.DateTimeFormat('sv-SE', {timeZone:'Europe/Vienna',yea
 const percentLabel = new Intl.NumberFormat('de-AT', {maximumFractionDigits:1,minimumFractionDigits:1});
 const dayLabel = new Intl.DateTimeFormat('de-AT', {dateStyle:'long',timeZone:'Europe/Vienna'});
 const lines = [
-  'Gemeinsam Gas geben!',
-  'Ein herzliches Willkommen macht den Unterschied.',
-  'Gut vorbereitet, entspannt serviert.',
-  'Ein kurzer Zuruf spart dem Team viele Wege.',
-  'Kleine Aufmerksamkeiten bleiben Gästen in Erinnerung.',
-  'Ein klarer Überblick bringt Ruhe in den Service.',
-  'Wenn viel los ist: kurz abstimmen, dann gemeinsam weiter.'
+  'Ein herzliches Grüß Gott macht den Anfang.', 'Am Tisch merkt man schnell, wer gerade Zeit für eine Empfehlung hat.',
+  'Wer nachfragt, muss später weniger raten.', 'Wenn es voll wird, hilft ein kurzer Blick zum Team.',
+  'Lieber einmal klar nachfragen als zweimal nachtragen.', 'Freundlich bleiben geht auch, wenn es schnell gehen muss.',
+  'Ein guter Tipp ist kurz und passt zur Bestellung.', 'Gäste merken, wenn wir ihnen wirklich zuhören.',
+  'Wer gerade Luft hat, hilft dort, wo es eng wird.', 'Ein Danke am richtigen Moment bleibt hängen.',
+  'Bei einer neuen Mehlspeise hilft ein Satz dazu, wie sie schmeckt.', 'Auch Stammgäste freuen sich über etwas Neues.',
+  'Wenn etwas aus ist, gleich eine passende Alternative nennen.', 'Ein guter Service lässt dem Gast Zeit für seine Entscheidung.',
+  'Eine kurze Rückmeldung ist besser als Rätselraten.', 'Ein Lächeln beim Verabschieden kostet keine Zeit.',
+  'Sonderwünsche lieber gleich eindeutig notieren.', 'Die beste Empfehlung ist die, die man selbst gern bestellt.',
+  'Wenn sich jemand nicht entscheiden kann, reichen meist zwei Vorschläge.', 'Am Telefon hilft es, die Abholzeit kurz zu wiederholen.',
+  'Auch in der Hektik ist Zeit für ein freundliches Wort.', 'Ein genauer Blick auf den Bon erspart Rückfragen.',
+  'Ein klares Nein ist genauso in Ordnung wie ein Ja.', 'Wer den Gast beim Namen kennt, darf ihn ruhig begrüßen.',
+  'Ein kurzer Wechsel im Team kann viel Ruhe bringen.', 'Was am Tisch gut ankommt, ruhig dem Team weitersagen.',
+  'Wenn du etwas nicht weißt, frag nach. Das kommt besser an als Raten.', 'Ein guter Tipp ist einer, den der Gast brauchen kann.',
+  'Bei Wartezeit hilft eine ehrliche Auskunft mehr als ein Versprechen.', 'Erst zuhören, dann empfehlen.',
+  'Ein ruhiger Ton macht auch volle Stunden leichter.'
 ];
 
 export const todayVienna = (date = new Date()) => viennaDay.format(date);
@@ -25,10 +34,24 @@ export function dayOverview(rows, progress, now = new Date()) {
   const rotation = Math.floor(Date.UTC(year,month-1,day)/86400000);
   return {date,daysLeft,percent:p,orders:localRows.filter(row=>row.kind==='order'&&active(row)).length,
     reservations:localRows.filter(row=>row.kind==='reservation_request'&&active(row)).length,
-    line:p!==null&&p>=100?'Monatsziel erreicht. Starkes Team!':lines[rotation%lines.length]};
+    line:lines[rotation%lines.length],goalReached:p!==null&&p>=100};
 }
 
-export function mountTeamDayOverview(host) {
+const bonDay = new Intl.DateTimeFormat('de-AT', {dateStyle:'short',timeZone:'Europe/Vienna'});
+const bonCount = new Intl.NumberFormat('de-AT',{maximumFractionDigits:1});
+const bonEuro = new Intl.NumberFormat('de-AT',{style:'currency',currency:'EUR'});
+
+export function teamSalesOverview(data) {
+  if(!data || typeof data!=='object' || Array.isArray(data))return null;
+  const stamp=typeof data.sales_through==='string' && /^\d{4}-\d{2}-\d{2}$/.test(data.sales_through)
+    ? new Date(data.sales_through+'T12:00:00Z'):null;
+  const through=stamp&&Number.isFinite(+stamp)&&stamp.toISOString().slice(0,10)===data.sales_through?stamp:null;
+  const amount=v=>through&&Number.isFinite(v)&&v>=0?v:null;
+  const articles=[...new Set((Array.isArray(data.articles)?data.articles:[]).filter(v=>typeof v==='string').map(v=>v.trim()).filter(v=>v.length>0&&v.length<=200))].slice(0,30);
+  return {through,receipts:amount(data.receipt_average_per_day),average:amount(data.average_receipt),articles};
+}
+
+export function mountTeamDayOverview(host,{showSales=true}={}) {
   const doc = host.ownerDocument;
   const make = (tag, text) => Object.assign(doc.createElement(tag), {textContent:text??''});
   const section = make('section');section.className = 'friedrich-day-overview';
@@ -42,20 +65,46 @@ export function mountTeamDayOverview(host) {
   const progress=make('progress');progress.max=100;progress.setAttribute('aria-label','Monatsziel erreicht');
   const counts=make('p');counts.className='friedrich-day-counts';
   const stamp=make('small');
+  const advice=make('p');advice.className='friedrich-sales-advice';
+  advice.append(make('strong','Aktiv beraten gehört zur Bestellannahme.'),' Zur Melange eine Mehlspeise, zum Bauerntoast ein Getränk anbieten. Ein Nein akzeptieren wir freundlich.');
+  const sales=make('div');sales.className='friedrich-sales-strip';sales.setAttribute('aria-label','BONit-Belegübersicht');sales.setAttribute('role','group');sales.hidden=true;
+  const receipt=make('strong'),avg=make('strong'),target=make('strong','30 €'),salesStamp=make('small');
+  salesStamp.className='friedrich-sales-stamp';
+  for(const [value,name] of [[receipt,'Ø Rechnungen je Verkaufstag'],[avg,'Ø je Rechnung (brutto)'],[target,'Teamziel je Rechnung']]){
+    const cell=make('span');cell.append(value,make('span',name));sales.append(cell);
+  }
+  sales.append(salesStamp);
+  const articlesBox=make('details');articlesBox.className='friedrich-sales-top';articlesBox.hidden=true;
+  const articleList=make('ul');articlesBox.append(make('summary','Top 30 · Das sollte immer da sein'),articleList);
+  let renderedArticles=[];
+  function renderSales(input){
+    const summary=teamSalesOverview(input);
+    sales.hidden=!summary;
+    receipt.textContent=summary?.receipts==null?'–':bonCount.format(summary.receipts);
+    avg.textContent=summary?.average==null?'–':bonEuro.format(summary.average);
+    salesStamp.textContent=summary?.through?'BONit · letzter abgeschlossener Tag: '+bonDay.format(summary.through):'Noch kein abgeschlossener BONit-Tag verfügbar.';
+    const next=summary?.articles??[];
+    if(next.length!==renderedArticles.length||next.some((value,i)=>value!==renderedArticles[i])){
+      articleList.replaceChildren(...next.map(name=>make('li',name)));renderedArticles=next;
+    }
+    articlesBox.hidden=!next.length;
+    if(!next.length)articlesBox.open=false;
+  }
   top.append(title,clock);
   metricRow.append(metric,metricHint);foot.append(counts,stamp);
   section.append(top,quote,metricRow,progress,foot);
+  if(showSales){section.append(advice,sales);host.append(articlesBox);}
   host.prepend(section);section.hidden=true;
-  return {clear(){section.hidden=true;},update(rows,goal,now=new Date()){
+  return {clear(){section.hidden=true;renderSales(null);},update(rows,goal,now=new Date(),summary=null){
     const data=dayOverview(rows,goal,now);
     clock.textContent=data.daysLeft===0?'Letzter Tag des Monats':data.daysLeft+(data.daysLeft===1?' Tag':' Tage')+' bis Monatsende';
     quote.textContent=data.line;
     metric.textContent=data.percent===null?'Noch kein Wert':percentLabel.format(data.percent)+' %';
-    metricHint.textContent=data.percent===null?'Monatsziel: kein bestätigter Stand verfügbar':'des Monatsziels erreicht';
+    metricHint.textContent=data.percent===null?'Monatsziel: kein bestätigter Stand verfügbar':data.goalReached?'des Monatsziels · Ziel erreicht!':'des Monatsziels erreicht';
     progress.hidden=data.percent===null;
     if(data.percent!==null){progress.value=Math.min(data.percent,100);progress.setAttribute('aria-valuetext',metric.textContent);}
     counts.textContent='Heute noch aktiv: '+data.orders+(data.orders===1?' Bestellung':' Bestellungen')+' · '+data.reservations+(data.reservations===1?' Reservierung':' Reservierungen');
     stamp.textContent='Stand: '+dayLabel.format(now);
-    section.hidden=false;
+    if(showSales)renderSales(summary);section.hidden=false;
   }};
 }
