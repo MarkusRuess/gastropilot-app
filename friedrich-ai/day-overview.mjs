@@ -1,4 +1,4 @@
-import {mountMenuPanel} from './cockpit.mjs?v=20261211-steady-menu';
+import {mountMenuPanel} from './cockpit.mjs?v=20261211-prep-date';
 const viennaDay = new Intl.DateTimeFormat('sv-SE', {timeZone:'Europe/Vienna',year:'numeric',month:'2-digit',day:'2-digit'});
 const percentLabel = new Intl.NumberFormat('de-AT', {maximumFractionDigits:1,minimumFractionDigits:1});
 const dayLabel = new Intl.DateTimeFormat('de-AT', {dateStyle:'long',timeZone:'Europe/Vienna'});
