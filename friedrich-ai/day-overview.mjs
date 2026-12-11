@@ -1,3 +1,4 @@
+import {mountMenuPanel} from './cockpit.mjs?v=20261211-steady-menu';
 const viennaDay = new Intl.DateTimeFormat('sv-SE', {timeZone:'Europe/Vienna',year:'numeric',month:'2-digit',day:'2-digit'});
 const percentLabel = new Intl.NumberFormat('de-AT', {maximumFractionDigits:1,minimumFractionDigits:1});
 const dayLabel = new Intl.DateTimeFormat('de-AT', {dateStyle:'long',timeZone:'Europe/Vienna'});
@@ -80,11 +81,11 @@ export function mountTeamDayOverview(host,{showSales=true}={}) {
   const targetPercent=make('small');targetRow.append(meter,targetPercent);targetRow.hidden=true;
   const salesFoot=make('div');salesFoot.className='friedrich-sales-foot';salesFoot.append(salesStamp,targetRow);
   sales.append(salesFoot);
-  const articlesBox=make('details');articlesBox.className='friedrich-cockpit-top friedrich-menu-detail';articlesBox.hidden=true;
-  const articleButton=make('summary');articleButton.className='friedrich-cockpit-tile';
-  articleButton.append(make('strong','Top 30 Artikel'),make('small','Das sollte immer da sein'));
+  const articlesBox=make('section');articlesBox.className='friedrich-cockpit-top';
   const articleList=make('ol');articleList.setAttribute('aria-label','Top 30 Artikel');
-  articlesBox.append(articleButton,articleList);
+  articlesBox.append(articleList);
+  const articlesMenu=showSales?mountMenuPanel(host,{id:'friedrich-top-articles',title:'Top 30 Artikel',subtitle:'Das sollte immer da sein',panel:articlesBox}):null;
+  articlesMenu?.setVisible(false);
   let renderedArticles=[];
   function renderSales(input){
     const summary=teamSalesOverview(input);
@@ -103,17 +104,16 @@ export function mountTeamDayOverview(host,{showSales=true}={}) {
     salesStamp.textContent=summary?.through?'BONit · letzter Abschlusstag: '+bonDay.format(summary.through):'Noch kein abgeschlossener BONit-Tag verfügbar.';
     const next=summary?.articles??[];
     if(next.length!==renderedArticles.length||next.some((value,i)=>value!==renderedArticles[i])){
-      articleList.replaceChildren(...next.map(name=>make('li',name)));renderedArticles=next;
+      articleList.replaceChildren(...next.map((name,i)=>{const li=make('li');const rank=make('span',String(i+1).padStart(2,'0'));rank.className='friedrich-article-rank';rank.setAttribute('aria-hidden','true');li.append(rank,make('span',name));return li;}));renderedArticles=next;
     }
-    articlesBox.hidden=!next.length;
-    if(!next.length)articlesBox.open=false;
+    articlesMenu?.setVisible(Boolean(next.length));
   }
   top.append(title,clock);
   metricRow.append(metric,metricHint);foot.append(counts);if(!showSales)foot.append(stamp);
   section.append(top,quote,metricRow,progress);
   if(showSales){section.classList.add('friedrich-day-overview-sales');section.append(adviceBox);}
   section.append(foot);
-  if(showSales){section.append(sales);(host.querySelector('.friedrich-cockpit-nav')??host).append(articlesBox);}
+  if(showSales)section.append(sales);
   host.prepend(section);section.hidden=true;
   return {clear(){section.hidden=true;adviceBox.hidden=true;renderSales(null);},update(rows,goal,now=new Date(),summary=null){
     const data=dayOverview(rows,goal,now);
