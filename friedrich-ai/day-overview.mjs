@@ -65,10 +65,10 @@ export function mountTeamDayOverview(host,{showSales=true}={}) {
   const progress=make('progress');progress.max=100;progress.setAttribute('aria-label','Monatsziel erreicht');
   const counts=make('p');counts.className='friedrich-day-counts';
   const stamp=make('small');
-  const adviceBox=make('details');adviceBox.className='friedrich-sales-top';adviceBox.hidden=true;
-  const advice=make('p');advice.className='friedrich-sales-advice';
-  advice.append(make('strong','Aktiv beraten gehört zur Bestellannahme.'),' Zur Melange eine Mehlspeise, zum Bauerntoast ein Getränk anbieten. Ein Nein akzeptieren wir freundlich.');
-  adviceBox.append(make('summary','Aktiv beraten'),advice);
+  const adviceBox=make('details');adviceBox.className='friedrich-sales-motivation';adviceBox.hidden=true;
+  const advice=make('p','Zur Melange eine Mehlspeise, zum Bauerntoast ein Getränk anbieten. Ein Nein akzeptieren wir freundlich.');
+  advice.className='friedrich-sales-advice';
+  adviceBox.append(make('summary','Aktiv beraten gehört zur Bestellannahme.'),advice);
   const sales=make('div');sales.className='friedrich-sales-strip';sales.setAttribute('aria-label','BONit-Belegübersicht');sales.setAttribute('role','group');sales.hidden=true;
   const receipt=make('strong'),avg=make('strong'),target=make('strong','30 €'),salesStamp=make('small');
   salesStamp.className='friedrich-sales-stamp';
@@ -80,8 +80,11 @@ export function mountTeamDayOverview(host,{showSales=true}={}) {
   const targetPercent=make('small');targetRow.append(meter,targetPercent);targetRow.hidden=true;
   const salesFoot=make('div');salesFoot.className='friedrich-sales-foot';salesFoot.append(salesStamp,targetRow);
   sales.append(salesFoot);
-  const articlesBox=make('details');articlesBox.className='friedrich-sales-top';articlesBox.hidden=true;
-  const articleList=make('ul');articlesBox.append(make('summary','Top 30 · Das sollte immer da sein'),articleList);
+  const articlesBox=make('details');articlesBox.className='friedrich-cockpit-top';articlesBox.hidden=true;
+  const articleButton=make('summary');articleButton.className='friedrich-cockpit-tile';
+  articleButton.append(make('strong','Top 30 Artikel'),make('small','Das sollte immer da sein'));
+  const articleList=make('ol');articleList.setAttribute('aria-label','Top 30 Artikel');
+  articlesBox.append(articleButton,articleList);
   let renderedArticles=[];
   function renderSales(input){
     const summary=teamSalesOverview(input);
@@ -107,8 +110,10 @@ export function mountTeamDayOverview(host,{showSales=true}={}) {
   }
   top.append(title,clock);
   metricRow.append(metric,metricHint);foot.append(counts);if(!showSales)foot.append(stamp);
-  section.append(top,quote,metricRow,progress,foot);
-  if(showSales){section.classList.add('friedrich-day-overview-sales');section.append(sales);host.append(adviceBox,articlesBox);}
+  section.append(top,quote,metricRow,progress);
+  if(showSales){section.classList.add('friedrich-day-overview-sales');section.append(adviceBox);}
+  section.append(foot);
+  if(showSales){section.append(sales);(host.querySelector('.friedrich-cockpit-nav')??host).append(articlesBox);}
   host.prepend(section);section.hidden=true;
   return {clear(){section.hidden=true;adviceBox.hidden=true;adviceBox.open=false;renderSales(null);},update(rows,goal,now=new Date(),summary=null){
     const data=dayOverview(rows,goal,now);

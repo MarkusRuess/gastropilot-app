@@ -18,17 +18,19 @@ async function expectSales(page){
   await expect(strip.getByText(/30 €/)).toBeVisible();
   await expect(strip.getByRole('progressbar',{name:'Anteil am Teamziel je Rechnung'})).toHaveAttribute('aria-valuetext','74 % vom Teamziel je Rechnung');
   await expect(strip.getByText(/letzter Abschlusstag: 09.12.26/)).toBeVisible();
-  const advice=page.locator('details').filter({has:page.locator('summary').filter({hasText:/^Aktiv beraten$/})});
+  const advice=overview.locator('details.friedrich-sales-motivation');
   await expect(advice).not.toHaveAttribute('open','');
-  await advice.locator('summary').click();
   await expect(advice.getByText('Aktiv beraten gehört zur Bestellannahme.',{exact:true})).toBeVisible();
+  expect(await advice.evaluate(el=>el.previousElementSibling?.getAttribute('aria-label'))).toBe('Monatsziel erreicht');
+  await advice.locator('summary').click();
   await expect(advice.getByText(/Mehlspeise, zum Bauerntoast ein Getränk anbieten. Ein Nein/)).toBeVisible();
   await advice.locator('summary').click();
   await expect(overview.getByText(/8888|Besucher/)).toHaveCount(0);
-  const accord=page.locator('details.friedrich-sales-top').filter({has:page.locator('summary').filter({hasText:/^Top 30 · Das sollte immer da sein$/})});
+  const accord=page.getByRole('navigation',{name:'Friedrich AI Bereiche'}).locator('details.friedrich-cockpit-top');
+  await expect(accord.locator('summary')).toContainText('Top 30 Artikel');
   await expect(accord).not.toHaveAttribute('open','');
   await accord.locator('summary').click();
-  await expect(accord.locator('li')).toHaveText(['Test-Melange','Test-Bauerntoast']);
+  await expect(accord.locator('ol[aria-label="Top 30 Artikel"] li')).toHaveText(['Test-Melange','Test-Bauerntoast']);
   await accord.locator('summary').click();
 }
 async function expectCompactCalendar(page){
@@ -129,7 +131,7 @@ test('@smoke Friedrich inbox and AI tiles open the right destinations for the ow
   await expect(day.getByText(/Monatsende|Letzter Tag des Monats/)).toBeVisible();
   await expect(ownerTab.getByLabel('Team-Passwort')).toHaveCount(0);
   const cockpitNav=ownerTab.getByRole('navigation',{name:'Friedrich AI Bereiche'});
-  await expect(cockpitNav.getByRole('button')).toHaveCount(4);
+  await expect(cockpitNav.locator('button.friedrich-cockpit-tile')).toHaveCount(4);
   await expectCompactCalendar(ownerTab);
   await expectSales(ownerTab);
   const prep=ownerTab.locator('details.friedrich-prep');
