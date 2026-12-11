@@ -148,6 +148,9 @@ export function handler(config:{url:string;service:string;anon:string;clientId:s
    }catch(e){return json({status:e instanceof Failure?e.kind:'temporary'},502);}
  };
 }
+// The owner verified a real direct posts read on the approved Friedrich Google project.
+export const productionGooglePostsEnabled=(projectUrl:string,override:string)=>
+ projectUrl==='https://sjnwfwcpgwsavygewwzb.supabase.co'&&override!=='false';
 if(import.meta.main)Deno.serve(handler({url:env('SUPABASE_URL'),service:env('SUPABASE_SERVICE_ROLE_KEY'),
  anon:env('SUPABASE_ANON_KEY'),clientId:env('GBP_GOOGLE_CLIENT_ID'),clientSecret:env('GBP_GOOGLE_CLIENT_SECRET'),
- allowPostsWrite:env('GBP_GOOGLE_POSTS_WRITE_ENABLED')==='true'}));
+ allowPostsWrite:productionGooglePostsEnabled(env('SUPABASE_URL'),env('GBP_GOOGLE_POSTS_WRITE_ENABLED'))}));

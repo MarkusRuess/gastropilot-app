@@ -2,7 +2,7 @@ import {test,mock} from 'node:test';
 import assert from 'node:assert/strict';
 import {GOOG_SCOPE,TARGET,hash,random,locate,seal,unseal} from '../supabase/functions/google-business-profile-oauth/core.mjs';
 import {LOCAL_POSTS,normalizePost,publicPost} from '../supabase/functions/google-business-profile-oauth/posts.mjs';
-import {handler} from '../supabase/functions/google-business-profile-oauth/index.ts';
+import {handler,productionGooglePostsEnabled} from '../supabase/functions/google-business-profile-oauth/index.ts';
 const app='https://markusruess.github.io', url='https://project.stub.invalid', endpoint='https://function.stub.invalid';
 const secret='local-fake-secret-123456789';
 const factory=(allowPostsWrite=false)=>handler({url,anon:'fake-anon',service:'fake-service',clientId:'fixture.apps.googleusercontent.com',clientSecret:secret,allowPostsWrite});
@@ -130,4 +130,11 @@ test('direct listing, preview and owner-only confirmed submit deduplicate; disab
    assert.equal((await invoke('publish',approved)).status,'duplicate_post');
    assert.deepEqual(results,['accepted','uncertain']);assert.equal(mutations,2);
  }finally{spy.mock.restore();}
+});
+
+test('direct publishing is active only on the verified Friedrich production project, with kill switch',()=>{
+ const production='https://sjnwfwcpgwsavygewwzb.supabase.co';
+ assert.equal(productionGooglePostsEnabled(production,''),true);
+ assert.equal(productionGooglePostsEnabled(production,'false'),false);
+ assert.equal(productionGooglePostsEnabled('https://other.invalid','true'),false);
 });
