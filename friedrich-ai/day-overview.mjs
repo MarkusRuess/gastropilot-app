@@ -65,8 +65,10 @@ export function mountTeamDayOverview(host,{showSales=true}={}) {
   const progress=make('progress');progress.max=100;progress.setAttribute('aria-label','Monatsziel erreicht');
   const counts=make('p');counts.className='friedrich-day-counts';
   const stamp=make('small');
+  const adviceBox=make('details');adviceBox.className='friedrich-sales-top';adviceBox.hidden=true;
   const advice=make('p');advice.className='friedrich-sales-advice';
   advice.append(make('strong','Aktiv beraten gehört zur Bestellannahme.'),' Zur Melange eine Mehlspeise, zum Bauerntoast ein Getränk anbieten. Ein Nein akzeptieren wir freundlich.');
+  adviceBox.append(make('summary','Aktiv beraten'),advice);
   const sales=make('div');sales.className='friedrich-sales-strip';sales.setAttribute('aria-label','BONit-Belegübersicht');sales.setAttribute('role','group');sales.hidden=true;
   const receipt=make('strong'),avg=make('strong'),target=make('strong','30 €'),salesStamp=make('small');
   salesStamp.className='friedrich-sales-stamp';
@@ -93,9 +95,9 @@ export function mountTeamDayOverview(host,{showSales=true}={}) {
   top.append(title,clock);
   metricRow.append(metric,metricHint);foot.append(counts,stamp);
   section.append(top,quote,metricRow,progress,foot);
-  if(showSales){section.append(advice,sales);host.append(articlesBox);}
+  if(showSales){section.classList.add('friedrich-day-overview-sales');section.append(sales);host.append(adviceBox,articlesBox);}
   host.prepend(section);section.hidden=true;
-  return {clear(){section.hidden=true;renderSales(null);},update(rows,goal,now=new Date(),summary=null){
+  return {clear(){section.hidden=true;adviceBox.hidden=true;adviceBox.open=false;renderSales(null);},update(rows,goal,now=new Date(),summary=null){
     const data=dayOverview(rows,goal,now);
     clock.textContent=data.daysLeft===0?'Letzter Tag des Monats':data.daysLeft+(data.daysLeft===1?' Tag':' Tage')+' bis Monatsende';
     quote.textContent=data.line;
@@ -105,6 +107,6 @@ export function mountTeamDayOverview(host,{showSales=true}={}) {
     if(data.percent!==null){progress.value=Math.min(data.percent,100);progress.setAttribute('aria-valuetext',metric.textContent);}
     counts.textContent='Heute noch aktiv: '+data.orders+(data.orders===1?' Bestellung':' Bestellungen')+' · '+data.reservations+(data.reservations===1?' Reservierung':' Reservierungen');
     stamp.textContent='Stand: '+dayLabel.format(now);
-    if(showSales)renderSales(summary);section.hidden=false;
+    if(showSales){renderSales(summary);adviceBox.hidden=false;}section.hidden=false;
   }};
 }

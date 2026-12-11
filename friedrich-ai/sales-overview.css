@@ -1,5 +1,12 @@
 .friedrich-sales-advice{font-size:.79rem;line-height:1.35;color:#294a44}
-.friedrich-day-overview .friedrich-sales-advice{margin:5px 0 0}
+.friedrich-sales-top .friedrich-sales-advice{margin:3px 0 4px}
+.friedrich-day-overview-sales{padding:5px 9px;line-height:1.24}
+.friedrich-day-overview-sales p{margin:2px 0}
+.friedrich-day-overview-sales progress{margin:3px 0;height:4px}
+.friedrich-day-overview-sales .friedrich-day-foot{gap:1px 5px}
+.friedrich-day-overview-sales .friedrich-day-top{gap:1px 5px}
+.friedrich-day-overview-sales .friedrich-day-top h2{margin:0}
+
 .friedrich-sales-strip[hidden],.friedrich-sales-top[hidden]{display:none}
 .friedrich-sales-strip{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:3px 8px;padding:5px 0 0;margin-top:5px;border-top:1px solid #cfe7df;color:#244641}
 .friedrich-sales-strip>span{display:flex;flex-direction:column;min-width:0;font-size:.73rem;line-height:1.25}

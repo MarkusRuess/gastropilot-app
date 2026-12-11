@@ -12,10 +12,14 @@ async function expectSales(page){
   await expect(strip.getByText(/22,11/)).toBeVisible();
   await expect(strip.getByText(/30 €/)).toBeVisible();
   await expect(strip.getByText(/letzter abgeschlossener Tag: 09.12.26/)).toBeVisible();
-  await expect(overview.getByText('Aktiv beraten gehört zur Bestellannahme.',{exact:true})).toBeVisible();
-  await expect(overview.getByText(/Mehlspeise, zum Bauerntoast ein Getränk anbieten. Ein Nein/)).toBeVisible();
+  const advice=page.locator('details').filter({has:page.locator('summary').filter({hasText:/^Aktiv beraten$/})});
+  await expect(advice).not.toHaveAttribute('open','');
+  await advice.locator('summary').click();
+  await expect(advice.getByText('Aktiv beraten gehört zur Bestellannahme.',{exact:true})).toBeVisible();
+  await expect(advice.getByText(/Mehlspeise, zum Bauerntoast ein Getränk anbieten. Ein Nein/)).toBeVisible();
+  await advice.locator('summary').click();
   await expect(overview.getByText(/8888|Besucher/)).toHaveCount(0);
-  const accord=page.locator('details.friedrich-sales-top');
+  const accord=page.locator('details.friedrich-sales-top').filter({has:page.locator('summary').filter({hasText:/^Top 30 · Das sollte immer da sein$/})});
   await expect(accord).not.toHaveAttribute('open','');
   await accord.locator('summary').click();
   await expect(accord.locator('li')).toHaveText(['Test-Melange','Test-Bauerntoast']);
