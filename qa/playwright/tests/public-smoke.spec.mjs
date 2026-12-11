@@ -26,3 +26,35 @@ for (const [name, key, fallback] of targets) {
     }
   });
 }
+
+ 
+// Read-only checks: no form submission, cart mutation or checkout.
+const publicPages = [
+  ['Judith Hochzeit', 'https://judithwalli.at/hochzeitstorten-wien-niederoesterreich/', true],
+  ['Judith Geburtstag', 'https://judithwalli.at/geburtstagstorten-wien/', true],
+  ['Judith Vegan', 'https://judithwalli.at/vegane-torten-baden/', false],
+  ['Friedrich Brötchen', 'https://dasfriedrich.at/broetchen-bestellen/', false],
+];
+for (const [name, url, formExpected] of publicPages) {
+  test(`@smoke read-only landing page: ${name}`, async ({ page, isMobile }) => {
+    const response = await page.goto(url, { waitUntil: 'domcontentloaded' });
+    expect(response?.status()).toBeLessThan(400);
+    await expect(page.locator('h1').first()).toBeVisible();
+    if (formExpected) {
+      const form = page.locator('form.wpforms-form').first();
+      await expect(form).toBeVisible();
+      await expect(form.locator('input[type=email]').first()).toBeVisible();
+      await expect(form.locator('button[type=submit], input[type=submit]').first()).toBeVisible();
+    }
+    if (isMobile) {
+      await expect.poll(() => page.evaluate(() =>
+        document.documentElement.scrollWidth - document.documentElement.clientWidth
+      )).toBeLessThanOrEqual(2);
+    }
+    // Only check images already requested by the browser; lazy images are excluded.
+    const broken = await page.locator('img').evaluateAll(images => images
+      .filter(img => img.complete && img.currentSrc && img.naturalWidth === 0)
+      .map(img => img.currentSrc));
+    expect(broken, 'Broken loaded images').toEqual([]);
+  });
+}
