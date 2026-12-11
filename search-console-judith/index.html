@@ -1,0 +1,38 @@
+<!doctype html>
+<html lang="de-AT">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex,nofollow">
+<meta name="referrer" content="no-referrer">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' https://esm.sh; connect-src https://sjnwfwcpgwsavygewwzb.supabase.co; style-src 'self'; base-uri 'none'; form-action 'none'">
+<title>Google Search Console · Judith und die Torten</title>
+<link rel="stylesheet" href="./style.css">
+<script type="module" src="./setup.mjs"></script>
+</head>
+<body>
+<main>
+<a href="../?betrieb=judith">← Zum GastroPilot Judith</a>
+<p class="label">GastroPilot · Verwaltung</p>
+<h1>Google Search Console</h1>
+<p>Wie finden Kundinnen und Kunden <strong>Judith und die Torten</strong> in der Google-Suche? Dieser Bericht liest ausschließlich Suchdaten für <strong>judithwalli.at</strong>. Keine Werbung, keine Änderungen an Google oder an der Website.</p>
+<p id="status" role="status">Prüfe deine Pilot-Anmeldung …</p>
+<div class="actions">
+<button type="button" id="start" disabled>Mit Google verbinden</button>
+<button type="button" id="check" disabled>Verbindung testen</button>
+<button type="button" id="remove" disabled>Gespeicherten Zugang entfernen</button>
+</div>
+<p class="hint">Wähle bei Google das Konto mit Zugriff auf die Search-Console-Property https://judithwalli.at/. Du kannst die Freigabe direkt bei Google widerrufen.</p>
+<section id="report" hidden>
+<h2>Organische Google-Suche</h2>
+<div class="filters">
+<label>Zeitraum<select id="days"><option value="28">28 Tage</option><option value="7">7 Tage</option><option value="90">90 Tage</option></select></label>
+<label>Aufschlüsselung<select id="dimension"><option value="query">Suchbegriffe</option><option value="page">Seiten</option><option value="device">Geräte</option><option value="country">Länder</option><option value="date">Tage</option><option value="searchAppearance">Darstellung in der Suche</option></select></label>
+<button id="load" type="button">Bericht laden</button>
+</div>
+<p class="hint">Die letzten drei Kalendertage bleiben wegen Googles Datenverzögerung außen vor. Die Position ist ein Durchschnitt, kein fester Rang. Google liefert bei Suchbegriffen und Seiten nur einen Teil der Ergebnisse; die Gesamtsummen werden getrennt abgefragt.</p>
+<div id="results"></div>
+</section>
+</main>
+</body>
+</html>
