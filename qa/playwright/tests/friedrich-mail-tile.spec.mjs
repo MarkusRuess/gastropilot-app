@@ -3,6 +3,17 @@ import { readFile } from 'node:fs/promises';
 const root=new URL('../../../',import.meta.url);
 const fixture='http://friedrich-mail.test';
 const files=new Set(['friedrich-stock.js','friedrich-stock-engine.mjs','friedrich-stock-costs.mjs','friedrich-owner-inbox.mjs','friedrich-team-owner.mjs','friedrich-team-intake-owner.mjs','friedrich-team-pilot.mjs','friedrich-ai/day-overview.mjs','friedrich-ai/cockpit.mjs']);
+async function expectCompactCalendar(page){
+  const overview=page.getByRole('region',{name:'Überblick für heute'});
+  const pickup=page.getByRole('region',{name:'Abholkalender',exact:true});
+  await expect(overview).toBeVisible();
+  await expect(pickup.getByRole('region',{name:'Monatsübersicht'})).toBeVisible();
+  expect(await overview.evaluate(el=>el.nextElementSibling?.getAttribute('aria-label'))).toBe('Abholkalender');
+  const box=await overview.boundingBox();
+  expect(box.height).toBeLessThan(172);
+  expect(await pickup.evaluate(el=>el.scrollWidth<=el.clientWidth+1)).toBe(true);
+}
+
 test('@smoke Friedrich inbox and AI tiles open the right destinations for the owner',async({page,context})=>{
   const app=await readFile(new URL('index.html',root),'utf8');
   const nav=app.match(/<nav id="gpCockpitNav"[^>]*>[^]*?<\/nav>/)?.[0];
@@ -80,7 +91,7 @@ test('@smoke Friedrich inbox and AI tiles open the right destinations for the ow
   await expect(ownerTab.getByLabel('Team-Passwort')).toHaveCount(0);
   const cockpitNav=ownerTab.getByRole('navigation',{name:'Friedrich AI Bereiche'});
   await expect(cockpitNav.getByRole('button')).toHaveCount(4);
-  await ownerTab.getByRole('button',{name:'Abholkalender',exact:true}).click();
+  await expectCompactCalendar(ownerTab);
   await ownerTab.getByLabel('Abholdatum').fill('2026-12-11');
   await expect(ownerTab.getByText('2 × Testbrötchen',{exact:true})).toBeVisible();
   await expect(ownerTab.getByText('Name: Testkontakt Kalender')).toBeVisible();
@@ -96,11 +107,14 @@ test('@smoke Friedrich inbox and AI tiles open the right destinations for the ow
   await month.getByRole('button',{name:/11. Dezember 2026 · 1 Abholung$/}).click();
   await ownerTab.getByRole('button',{name:'Vorheriger Tag'}).click();
   await expect(ownerTab.getByText('Keine Abholungen an diesem Tag.')).toBeVisible();
-  await ownerTab.getByRole('button',{name:'Zur Übersicht'}).click();
   await cockpitNav.getByRole('button',{name:/Reservierungen/}).click();
   await expect(ownerTab.getByText('Testgast Pilot · 4 Gäste',{exact:true})).toBeVisible();
+  await expect(month).toBeVisible();
   await ownerTab.getByRole('button',{name:'Übernommen',exact:true}).click();
   await expect(ownerTab.getByText(/Status gespeichert/)).toBeVisible();
+  await ownerTab.getByRole('button',{name:'Zur Übersicht'}).click();
+  await expect(cockpitNav).toBeVisible();
+  await expect(month).toBeVisible();
   await expect(page).toHaveURL(fixture+'/fixture');
   await ownerTab.evaluate(()=>window.dispatchEvent(new Event('qa:logout')));
   await expect(day).toBeHidden();
@@ -168,7 +182,7 @@ test('@smoke team phone instructions are always visible above registration',asyn
   const heartbeat=page.waitForRequest(r=>r.method()==='POST'&&r.url().endsWith('friedrich_team_presence'));
   await page.reload();
   expect((await heartbeat).postDataJSON().p_active).toBe(true);
-  await page.getByRole('button',{name:'Abholkalender',exact:true}).click();
+  await expectCompactCalendar(page);
   await page.getByLabel('Abholdatum').fill('2026-12-11');
   await expect(page.getByText('Name: Team-Testkontakt')).toBeVisible();
   await expect(page.getByRole('link',{name:'+43 1234567'})).toHaveAttribute('href','tel:+431234567');

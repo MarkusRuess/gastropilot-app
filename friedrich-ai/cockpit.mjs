@@ -6,11 +6,13 @@ export function category(row){
 }
 const viennaDay=new Intl.DateTimeFormat('sv-SE',{timeZone:'Europe/Vienna',year:'numeric',month:'2-digit',day:'2-digit'});
 export const calendarDay=value=>Number.isFinite(Date.parse(value))?viennaDay.format(new Date(value)):'';
-export function mountCockpit(grid,review,{pickupCalendar=false}={}){
+export function mountCockpit(grid,review,{pickupCalendar=false,calendarFirst=false}={}){
  const doc=grid.ownerDocument,nav=doc.createElement('nav'),heading=doc.createElement('h2'),back=doc.createElement('button'),empty=doc.createElement('p');
  nav.className='friedrich-cockpit-nav';back.type='button';back.textContent='Zur Übersicht';empty.textContent='Keine Vorgänge in diesem Bereich.';
  const groups=[['orders','Bestellungen','Produkte · Mengen · Abholzeiten'],['tables','Reservierungen','Gäste · Uhrzeiten'],['review','Zu prüfen','Sonderwünsche · Freigaben'],['done','Erledigt','Abgeschlossene Vorgänge']];
- let selected=null,held=0;
+ const initial=pickupCalendar&&calendarFirst?'calendar':null;
+ let selected=initial,held=0;
+ const chooseDate=()=>{if(initial)selected=initial;sync();};
  nav.setAttribute('aria-label','Friedrich AI Bereiche');
  const buttons=groups.map(([key,title,description])=>{const b=doc.createElement('button'),name=doc.createElement('strong'),count=doc.createElement('span'),sub=doc.createElement('small');b.type='button';b.className='friedrich-cockpit-tile';name.textContent=title;count.className='friedrich-cockpit-count';sub.textContent=description;b.append(name,count,sub);b.onclick=()=>{selected=key;sync();heading.focus();};nav.append(b);return {key,title,b,count};});
  const calendar=doc.createElement('button'),controls=doc.createElement('div'),date=doc.createElement('input'),label=doc.createElement('label'),today=doc.createElement('button'),prev=doc.createElement('button'),next=doc.createElement('button');
@@ -19,8 +21,8 @@ export function mountCockpit(grid,review,{pickupCalendar=false}={}){
  label.append('Abholdatum',date);prev.textContent='‹';next.textContent='›';today.textContent='Heute';
  prev.setAttribute('aria-label','Vorheriger Tag');next.setAttribute('aria-label','Nächster Tag');
  controls.append(prev,label,next,today);controls.hidden=true;
- function move(delta){const d=new Date((date.value||calendarDay(new Date().toISOString()))+'T12:00:00Z');d.setUTCDate(d.getUTCDate()+delta);date.value=d.toISOString().slice(0,10);sync();}
- prev.onclick=()=>move(-1);next.onclick=()=>move(1);today.onclick=()=>{date.value=calendarDay(new Date().toISOString());sync();};date.onchange=sync;
+ function move(delta){const d=new Date((date.value||calendarDay(new Date().toISOString()))+'T12:00:00Z');d.setUTCDate(d.getUTCDate()+delta);date.value=d.toISOString().slice(0,10);chooseDate();}
+ prev.onclick=()=>move(-1);next.onclick=()=>move(1);today.onclick=()=>{date.value=calendarDay(new Date().toISOString());chooseDate();};date.onchange=chooseDate;
  calendar.onclick=()=>{selected='calendar';sync();heading.focus();};
  const month=doc.createElement('section'),monthHead=doc.createElement('div'),monthTitle=doc.createElement('h3'),monthDays=doc.createElement('div');
  const priorMonth=doc.createElement('button'),nextMonth=doc.createElement('button');
@@ -39,7 +41,7 @@ export function mountCockpit(grid,review,{pickupCalendar=false}={}){
    first.setUTCMonth(first.getUTCMonth()+delta);
    return first;
  }
- function moveMonth(delta){const first=monthAt(delta);date.value=first.toISOString().slice(0,10);sync();}
+ function moveMonth(delta){const first=monthAt(delta);date.value=first.toISOString().slice(0,10);chooseDate();}
  priorMonth.onclick=()=>moveMonth(-1);nextMonth.onclick=()=>moveMonth(1);
  function drawMonth(cards){
    const first=monthAt(),days=new Date(Date.UTC(first.getUTCFullYear(),first.getUTCMonth()+1,0)).getUTCDate();
@@ -63,22 +65,35 @@ export function mountCockpit(grid,review,{pickupCalendar=false}={}){
      b.setAttribute('aria-label',fullDate.format(new Date(key+'T12:00:00Z'))+' · '+amount+' '+(amount===1?'Abholung':'Abholungen'));
      number.textContent=String(day);count.textContent=amount?String(amount):'';count.className='friedrich-month-count';
      if(amount)b.classList.add('has-pickups');b.append(number,count);
-     b.onclick=()=>{date.value=key;sync();};
+     b.onclick=()=>{date.value=key;chooseDate();};
      nodes.push(b);
    }
    monthDays.replaceChildren(...nodes);
    if(activeDay)for(const n of nodes)if(n.dataset?.day===activeDay){n.focus({preventScroll:true});break;}
  }
+ const pickup=doc.createElement('section'),pickupTitle=doc.createElement('h2'),details=doc.createElement('div'),detailHome=doc.createElement('div');
  heading.tabIndex=-1;
  grid.before(nav,back,heading,empty);
- if(pickupCalendar){nav.after(calendar);heading.after(month,controls);}
- back.onclick=()=>{const wasCalendar=selected==='calendar';selected=null;sync();(wasCalendar?calendar:buttons[0].b).focus();};
+ if(initial){
+   pickup.className='friedrich-pickup-open';pickup.setAttribute('aria-label','Abholkalender');
+   pickupTitle.textContent='Abholkalender';
+   pickup.append(pickupTitle,month,controls,details);
+   heading.after(detailHome);
+   nav.parentNode.prepend(pickup);
+ }else if(pickupCalendar){nav.after(calendar);heading.after(month,controls);}
+ back.onclick=()=>{const wasCalendar=selected==='calendar';selected=initial;sync();(wasCalendar?calendar:buttons[0].b).focus();};
  function sync(){
    const cards=Array.from(grid.children),inCalendar=selected==='calendar';
    for(const {key,count} of buttons)count.textContent=String(cards.filter(c=>c.dataset.category===key).length+(key==='review'?held:0));
-   nav.hidden=calendar.hidden=selected!==null;back.hidden=heading.hidden=selected===null;
-   month.hidden=controls.hidden=!inCalendar;
-   if(inCalendar)drawMonth(cards);
+   nav.hidden=initial?!inCalendar:selected!==null;
+   calendar.hidden=selected!==null;
+   back.hidden=heading.hidden=selected===null||Boolean(initial&&inCalendar);
+   month.hidden=controls.hidden=!(initial||inCalendar);
+   if(initial){
+     const place=inCalendar?details:detailHome;
+     if(grid.parentNode!==place)place.append(empty,grid);
+   }
+   if(initial||inCalendar)drawMonth(cards);
    heading.textContent=inCalendar?'Abholkalender':buttons.find(b=>b.key===selected)?.title??'';
    grid.hidden=selected===null;
    for(const c of cards)c.hidden=inCalendar?(!c.dataset.pickupDay||c.dataset.pickupDay!==date.value):c.dataset.category!==selected;
@@ -86,5 +101,5 @@ export function mountCockpit(grid,review,{pickupCalendar=false}={}){
    empty.textContent=inCalendar?'Keine Abholungen an diesem Tag.':'Keine Vorgänge in diesem Bereich.';
    empty.hidden=selected===null||cards.some(c=>!c.hidden)||(selected==='review'&&held>0);
  }
- sync();return {sync,setHeld(n){held=n;sync();},reset(){selected=null;held=0;sync();}};
+ sync();return {sync,setHeld(n){held=n;sync();},reset(){selected=initial;held=0;if(initial)date.value=calendarDay(new Date().toISOString());sync();}};
 }
