@@ -1,4 +1,5 @@
-import {mountTeamDayOverview,todayVienna} from './day-overview.mjs?v=20261211-sales-compact';
+import {mountTeamPrep} from './prep-overview.mjs?v=20261211-plan-v2';
+import {mountTeamDayOverview,todayVienna} from './day-overview.mjs?v=20261211-plan-v2';
 import {calendarDay,category,mountCockpit} from './cockpit.mjs?v=20261211-compact';
 const API='https://sjnwfwcpgwsavygewwzb.supabase.co/rest/v1/rpc/';
 const KEY='sb_publishable__tucXG-IQGUhibMqMSUzCw_5RnH_sbQ';
@@ -8,6 +9,7 @@ const id=n=>document.getElementById(n);
 const status=id('teamStatus'), cards=id('teamCards'), board=id('teamBoard');
 const cockpit=mountCockpit(cards,null,{pickupCalendar:true,calendarFirst:true});
 const daily=mountTeamDayOverview(board);
+const prep=mountTeamPrep(board);
 let goal=null, goalDay=null, nextGoalCheck=0, rowsForDay=[];
 let sales=null,salesDay=null,nextSalesCheck=0,salesGeneration=0;
 function resetSales(){sales=null;salesDay=null;nextSalesCheck=0;salesGeneration++;}
@@ -95,6 +97,7 @@ async function load(){
   board.hidden=false;render(rows);
   rowsForDay=rows.filter(row=>!row.woo_attention);
   const day=todayVienna(), activeToken=token, now=Date.now();
+  prep.update({id:activeToken,active:()=>token===activeToken&&!board.hidden,read:()=>request('friedrich_team_prep_overview',{p_token:activeToken})});
   if(salesDay!==day){resetSales();salesDay=day;}
   updateDaily();
   if(now>=nextSalesCheck){
@@ -118,7 +121,7 @@ async function run(fn){
   if(busy)return;
   busy=true;refresh.disabled=true;activate.disabled=true;join.disabled=true;
   try{await fn();}catch(e){
-    if(e.auth){localStorage.removeItem(STORE);token=null;board.hidden=true;cards.replaceChildren();cockpit.reset();daily.clear();goal=null;goalDay=null;nextGoalCheck=0;resetSales();
+    if(e.auth){localStorage.removeItem(STORE);token=null;board.hidden=true;cards.replaceChildren();cockpit.reset();daily.clear();prep.clear();goal=null;goalDay=null;nextGoalCheck=0;resetSales();
       form.hidden=false;status.textContent='Anmeldung abgelehnt. Bitte Team-Passwort prüfen oder bei Markus nachfragen.';}
     else status.textContent='Verbindung oder Änderung fehlgeschlagen. Bitte aktualisieren.';
   }finally{busy=false;refresh.disabled=false;activate.disabled=false;join.disabled=false;}
@@ -146,7 +149,7 @@ form.onsubmit=event=>{
   });
 };
 id('leaveTeam').onclick=async()=>{
-  const leaving=token;token=null;board.hidden=true;cards.replaceChildren();cockpit.reset();daily.clear();resetSales();
+  const leaving=token;token=null;board.hidden=true;cards.replaceChildren();cockpit.reset();daily.clear();prep.clear();resetSales();
   localStorage.removeItem(STORE);
   if(leaving)await Promise.race([request('friedrich_team_presence',{p_token:leaving,p_active:false}).catch(()=>{}),new Promise(resolve=>setTimeout(resolve,750))]);
   location.reload();

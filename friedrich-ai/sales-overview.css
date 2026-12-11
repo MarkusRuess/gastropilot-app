@@ -17,3 +17,17 @@
 .friedrich-sales-top summary:focus-visible{outline:2px solid #076b5d;outline-offset:2px}
 .friedrich-sales-top ul{list-style:none;padding:0;margin:3px 0;display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,145px),1fr));gap:2px 10px}
 .friedrich-sales-top li{overflow-wrap:anywhere}
+.friedrich-pickup-open>.friedrich-pickup-month:not([hidden]){width:100%;max-width:none;box-sizing:border-box}
+.friedrich-sales-strip>span{text-align:center;align-items:center}
+.friedrich-sales-foot{grid-column:1/-1;display:flex;align-items:center;justify-content:center;flex-wrap:wrap;gap:3px 10px}
+.friedrich-sales-stamp{text-align:center}
+.friedrich-sales-target:not([hidden]){display:flex;align-items:center;gap:6px;grid-column:1/-1;width:min(95px,100%);line-height:1;font-size:.72rem}
+.friedrich-day-overview .friedrich-sales-meter{display:block;flex:1;min-width:0;margin:0;height:5px;border:0;border-radius:4px;overflow:hidden;background:#d8e5e0;accent-color:var(--receipt-progress,#a53333)}
+.friedrich-sales-meter[data-band="green"]{--receipt-progress:#147041}
+.friedrich-sales-meter[data-band="amber"]{--receipt-progress:#9c5900}
+.friedrich-sales-meter::-webkit-progress-bar{background:#d8e5e0}
+.friedrich-sales-meter::-webkit-progress-value{background:var(--receipt-progress,#a53333)}
+.friedrich-sales-meter::-moz-progress-bar{background:var(--receipt-progress,#a53333)}
+.friedrich-prep>div p{margin:5px 0}
+.friedrich-prep form label{display:grid;grid-template-columns:1fr minmax(0,9rem);align-items:center;gap:6px;max-width:22rem;margin:4px 0}
+.friedrich-prep form input{width:100%;min-height:33px;box-sizing:border-box;font:inherit}

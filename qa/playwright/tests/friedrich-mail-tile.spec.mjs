@@ -2,8 +2,13 @@ import { expect,test } from '@playwright/test';
 import { readFile } from 'node:fs/promises';
 const root=new URL('../../../',import.meta.url);
 const fixture='http://friedrich-mail.test';
-const files=new Set(['friedrich-stock.js','friedrich-stock-engine.mjs','friedrich-stock-costs.mjs','friedrich-owner-inbox.mjs','friedrich-team-owner.mjs','friedrich-team-intake-owner.mjs','friedrich-team-pilot.mjs','friedrich-ai/day-overview.mjs','friedrich-ai/cockpit.mjs']);
+const files=new Set(['friedrich-stock.js','friedrich-stock-engine.mjs','friedrich-stock-costs.mjs','friedrich-owner-inbox.mjs','friedrich-team-owner.mjs','friedrich-team-intake-owner.mjs','friedrich-team-pilot.mjs','friedrich-ai/day-overview.mjs','friedrich-ai/prep-overview.mjs','friedrich-ai/cockpit.mjs']);
 const salesPath='friedrich_team_sales_overview';
+function prepFixture(){
+  const stamp=new Intl.DateTimeFormat('sv-SE',{timeZone:'Europe/Vienna',dateStyle:'short'}).format(new Date());
+  const day=new Date(stamp+'T12:00:00Z');day.setUTCDate(day.getUTCDate()+1);
+  return {day:day.toISOString().slice(0,10),items:['rolls','baguettes','toast','bauerntoast','sacher','kaese','prosciutto'].map((key,i)=>({key,label:'Test '+key,unit:'Stück',quantity:i+1,adjusted:false,auto_quantity:i+1})),sample_days:8888};
+}
 const stats={receipt_average_per_day:78,average_receipt:22.11,sales_through:'2026-12-09',articles:['Test-Melange','Test-Bauerntoast'],publication_should_not_render:'Unerlaubte Summe 8888'};
 async function expectSales(page){
   const overview=page.getByRole('region',{name:'Überblick für heute'});
@@ -11,7 +16,8 @@ async function expectSales(page){
   await expect(strip.getByText('78',{exact:true})).toBeVisible();
   await expect(strip.getByText(/22,11/)).toBeVisible();
   await expect(strip.getByText(/30 €/)).toBeVisible();
-  await expect(strip.getByText(/letzter abgeschlossener Tag: 09.12.26/)).toBeVisible();
+  await expect(strip.getByRole('progressbar',{name:'Anteil am Teamziel je Rechnung'})).toHaveAttribute('aria-valuetext','74 % vom Teamziel je Rechnung');
+  await expect(strip.getByText(/letzter Abschlusstag: 09.12.26/)).toBeVisible();
   const advice=page.locator('details').filter({has:page.locator('summary').filter({hasText:/^Aktiv beraten$/})});
   await expect(advice).not.toHaveAttribute('open','');
   await advice.locator('summary').click();
@@ -33,7 +39,10 @@ async function expectCompactCalendar(page){
   expect(await overview.evaluate(el=>el.nextElementSibling?.getAttribute('aria-label'))).toBe('Abholkalender');
   const box=await overview.boundingBox();
   expect(box.height).toBeLessThan(240);
-  expect(await pickup.evaluate(el=>el.scrollWidth<=el.clientWidth+1)).toBe(true);
+  expect(await pickup.evaluate(el=>{
+    const calendar=el.querySelector('.friedrich-pickup-month');
+    return el.scrollWidth<=el.clientWidth+1&&calendar.clientWidth>=el.clientWidth-2;
+  })).toBe(true);
 }
 
 test('@smoke Friedrich inbox and AI tiles open the right destinations for the owner',async({page,context})=>{
@@ -57,6 +66,13 @@ test('@smoke Friedrich inbox and AI tiles open the right destinations for the ow
         onAuthStateChange(fn){window.addEventListener('qa:logout',()=>fn('SIGNED_OUT',null));}
       },from:()=>member,rpc:async (name,args)=>{
         if(mode)throw Error('unauthorized account should not reach the queue');
+        if(name==='friedrich_team_prep_overview')return {data:(${prepFixture.toString()})()};
+        if(name==='friedrich_team_prep_save'){
+          const draft=(${prepFixture.toString()})();
+          if(args.p_day!==draft.day||!['{"rolls":0}','{}'].includes(JSON.stringify(args.p_values)))throw Error('wrong override');
+          if(args.p_values.rolls===0){draft.items[0].quantity=0;draft.items[0].adjusted=true;}
+          return {data:draft};
+        }
         if(name==='friedrich_team_sales_overview'){if(args?.p_token!=null)throw Error('owner RPC used team token'); return {data:${JSON.stringify(stats)}};}
         if(name==='friedrich_team_goal_progress')return {data:{percent:28.1,day:new Intl.DateTimeFormat('sv-SE',{timeZone:'Europe/Vienna'}).format(new Date())}};
         if(name==='friedrich_team_pilot_feed')return {data:[{id:'00000000-0000-4000-8000-000000000456',kind:'reservation_request',event_at:'2026-12-10T18:00:00Z',details:{guests:4,name:'Testgast Pilot'},status:version===1?'open':'taken',version},{id:'00000000-0000-4000-8000-000000000457',kind:'order',event_at:'2026-12-10T23:15:00Z',details:{orderNumber:'999',positions:[{product:'Testbrötchen',quantity:2}]},status:'ready',version:1}]};
@@ -116,6 +132,18 @@ test('@smoke Friedrich inbox and AI tiles open the right destinations for the ow
   await expect(cockpitNav.getByRole('button')).toHaveCount(4);
   await expectCompactCalendar(ownerTab);
   await expectSales(ownerTab);
+  const prep=ownerTab.locator('details.friedrich-prep');
+  await expect(prep).not.toHaveAttribute('open','');
+  await prep.getByText('Richtmengen für morgen',{exact:true}).click();
+  await expect(prep.getByText('Test rolls: 1 Stück',{exact:true})).toBeVisible();
+  await prep.getByRole('button',{name:'Richtmengen anpassen'}).click();
+  await prep.getByLabel('Test rolls (Stück)',{exact:true}).fill('0');
+  await prep.getByRole('button',{name:'Richtmengen speichern'}).click();
+  await expect(prep.getByText('Test rolls: 0 Stück',{exact:true})).toBeVisible();
+  await prep.getByRole('button',{name:'Richtmengen anpassen'}).click();
+  await prep.getByLabel('Test rolls (Stück)',{exact:true}).fill('');
+  await prep.getByRole('button',{name:'Richtmengen speichern'}).click();
+  await expect(prep.getByText('Test rolls: 1 Stück',{exact:true})).toBeVisible();
   await ownerTab.getByLabel('Abholdatum').fill('2026-12-11');
   await expect(ownerTab.getByText('2 × Testbrötchen',{exact:true})).toBeVisible();
   await expect(ownerTab.getByText('Name: Testkontakt Kalender')).toBeVisible();
@@ -185,7 +213,7 @@ test('@smoke Friedrich inbox and AI tiles open the right destinations for the ow
 test('@smoke team phone instructions are always visible above registration',async({page})=>{
   await page.route(fixture+'/**',async route=>{
     const f=new URL(route.request().url()).pathname.slice(1);
-    const formats={'friedrich-ai/':'text/html','friedrich-ai/team.css':'text/css','friedrich-ai/team.mjs':'text/javascript','friedrich-ai/sales-overview.css':'text/css','friedrich-ai/day-overview.mjs':'text/javascript','friedrich-ai/cockpit.mjs':'text/javascript'};
+    const formats={'friedrich-ai/':'text/html','friedrich-ai/team.css':'text/css','friedrich-ai/team.mjs':'text/javascript','friedrich-ai/sales-overview.css':'text/css','friedrich-ai/day-overview.mjs':'text/javascript','friedrich-ai/prep-overview.mjs':'text/javascript','friedrich-ai/cockpit.mjs':'text/javascript'};
     if(!Object.hasOwn(formats,f))return route.abort();
     return route.fulfill({contentType:formats[f],body:await readFile(new URL(f==='friedrich-ai/'?f+'index.html':f,root),'utf8')});
   });
@@ -207,6 +235,10 @@ test('@smoke team phone instructions are always visible above registration',asyn
       expect(route.request().postDataJSON()).toEqual({p_token:'a'.repeat(64)});
       return route.fulfill({headers:cors,json:stats});
     }
+    if(url.endsWith('friedrich_team_prep_overview')){
+      expect(route.request().postDataJSON()).toEqual({p_token:'a'.repeat(64)});
+      return route.fulfill({headers:cors,json:prepFixture()});
+    }
     return route.fulfill({headers:cors,json:url.endsWith('friedrich_team_feed')?rows:null});
   });
   await page.evaluate(()=>localStorage.setItem('das-friedrich-ai:team-device:v1','a'.repeat(64)));
@@ -215,6 +247,14 @@ test('@smoke team phone instructions are always visible above registration',asyn
   expect((await heartbeat).postDataJSON().p_active).toBe(true);
   await expectCompactCalendar(page);
   await expectSales(page);
+  const prep=page.locator('details.friedrich-prep');
+  await expect(prep).not.toHaveAttribute('open','');
+  expect(await prep.evaluate(el=>el.previousElementSibling?.getAttribute('aria-label'))).toBe('Abholkalender');
+  await prep.getByText('Richtmengen für morgen',{exact:true}).click();
+  await expect(prep.locator('li')).toHaveCount(7);
+  await expect(prep.getByText('Test rolls: 1 Stück',{exact:true})).toBeVisible();
+  await expect(prep.getByText(/8888|Automatisch/)).toHaveCount(0);
+  await expect(prep.getByRole('button')).toHaveCount(0);
   await page.getByLabel('Abholdatum').fill('2026-12-11');
   await expect(page.getByText('Name: Team-Testkontakt')).toBeVisible();
   await expect(page.getByRole('link',{name:'+43 1234567'})).toHaveAttribute('href','tel:+431234567');

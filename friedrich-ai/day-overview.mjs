@@ -75,7 +75,11 @@ export function mountTeamDayOverview(host,{showSales=true}={}) {
   for(const [value,name] of [[receipt,'Ø Rechnungen je Verkaufstag'],[avg,'Ø je Rechnung (brutto)'],[target,'Teamziel je Rechnung']]){
     const cell=make('span');cell.append(value,make('span',name));sales.append(cell);
   }
-  sales.append(salesStamp);
+  const targetRow=make('div');targetRow.className='friedrich-sales-target';
+  const meter=make('progress');meter.className='friedrich-sales-meter';meter.max=100;
+  const targetPercent=make('small');targetRow.append(meter,targetPercent);targetRow.hidden=true;
+  const salesFoot=make('div');salesFoot.className='friedrich-sales-foot';salesFoot.append(salesStamp,targetRow);
+  sales.append(salesFoot);
   const articlesBox=make('details');articlesBox.className='friedrich-sales-top';articlesBox.hidden=true;
   const articleList=make('ul');articlesBox.append(make('summary','Top 30 · Das sollte immer da sein'),articleList);
   let renderedArticles=[];
@@ -84,7 +88,16 @@ export function mountTeamDayOverview(host,{showSales=true}={}) {
     sales.hidden=!summary;
     receipt.textContent=summary?.receipts==null?'–':bonCount.format(summary.receipts);
     avg.textContent=summary?.average==null?'–':bonEuro.format(summary.average);
-    salesStamp.textContent=summary?.through?'BONit · letzter abgeschlossener Tag: '+bonDay.format(summary.through):'Noch kein abgeschlossener BONit-Tag verfügbar.';
+    const ratio=summary?.average==null?null:Math.round(summary.average/30*100);
+    targetRow.hidden=ratio===null;
+    if(ratio!==null){
+      meter.value=Math.min(ratio,100);
+      meter.setAttribute('aria-label','Anteil am Teamziel je Rechnung');
+      meter.setAttribute('aria-valuetext',ratio+' % vom Teamziel je Rechnung');
+      meter.dataset.band=ratio>=90?'green':ratio>=65?'amber':'red';
+      targetPercent.textContent=ratio+' %';
+    }
+    salesStamp.textContent=summary?.through?'BONit · letzter Abschlusstag: '+bonDay.format(summary.through):'Noch kein abgeschlossener BONit-Tag verfügbar.';
     const next=summary?.articles??[];
     if(next.length!==renderedArticles.length||next.some((value,i)=>value!==renderedArticles[i])){
       articleList.replaceChildren(...next.map(name=>make('li',name)));renderedArticles=next;
@@ -93,7 +106,7 @@ export function mountTeamDayOverview(host,{showSales=true}={}) {
     if(!next.length)articlesBox.open=false;
   }
   top.append(title,clock);
-  metricRow.append(metric,metricHint);foot.append(counts,stamp);
+  metricRow.append(metric,metricHint);foot.append(counts);if(!showSales)foot.append(stamp);
   section.append(top,quote,metricRow,progress,foot);
   if(showSales){section.classList.add('friedrich-day-overview-sales');section.append(sales);host.append(adviceBox,articlesBox);}
   host.prepend(section);section.hidden=true;

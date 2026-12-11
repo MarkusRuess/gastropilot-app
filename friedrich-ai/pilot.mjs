@@ -1,5 +1,5 @@
 import {createClient} from 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/+esm';
-import {mountFriedrichTeamPilot} from '../friedrich-team-pilot.mjs?v=20261211-sales-compact';
+import {mountFriedrichTeamPilot} from '../friedrich-team-pilot.mjs?v=20261211-plan-v2';
 
 // Same origin, project and default auth storage key as the Pilot dashboard.
 // No tokens in the URL or in messages to the opener.
