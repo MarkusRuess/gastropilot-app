@@ -1,0 +1,37 @@
+name: Mobiler Website-Speedcheck
+on:
+  pull_request:
+    paths:
+      - 'qa/playwright/website-speed*'
+      - '.github/workflows/website-speed.yml'
+  workflow_dispatch:
+  schedule:
+    - cron: '15 6 * * 1'
+permissions:
+  contents: read
+concurrency:
+  group: website-speed-${{ github.event_name }}
+  cancel-in-progress: false
+jobs:
+  speed:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    defaults:
+      run:
+        working-directory: qa/playwright
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: npm ci --no-audit --no-fund
+      - run: node --test website-speed.test.mjs
+      - run: npx playwright install --with-deps chromium
+      - if: github.event_name == 'pull_request'
+        run: node website-speed.mjs https://judithwalli.at/ https://dasfriedrich.at/
+      - if: github.event_name != 'pull_request'
+        env:
+          GOOGLE_PAGESPEED_API_KEY: ${{ secrets.GOOGLE_PAGESPEED_API_KEY }}
+        run: node website-speed.mjs
