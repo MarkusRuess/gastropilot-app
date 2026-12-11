@@ -37,10 +37,13 @@ async function expectSales(page){
   await expect(panel.locator('.friedrich-article-rank')).toHaveText(['01','02']);
   expect(await panel.evaluate(el=>el.parentElement.previousElementSibling.matches('.friedrich-cockpit-menu'))).toBe(true);
   expect(await layout()).toEqual(before);
-  await nav.getByRole('button',{name:/Richtmengen für morgen/}).click();
+  const prepTile=nav.getByRole('button',{name:/Für morgen vorbereiten/});
+  const scheduled=new Intl.DateTimeFormat('de-AT',{timeZone:'UTC',weekday:'long',day:'numeric',month:'long'}).format(new Date(prepFixture().day+'T12:00:00Z'));
+  await expect(prepTile.locator('small')).toHaveText(scheduled);
+  await prepTile.click();
   await expect(top).toHaveAttribute('aria-expanded','false');
   expect(await layout()).toEqual(before);
-  await nav.getByRole('button',{name:/Richtmengen für morgen/}).click();
+  await nav.getByRole('button',{name:/Für morgen vorbereiten/}).click();
 }
 async function expectCompactCalendar(page){
   const overview=page.getByRole('region',{name:'Überblick für heute'});
@@ -146,7 +149,7 @@ test('@smoke Friedrich inbox and AI tiles open the right destinations for the ow
   const prep=ownerTab.locator('.friedrich-menu-panels .friedrich-prep');
   await expect(cockpitNav.locator('.friedrich-cockpit-tile:visible')).toHaveCount(6);
   await expect(prep).toBeHidden();
-  await ownerTab.getByRole('button',{name:/Richtmengen für morgen/}).click();
+  await ownerTab.getByRole('button',{name:/Für morgen vorbereiten/}).click();
   await expect(prep.getByText('Test rolls: 1 Stück',{exact:true})).toBeVisible();
   await prep.getByRole('button',{name:'Richtmengen anpassen'}).click();
   await prep.getByLabel('Test rolls (Stück)',{exact:true}).fill('0');
@@ -262,7 +265,7 @@ test('@smoke team phone instructions are always visible above registration',asyn
   const prep=page.locator('.friedrich-menu-panels .friedrich-prep');
   await expect(prep).toBeHidden();
   await expect(page.getByRole('navigation',{name:'Friedrich AI Bereiche'}).locator('.friedrich-cockpit-tile:visible')).toHaveCount(6);
-  await page.getByRole('button',{name:/Richtmengen für morgen/}).click();
+  await page.getByRole('button',{name:/Für morgen vorbereiten/}).click();
   await expect(prep.locator('li')).toHaveCount(7);
   await expect(prep.getByText('Test rolls: 1 Stück',{exact:true})).toBeVisible();
   await expect(prep.getByText(/8888|Automatisch/)).toHaveCount(0);

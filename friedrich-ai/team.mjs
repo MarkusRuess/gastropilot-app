@@ -1,6 +1,6 @@
-import {mountTeamPrep} from './prep-overview.mjs?v=20261211-steady-menu';
-import {mountTeamDayOverview,todayVienna} from './day-overview.mjs?v=20261211-steady-menu';
-import {calendarDay,category,mountCockpit} from './cockpit.mjs?v=20261211-steady-menu';
+import {mountTeamPrep} from './prep-overview.mjs?v=20261211-prep-date';
+import {mountTeamDayOverview,todayVienna} from './day-overview.mjs?v=20261211-prep-date';
+import {calendarDay,category,mountCockpit} from './cockpit.mjs?v=20261211-prep-date';
 const API='https://sjnwfwcpgwsavygewwzb.supabase.co/rest/v1/rpc/';
 const KEY='sb_publishable__tucXG-IQGUhibMqMSUzCw_5RnH_sbQ';
 const STORE='das-friedrich-ai:team-device:v1';

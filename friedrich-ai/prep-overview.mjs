@@ -2,6 +2,8 @@ const keys=['rolls','baguettes','toast','bauerntoast','sacher','kaese','prosciut
 const units=new Set(['Stück','Paar','Portionen']);
 const quantity=v=>Number.isSafeInteger(v)&&v>=0;
 const dateFormat=new Intl.DateTimeFormat('sv-SE',{timeZone:'Europe/Vienna',dateStyle:'short'});
+const prepDateFormat=new Intl.DateTimeFormat('de-AT',{timeZone:'UTC',weekday:'long',day:'numeric',month:'long'});
+export const prepDateLabel=day=>prepDateFormat.format(new Date(day+'T12:00:00Z'));
 export function tomorrowVienna(now=new Date()){
   const today=new Date(dateFormat.format(now)+'T12:00:00Z');
   today.setUTCDate(today.getUTCDate()+1);
@@ -18,7 +20,7 @@ export function normalizePrep(data,day,{owner=false}={}){
   });
   return items.every(Boolean)?items:null;
 }
-import {mountMenuPanel} from './cockpit.mjs?v=20261211-steady-menu';
+import {mountMenuPanel} from './cockpit.mjs?v=20261211-prep-date';
 export function mountTeamPrep(host,{owner=false}={}){
   const doc=host.ownerDocument;
   const make=(tag,label='')=>Object.assign(doc.createElement(tag),{textContent:label});
@@ -27,7 +29,7 @@ export function mountTeamPrep(host,{owner=false}={}){
   status.setAttribute('role','status');
   body.append(content,status);
   box.append(body);
-  const menu=mountMenuPanel(host,{id:'friedrich-prep-details',title:'Richtmengen für morgen',subtitle:'BONit · Tagesrichtwerte',panel:box,onOpen:()=>void load()});
+  const menu=mountMenuPanel(host,{id:'friedrich-prep-details',title:'Für morgen vorbereiten',subtitle:'',panel:box,onOpen:()=>void load()});
   menu.setVisible(false);
   let context=null, day=null, nonce=0, items=null, editing=false, loading=false, availableAt=0;
   const valid=(n,c)=>nonce===n&&context===c&&c.active()&&day===tomorrowVienna();
@@ -90,6 +92,6 @@ export function mountTeamPrep(host,{owner=false}={}){
   return {clear,update(next){
     const tomorrow=tomorrowVienna();
     if(context?.id!==next.id||day!==tomorrow){clear();context=next;day=tomorrow;}
-    menu.setVisible(true);void load();
+    menu.setSubtitle(prepDateLabel(tomorrow));menu.setVisible(true);void load();
   }};
 }

@@ -28,7 +28,7 @@ export function mountMenuPanel(host,{id,title,subtitle,panel,onOpen}){
      setOpen(open);
    };
  }
- return {get open(){return !panel.hidden;},setVisible(visible){button.hidden=!visible;if(!visible)setOpen(false);}};
+ return {get open(){return !panel.hidden;},setSubtitle(value){sub.textContent=value;},setVisible(visible){button.hidden=!visible;if(!visible)setOpen(false);}};
 }
 export function mountCockpit(grid,review,{pickupCalendar=false,calendarFirst=false}={}){
  const doc=grid.ownerDocument,nav=doc.createElement('nav'),heading=doc.createElement('h2'),back=doc.createElement('button'),empty=doc.createElement('p');
