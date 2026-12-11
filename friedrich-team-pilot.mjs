@@ -1,4 +1,4 @@
-import {mountTeamDayOverview,todayVienna} from './friedrich-ai/day-overview.mjs?v=20261211-compact';
+import {mountTeamDayOverview,todayVienna} from './friedrich-ai/day-overview.mjs?v=20261211-sales-compact';
 import {calendarDay,category,mountCockpit} from './friedrich-ai/cockpit.mjs?v=20261211-compact';
 const time=new Intl.DateTimeFormat('de-AT',{dateStyle:'short',timeStyle:'short',timeZone:'Europe/Vienna'});
 const labels={open:'Offen',taken:'Übernommen',ready:'Vorbereitet',collected:'Abgeholt',confirmed:'Intern bestätigt',declined:'Intern abgelehnt'};
@@ -18,8 +18,11 @@ export function mountFriedrichTeamPilot({db,host,allowed,calendarFirst=false}){
   section.append(make('p','Bestellungen und Reservierungen · Änderungen gelten nur intern.'),refresh,status,review,grid);
   host.append(section);
   const cockpit=mountCockpit(grid,review,{pickupCalendar:true,calendarFirst});
-  const daily=mountTeamDayOverview(section);
+  const daily=mountTeamDayOverview(section,{showSales:calendarFirst});
   let goal=null, goalDay=null, nextGoalCheck=0, rowsForDay=[];
+  let sales=null,salesDay=null,nextSalesCheck=0,salesGeneration=0;
+  function resetSales(){sales=null;salesDay=null;nextSalesCheck=0;salesGeneration++;}
+  const updateDaily=()=>daily.update(rowsForDay,goal,new Date(),sales);
   let open=false,generation=0,busy=false;
   const active=n=>open&&allowed()&&n===generation;
   function enable(disabled){
@@ -73,7 +76,7 @@ export function mountFriedrichTeamPilot({db,host,allowed,calendarFirst=false}){
     const {data,error}=await db.rpc('friedrich_team_pilot_feed');
     if(!active(n))return;
     if(error||!Array.isArray(data)){
-      grid.replaceChildren();reviewRows.replaceChildren();cockpit.setHeld(0);daily.clear();
+      grid.replaceChildren();reviewRows.replaceChildren();cockpit.setHeld(0);daily.clear();resetSales();
       throw Error(message+'Die Team-Übersicht ist gerade nicht verfügbar.');
     }
     const ids=data.filter(row=>row.kind==='order'&&typeof row.id==='string'&&/^[0-9a-f-]{36}$/i.test(row.id)).map(row=>row.id).slice(0,100);
@@ -86,13 +89,23 @@ export function mountFriedrichTeamPilot({db,host,allowed,calendarFirst=false}){
     }
     if(!active(n))return;
     draw(data,n,contacts);
-    rowsForDay=data.filter(row=>!row.woo_attention);daily.update(rowsForDay,goal);
+    rowsForDay=data.filter(row=>!row.woo_attention);
     const day=todayVienna(), now=Date.now();
+    if(salesDay!==day){resetSales();salesDay=day;}
+    updateDaily();
+    if(calendarFirst&&now>=nextSalesCheck){
+      nextSalesCheck=now+300000;
+      const salesRequest=++salesGeneration;
+      const receive=summary=>{
+        if(active(n)&&salesRequest===salesGeneration&&day===todayVienna()){sales=summary;updateDaily();}
+      };
+      void Promise.resolve(db.rpc('friedrich_team_sales_overview')).then(({data,error})=>receive(error?null:data)).catch(()=>receive(null));
+    }
     if(goalDay!==day || now>=nextGoalCheck){
       if(goalDay!==day){goal=null;goalDay=day;}
       nextGoalCheck=now+300000;
       void Promise.resolve(db.rpc('friedrich_team_goal_progress')).then(({data,error})=>{
-        if(!error&&active(n)&&day===todayVienna()){goal=data;daily.update(rowsForDay,goal);}
+        if(!error&&active(n)&&day===todayVienna()){goal=data;updateDaily();}
       }).catch(()=>{});
     }
     const held=await db.rpc('friedrich_team_woo_review');
@@ -113,7 +126,7 @@ export function mountFriedrichTeamPilot({db,host,allowed,calendarFirst=false}){
     const show=next&&allowed();
     if(open===show&&section.hidden===!show)return;
     open=show;++generation;busy=false;
-    section.hidden=!show;grid.replaceChildren();reviewRows.replaceChildren();cockpit.reset();daily.clear();goal=null;goalDay=null;nextGoalCheck=0;rowsForDay=[];enable(false);
+    section.hidden=!show;grid.replaceChildren();reviewRows.replaceChildren();cockpit.reset();daily.clear();goal=null;goalDay=null;nextGoalCheck=0;rowsForDay=[];resetSales();enable(false);
     status.textContent=show?'Wird geladen …':'';
     const n=generation;
     if(open)void run(n,()=>load(n));

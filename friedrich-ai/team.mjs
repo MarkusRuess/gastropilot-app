@@ -1,4 +1,4 @@
-import {mountTeamDayOverview,todayVienna} from './day-overview.mjs?v=20261211-compact';
+import {mountTeamDayOverview,todayVienna} from './day-overview.mjs?v=20261211-sales-compact';
 import {calendarDay,category,mountCockpit} from './cockpit.mjs?v=20261211-compact';
 const API='https://sjnwfwcpgwsavygewwzb.supabase.co/rest/v1/rpc/';
 const KEY='sb_publishable__tucXG-IQGUhibMqMSUzCw_5RnH_sbQ';
@@ -9,6 +9,9 @@ const status=id('teamStatus'), cards=id('teamCards'), board=id('teamBoard');
 const cockpit=mountCockpit(cards,null,{pickupCalendar:true,calendarFirst:true});
 const daily=mountTeamDayOverview(board);
 let goal=null, goalDay=null, nextGoalCheck=0, rowsForDay=[];
+let sales=null,salesDay=null,nextSalesCheck=0,salesGeneration=0;
+function resetSales(){sales=null;salesDay=null;nextSalesCheck=0;salesGeneration++;}
+const updateDaily=()=>daily.update(rowsForDay,goal,new Date(),sales);
 const activate=id('activateDevice'), refresh=id('refreshTeam'), form=id('groupJoin'), join=id('joinTeam');
 const fragment=new URLSearchParams(location.hash.slice(1));
 let invite=fragment.get('einladung'), token=localStorage.getItem(STORE), busy=false;
@@ -90,13 +93,23 @@ async function load(){
   if(!Array.isArray(rows))throw new Error('inaccessible');
   if(!document.hidden)void request('friedrich_team_presence',{p_token:token,p_active:true}).catch(()=>{});
   board.hidden=false;render(rows);
-  rowsForDay=rows.filter(row=>!row.woo_attention);daily.update(rowsForDay,goal);
+  rowsForDay=rows.filter(row=>!row.woo_attention);
   const day=todayVienna(), activeToken=token, now=Date.now();
+  if(salesDay!==day){resetSales();salesDay=day;}
+  updateDaily();
+  if(now>=nextSalesCheck){
+    nextSalesCheck=now+300000;
+    const generation=++salesGeneration;
+    const receive=data=>{
+      if(generation===salesGeneration && token===activeToken && !board.hidden && day===todayVienna()){sales=data;updateDaily();}
+    };
+    void request('friedrich_team_sales_overview',{p_token:activeToken}).then(receive).catch(()=>receive(null));
+  }
   if(goalDay!==day || now>=nextGoalCheck){
     if(goalDay!==day){goal=null;goalDay=day;}
     nextGoalCheck=now+300000;
     void request('friedrich_team_goal_progress',{p_token:activeToken}).then(data=>{
-      if(token===activeToken && !board.hidden && day===todayVienna()){goal=data;daily.update(rowsForDay,goal);}
+      if(token===activeToken && !board.hidden && day===todayVienna()){goal=data;updateDaily();}
     }).catch(()=>{});
   }
   status.textContent=rows.length?'Aktuelle Aufgaben · Änderungen bleiben intern.':'Keine Einträge vorhanden. Das ist keine Bestätigung, dass der Mailabruf läuft.';
@@ -105,7 +118,7 @@ async function run(fn){
   if(busy)return;
   busy=true;refresh.disabled=true;activate.disabled=true;join.disabled=true;
   try{await fn();}catch(e){
-    if(e.auth){localStorage.removeItem(STORE);token=null;board.hidden=true;cards.replaceChildren();cockpit.reset();daily.clear();goal=null;goalDay=null;nextGoalCheck=0;
+    if(e.auth){localStorage.removeItem(STORE);token=null;board.hidden=true;cards.replaceChildren();cockpit.reset();daily.clear();goal=null;goalDay=null;nextGoalCheck=0;resetSales();
       form.hidden=false;status.textContent='Anmeldung abgelehnt. Bitte Team-Passwort prüfen oder bei Markus nachfragen.';}
     else status.textContent='Verbindung oder Änderung fehlgeschlagen. Bitte aktualisieren.';
   }finally{busy=false;refresh.disabled=false;activate.disabled=false;join.disabled=false;}
@@ -133,7 +146,7 @@ form.onsubmit=event=>{
   });
 };
 id('leaveTeam').onclick=async()=>{
-  const leaving=token;token=null;board.hidden=true;cards.replaceChildren();cockpit.reset();daily.clear();
+  const leaving=token;token=null;board.hidden=true;cards.replaceChildren();cockpit.reset();daily.clear();resetSales();
   localStorage.removeItem(STORE);
   if(leaving)await Promise.race([request('friedrich_team_presence',{p_token:leaving,p_active:false}).catch(()=>{}),new Promise(resolve=>setTimeout(resolve,750))]);
   location.reload();
