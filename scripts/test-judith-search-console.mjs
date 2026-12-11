@@ -41,7 +41,7 @@ test('authentication gates prevent any fetch for missing auth, wrong origin, and
 
 test('owner-only end-to-end: one-time permission, encrypted refresh, direct current/prior/breakdown',async()=>{
  const h=factory();
- let role='owner',stateRow,stored,calls=[],reports=[],wrongTarget=false,apiDisabled=false;
+ let role='owner',stateRow,stored,calls=[],reports=[],wrongTarget=false,apiDisabled=false,broadScope=false;
  const spy=mock.method(globalThis,'fetch',async(input,init)=>{
    const u=new URL(input);calls.push(u.host+u.pathname);
    if(u.pathname==='/auth/v1/user')return j({id:'owner-1'});
@@ -55,7 +55,7 @@ test('owner-only end-to-end: one-time permission, encrypted refresh, direct curr
      assert.equal(init.body.get('client_secret'),secret);
      if(init.body.get('grant_type')==='authorization_code')assert.match(init.body.get('code_verifier'),/^[a-zA-Z0-9_-]{43}$/);
      else assert.equal(init.body.get('refresh_token'),'fixture-refresh');
-     return j({access_token:'fixture-access',refresh_token:'fixture-refresh',scope:GOOG_SCOPE});
+     return j({access_token:'fixture-access',refresh_token:'fixture-refresh',scope:broadScope?GOOG_SCOPE+' https://www.googleapis.com/auth/business.manage':GOOG_SCOPE});
    }
    if(u.href===SITE_LIST){assert.equal(init.method,undefined);return j({siteEntry:[{siteUrl:wrongTarget?'https://dasfriedrich.at/':TARGET,permissionLevel:'siteOwner'}]});}
    if(u.href===SEARCH_ANALYTICS){
@@ -81,7 +81,7 @@ test('owner-only end-to-end: one-time permission, encrypted refresh, direct curr
    role='owner';const start=await (await h(post({action:'start'}))).json();
    const u=new URL(start.url);assert.equal(u.origin,'https://accounts.google.com');
    assert.equal(u.searchParams.get('scope'),GOOG_SCOPE);
-   assert.equal(u.searchParams.has('include_granted_scopes'),false);
+   assert.equal(u.searchParams.get('include_granted_scopes'),'false');
    assert.equal(u.searchParams.get('code_challenge'),await hash(stateRow.p_verifier));
    assert.equal(stateRow.p_hash,await hash(u.searchParams.get('state')));
    let target=endpoint+'?state='+u.searchParams.get('state')+'&code=example';
@@ -98,7 +98,8 @@ test('owner-only end-to-end: one-time permission, encrypted refresh, direct curr
    assert.equal(reports.filter(x=>x.dimensions).length,1);assert.equal(reports[2].dimensions[0],'page');
    assert.notEqual(reports[0].endDate,reports[1].endDate);
    assert.equal((await h(post({action:'report',days:7,dimension:'__proto__'}))).status,400);
-   apiDisabled=true;
+   broadScope=true;assert.equal((await (await h(post({action:'report',days:7,dimension:'page'}))).json()).status,'permission');
+   broadScope=false;apiDisabled=true;
    assert.equal((await (await h(post({action:'report',days:7,dimension:'page'}))).json()).status,'api_disabled');
    assert.deepEqual(await (await h(post({action:'remove'}))).json(),{status:'removed'});
    assert.deepEqual(await (await h(post({action:'status'}))).json(),{status:'not_connected'});

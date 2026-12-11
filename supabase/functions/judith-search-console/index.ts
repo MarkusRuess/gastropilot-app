@@ -45,7 +45,7 @@ export function handler(config:{url:string;service:string;anon:string;clientId:s
      throw new Failure('temporary');
    }
    if(typeof data.access_token!=='string'||!data.access_token||data.access_token.length>4096)throw new Failure('temporary');
-   if(typeof data.scope==='string'&&!data.scope.split(/\s+/).includes(GOOG_SCOPE))throw new Failure('permission');
+   if(typeof data.scope==='string'&&(data.scope.trim()!==GOOG_SCOPE))throw new Failure('permission');
    return data;
  }
  async function google(access:string,endpoint:string,payload?:object){

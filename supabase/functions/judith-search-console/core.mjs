@@ -12,7 +12,7 @@ export const goodState=s=>typeof s==='string'&&ALPH.test(s);
 export function consentUrl({clientId,redirect,state,challenge}){
   const u=new URL('https://accounts.google.com/o/oauth2/v2/auth');
   u.search=new URLSearchParams({client_id:clientId,redirect_uri:redirect,response_type:'code',scope:GOOG_SCOPE,
-    access_type:'offline',prompt:'consent select_account',
+    access_type:'offline',prompt:'consent select_account',include_granted_scopes:'false',
     state,code_challenge:challenge,code_challenge_method:'S256'}).toString();
   return u.href;
 }
