@@ -18,13 +18,11 @@ async function expectSales(page){
   await expect(strip.getByText(/30 €/)).toBeVisible();
   await expect(strip.getByRole('progressbar',{name:'Anteil am Teamziel je Rechnung'})).toHaveAttribute('aria-valuetext','74 % vom Teamziel je Rechnung');
   await expect(strip.getByText(/letzter Abschlusstag: 09.12.26/)).toBeVisible();
-  const advice=overview.locator('details.friedrich-sales-motivation');
-  await expect(advice).not.toHaveAttribute('open','');
+  const advice=overview.locator('.friedrich-sales-motivation');
   await expect(advice.getByText('Aktiv beraten gehört zur Bestellannahme.',{exact:true})).toBeVisible();
   expect(await advice.evaluate(el=>el.previousElementSibling?.getAttribute('aria-label'))).toBe('Monatsziel erreicht');
-  await advice.locator('summary').click();
   await expect(advice.getByText(/Mehlspeise, zum Bauerntoast ein Getränk anbieten. Ein Nein/)).toBeVisible();
-  await advice.locator('summary').click();
+  await expect(advice.locator('summary')).toHaveCount(0);
   await expect(overview.getByText(/8888|Besucher/)).toHaveCount(0);
   const accord=page.getByRole('navigation',{name:'Friedrich AI Bereiche'}).locator('details.friedrich-cockpit-top');
   await expect(accord.locator('summary')).toContainText('Top 30 Artikel');
@@ -40,7 +38,7 @@ async function expectCompactCalendar(page){
   await expect(pickup.getByRole('region',{name:'Monatsübersicht'})).toBeVisible();
   expect(await overview.evaluate(el=>el.nextElementSibling?.getAttribute('aria-label'))).toBe('Abholkalender');
   const box=await overview.boundingBox();
-  expect(box.height).toBeLessThan(240);
+  expect(box.height).toBeLessThan(270);
   expect(await pickup.evaluate(el=>{
     const calendar=el.querySelector('.friedrich-pickup-month');
     return el.scrollWidth<=el.clientWidth+1&&calendar.clientWidth>=el.clientWidth-2;
@@ -134,7 +132,8 @@ test('@smoke Friedrich inbox and AI tiles open the right destinations for the ow
   await expect(cockpitNav.locator('button.friedrich-cockpit-tile')).toHaveCount(4);
   await expectCompactCalendar(ownerTab);
   await expectSales(ownerTab);
-  const prep=ownerTab.locator('details.friedrich-prep');
+  const prep=cockpitNav.locator('details.friedrich-prep');
+  await expect(cockpitNav.locator('.friedrich-cockpit-tile:visible')).toHaveCount(6);
   await expect(prep).not.toHaveAttribute('open','');
   await prep.getByText('Richtmengen für morgen',{exact:true}).click();
   await expect(prep.getByText('Test rolls: 1 Stück',{exact:true})).toBeVisible();
@@ -249,9 +248,10 @@ test('@smoke team phone instructions are always visible above registration',asyn
   expect((await heartbeat).postDataJSON().p_active).toBe(true);
   await expectCompactCalendar(page);
   await expectSales(page);
-  const prep=page.locator('details.friedrich-prep');
+  const prep=page.getByRole('navigation',{name:'Friedrich AI Bereiche'}).locator('details.friedrich-prep');
   await expect(prep).not.toHaveAttribute('open','');
-  expect(await prep.evaluate(el=>el.previousElementSibling?.getAttribute('aria-label'))).toBe('Abholkalender');
+  expect(await prep.evaluate(el=>Boolean(el.closest('.friedrich-cockpit-menu')))).toBe(true);
+  await expect(page.getByRole('navigation',{name:'Friedrich AI Bereiche'}).locator('.friedrich-cockpit-tile:visible')).toHaveCount(6);
   await prep.getByText('Richtmengen für morgen',{exact:true}).click();
   await expect(prep.locator('li')).toHaveCount(7);
   await expect(prep.getByText('Test rolls: 1 Stück',{exact:true})).toBeVisible();
