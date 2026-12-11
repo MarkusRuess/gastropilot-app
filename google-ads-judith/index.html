@@ -1,0 +1,38 @@
+<!doctype html>
+<html lang="de-AT">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex,nofollow">
+<meta name="referrer" content="no-referrer">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' https://esm.sh; connect-src https://sjnwfwcpgwsavygewwzb.supabase.co; style-src 'self'; base-uri 'none'; form-action 'none'">
+<title>Google Ads · Judith und die Torten</title>
+<link rel="stylesheet" href="./style.css">
+<script type="module" src="./setup.mjs"></script>
+</head>
+<body>
+<main>
+<a href="../?betrieb=judith">← Zum GastroPilot Judith</a>
+<p class="label">GastroPilot · Verwaltung</p>
+<h1>Google Ads</h1>
+<p>Direkte Werbeauswertung für <strong>Judith und die Torten</strong>. GastroPilot kann ausschließlich Berichte für das zugeordnete Werbekonto lesen. Es kann keine Anzeigen, Gebote, Budgets, Abrechnung oder Einstellungen ändern.</p>
+<p id="status" role="status">Prüfe deine Pilot-Anmeldung …</p>
+<div class="actions">
+<button type="button" id="start" disabled>Mit Google verbinden</button>
+<button type="button" id="check" disabled>Verbindung testen</button>
+<button type="button" id="remove" disabled>Gespeicherten Zugang entfernen</button>
+</div>
+<p class="hint">Wähle bei Google das Konto mit direktem Zugriff auf das Werbekonto von Judith und die Torten. Google zeigt die allgemeine Ads-Berechtigung; GastroPilot verwendet nur die Lesefunktionen. Wenn möglich, verwende einen Zugang mit der Ads-Rolle „Nur Lesezugriff“. Die Freigabe kannst du bei Google widerrufen.</p>
+<section id="report" hidden>
+<h2>Auswertung der Google-Anzeigen</h2>
+<div class="filters">
+<label>Zeitraum<select id="days"><option value="28">28 Tage</option><option value="7">7 Tage</option><option value="90">90 Tage</option></select></label>
+<label>Bericht<select id="report-type"><option value="campaigns">Kampagnen</option><option value="search_terms">Suchbegriffe</option></select></label>
+<button id="load" type="button">Bericht laden</button>
+</div>
+<p class="hint">Der heutige Tag ist nicht enthalten. Conversions können sich durch spätere Zuordnung ändern. Google zeigt nicht alle Suchbegriffe; die Tabelle ist keine Gesamtsumme.</p>
+<div id="results"></div>
+</section>
+</main>
+</body>
+</html>
