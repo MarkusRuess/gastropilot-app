@@ -1,4 +1,5 @@
-import {mountTeamDayOverview,todayVienna} from './friedrich-ai/day-overview.mjs?v=20261211-sales-compact';
+import {mountTeamPrep} from './friedrich-ai/prep-overview.mjs?v=20261211-plan';
+import {mountTeamDayOverview,todayVienna} from './friedrich-ai/day-overview.mjs?v=20261211-plan';
 import {calendarDay,category,mountCockpit} from './friedrich-ai/cockpit.mjs?v=20261211-compact';
 const time=new Intl.DateTimeFormat('de-AT',{dateStyle:'short',timeStyle:'short',timeZone:'Europe/Vienna'});
 const labels={open:'Offen',taken:'Übernommen',ready:'Vorbereitet',collected:'Abgeholt',confirmed:'Intern bestätigt',declined:'Intern abgelehnt'};
@@ -19,6 +20,7 @@ export function mountFriedrichTeamPilot({db,host,allowed,calendarFirst=false}){
   host.append(section);
   const cockpit=mountCockpit(grid,review,{pickupCalendar:true,calendarFirst});
   const daily=mountTeamDayOverview(section,{showSales:calendarFirst});
+  const prep=calendarFirst?mountTeamPrep(section,{owner:true}):null;
   let goal=null, goalDay=null, nextGoalCheck=0, rowsForDay=[];
   let sales=null,salesDay=null,nextSalesCheck=0,salesGeneration=0;
   function resetSales(){sales=null;salesDay=null;nextSalesCheck=0;salesGeneration++;}
@@ -76,7 +78,7 @@ export function mountFriedrichTeamPilot({db,host,allowed,calendarFirst=false}){
     const {data,error}=await db.rpc('friedrich_team_pilot_feed');
     if(!active(n))return;
     if(error||!Array.isArray(data)){
-      grid.replaceChildren();reviewRows.replaceChildren();cockpit.setHeld(0);daily.clear();resetSales();
+      grid.replaceChildren();reviewRows.replaceChildren();cockpit.setHeld(0);daily.clear();prep?.clear();resetSales();
       throw Error(message+'Die Team-Übersicht ist gerade nicht verfügbar.');
     }
     const ids=data.filter(row=>row.kind==='order'&&typeof row.id==='string'&&/^[0-9a-f-]{36}$/i.test(row.id)).map(row=>row.id).slice(0,100);
@@ -93,6 +95,10 @@ export function mountFriedrichTeamPilot({db,host,allowed,calendarFirst=false}){
     const day=todayVienna(), now=Date.now();
     if(salesDay!==day){resetSales();salesDay=day;}
     updateDaily();
+    if(prep){
+      const rpc=async(name,args)=>{const {data,error}=await db.rpc(name,args);if(error)throw error;return data;};
+      prep.update({id:n,active:()=>active(n),read:()=>rpc('friedrich_team_prep_overview'),save:(day,values)=>rpc('friedrich_team_prep_save',{p_day:day,p_values:values})});
+    }
     if(calendarFirst&&now>=nextSalesCheck){
       nextSalesCheck=now+300000;
       const salesRequest=++salesGeneration;
@@ -126,7 +132,7 @@ export function mountFriedrichTeamPilot({db,host,allowed,calendarFirst=false}){
     const show=next&&allowed();
     if(open===show&&section.hidden===!show)return;
     open=show;++generation;busy=false;
-    section.hidden=!show;grid.replaceChildren();reviewRows.replaceChildren();cockpit.reset();daily.clear();goal=null;goalDay=null;nextGoalCheck=0;rowsForDay=[];resetSales();enable(false);
+    section.hidden=!show;grid.replaceChildren();reviewRows.replaceChildren();cockpit.reset();daily.clear();prep?.clear();goal=null;goalDay=null;nextGoalCheck=0;rowsForDay=[];resetSales();enable(false);
     status.textContent=show?'Wird geladen …':'';
     const n=generation;
     if(open)void run(n,()=>load(n));
