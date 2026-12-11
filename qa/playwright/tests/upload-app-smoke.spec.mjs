@@ -101,3 +101,28 @@ test('switches businesses after a successful upload while receipts are still loa
   const uploads = await page.evaluate(() => window.uploadFixture.saved);
   expect(uploads.map(upload => upload.name)).toEqual(['erfolg-judith.png']);
 });
+
+test('Judith AI is a dedicated menu link only in Judith’s dashboard', async ({page,context}) => {
+  await page.locator('#gpHeaderHome').click();
+  const tile=page.locator('#gpCockpitNav #judithAiTile');
+  await expect(tile).toBeHidden();
+  await page.locator('#gpHeaderSwitch').getByRole('button',{name:'Judith und die Torten',exact:true}).click();
+  await expect(tile).toBeVisible();
+  await expect(tile).toHaveText(/Judith AI.*Tortenaufträge/);
+  await expect(tile).toHaveAttribute('target','_blank');
+  await context.route(origin+'/judith-ai/**',async route=>{
+    const f=new URL(route.request().url()).pathname;
+    if(f==='/judith-ai/'||f==='/judith-ai/postfach.html'){
+      return route.fulfill({path:root+(f.endsWith('/')?'judith-ai/index.html':'judith-ai/postfach.html')});
+    }
+    await route.abort();
+  });
+  const popupPromise=page.waitForEvent('popup');
+  await tile.click();
+  const popup=await popupPromise;
+  await expect(popup).toHaveURL(origin+'/judith-ai/postfach.html');
+  await expect(popup).toHaveTitle(/Judith AI/);
+  await popup.close();
+  await page.locator('#gpHeaderSwitch').getByRole('button',{name:'Das Friedrich',exact:true}).click();
+  await expect(tile).toBeHidden();
+});
