@@ -6,6 +6,30 @@ export function category(row){
 }
 const viennaDay=new Intl.DateTimeFormat('sv-SE',{timeZone:'Europe/Vienna',year:'numeric',month:'2-digit',day:'2-digit'});
 export const calendarDay=value=>Number.isFinite(Date.parse(value))?viennaDay.format(new Date(value)):'';
+// Keep tile controls in the grid and put their variable-height panels below it.
+export function mountMenuPanel(host,{id,title,subtitle,panel,onOpen}){
+ const nav=host.querySelector('.friedrich-cockpit-menu');
+ const doc=host.ownerDocument,button=doc.createElement('button'),name=doc.createElement('strong'),sub=doc.createElement('small');
+ button.type='button';button.className='friedrich-cockpit-tile friedrich-menu-panel-toggle';
+ name.textContent=title;sub.textContent=subtitle;button.append(name,sub);
+ panel.id=id;panel.setAttribute('aria-label',title);
+ button.setAttribute('aria-controls',id);
+ function setOpen(open){
+   panel.hidden=!open;button.setAttribute('aria-expanded',String(open));
+   if(open)onOpen?.();
+ }
+ setOpen(false);
+ if(nav){
+   nav.append(button);nav.nextElementSibling.append(panel);
+   nav.addEventListener('friedrich-menu-open',ev=>{if(ev.detail!==id)setOpen(false);});
+   button.onclick=()=>{
+     const open=panel.hidden;
+     if(open)nav.dispatchEvent(new CustomEvent('friedrich-menu-open',{detail:id}));
+     setOpen(open);
+   };
+ }
+ return {get open(){return !panel.hidden;},setVisible(visible){button.hidden=!visible;if(!visible)setOpen(false);}};
+}
 export function mountCockpit(grid,review,{pickupCalendar=false,calendarFirst=false}={}){
  const doc=grid.ownerDocument,nav=doc.createElement('nav'),heading=doc.createElement('h2'),back=doc.createElement('button'),empty=doc.createElement('p');
  nav.className='friedrich-cockpit-nav';back.type='button';back.textContent='Zur Übersicht';empty.textContent='Keine Vorgänge in diesem Bereich.';
@@ -13,9 +37,9 @@ export function mountCockpit(grid,review,{pickupCalendar=false,calendarFirst=fal
  const initial=pickupCalendar&&calendarFirst?'calendar':null;
  const tasksTitle=doc.createElement('h2');tasksTitle.className='friedrich-menu-heading';tasksTitle.textContent='Aktuelle Aufgaben';
  let selected=initial,held=0;
- const chooseDate=()=>{if(initial)selected=initial;sync();};
+ const chooseDate=()=>{if(initial){selected=initial;nav.dispatchEvent(new CustomEvent('friedrich-menu-open'));}sync();};
  nav.setAttribute('aria-label','Friedrich AI Bereiche');
- const buttons=groups.map(([key,title,description])=>{const b=doc.createElement('button'),name=doc.createElement('strong'),count=doc.createElement('span'),sub=doc.createElement('small');b.type='button';b.className='friedrich-cockpit-tile';name.textContent=title;count.className='friedrich-cockpit-count';sub.textContent=description;b.append(name,count,sub);b.onclick=()=>{selected=key;sync();heading.focus();};nav.append(b);return {key,title,b,count};});
+ const buttons=groups.map(([key,title,description])=>{const b=doc.createElement('button'),name=doc.createElement('strong'),count=doc.createElement('span'),sub=doc.createElement('small');b.type='button';b.className='friedrich-cockpit-tile';name.textContent=title;count.className='friedrich-cockpit-count';sub.textContent=description;b.append(name,count,sub);b.onclick=()=>{selected=selected===key?initial:key;nav.dispatchEvent(new CustomEvent('friedrich-menu-open'));sync();if(selected)heading.focus({preventScroll:true});};nav.append(b);return {key,title,b,count};});
  const calendar=doc.createElement('button'),controls=doc.createElement('div'),date=doc.createElement('input'),label=doc.createElement('label'),today=doc.createElement('button'),prev=doc.createElement('button'),next=doc.createElement('button');
  calendar.type=today.type=prev.type=next.type='button';calendar.className='friedrich-pickup-button';calendar.textContent='Abholkalender';
  controls.className='friedrich-pickup-controls';date.type='date';date.value=calendarDay(new Date().toISOString());
@@ -77,6 +101,8 @@ export function mountCockpit(grid,review,{pickupCalendar=false,calendarFirst=fal
  grid.before(nav,back,heading,empty);
  if(initial){
    nav.classList.add('friedrich-cockpit-menu');nav.before(tasksTitle);
+   const panels=doc.createElement('div');panels.className='friedrich-menu-panels';nav.after(panels);
+   nav.addEventListener('friedrich-menu-open',ev=>{if(ev.detail&&selected!==initial){selected=initial;sync();}});
    pickup.className='friedrich-pickup-open';pickup.setAttribute('aria-label','Abholkalender');
    pickupTitle.textContent='Abholkalender';
    pickup.append(pickupTitle,month,controls,details);
@@ -86,11 +112,12 @@ export function mountCockpit(grid,review,{pickupCalendar=false,calendarFirst=fal
  back.onclick=()=>{const wasCalendar=selected==='calendar';selected=initial;sync();(wasCalendar?calendar:buttons[0].b).focus();};
  function sync(){
    const cards=Array.from(grid.children),inCalendar=selected==='calendar';
-   for(const {key,count} of buttons)count.textContent=String(cards.filter(c=>c.dataset.category===key).length+(key==='review'?held:0));
-   nav.hidden=initial?!inCalendar:selected!==null;tasksTitle.hidden=nav.hidden;
+   for(const {key,count,b} of buttons){count.textContent=String(cards.filter(c=>c.dataset.category===key).length+(key==='review'?held:0));b.setAttribute('aria-pressed',String(selected===key));}
+   nav.hidden=!initial&&selected!==null;tasksTitle.hidden=nav.hidden;
    calendar.hidden=selected!==null;
    back.hidden=heading.hidden=selected===null||Boolean(initial&&inCalendar);
    month.hidden=controls.hidden=!(initial||inCalendar);
+   details.hidden=Boolean(initial&&!inCalendar);
    if(initial){
      const place=inCalendar?details:detailHome;
      if(grid.parentNode!==place)place.append(empty,grid);
