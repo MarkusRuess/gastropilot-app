@@ -1,11 +1,12 @@
 import {test,mock} from 'node:test';
 import assert from 'node:assert/strict';
 import {GOOG_SCOPE,TARGET,hash,random,locate,seal,unseal} from '../supabase/functions/google-business-profile-oauth/core.mjs';
+import {LOCAL_POSTS,normalizePost,publicPost} from '../supabase/functions/google-business-profile-oauth/posts.mjs';
 import {handler} from '../supabase/functions/google-business-profile-oauth/index.ts';
 const app='https://markusruess.github.io', url='https://project.stub.invalid', endpoint='https://function.stub.invalid';
 const secret='local-fake-secret-123456789';
-const factory=()=>handler({url,anon:'fake-anon',service:'fake-service',clientId:'fixture.apps.googleusercontent.com',clientSecret:secret});
-const post=(action, origin=app, withToken=true)=>new Request(endpoint,{method:'POST',headers:{Origin:origin,...(withToken?{Authorization:'Bearer '+'a'.repeat(43)}:{}),'Content-Type':'application/json'},body:JSON.stringify({action})});
+const factory=(allowPostsWrite=false)=>handler({url,anon:'fake-anon',service:'fake-service',clientId:'fixture.apps.googleusercontent.com',clientSecret:secret,allowPostsWrite});
+const post=(action, origin=app, withToken=true,extra={})=>new Request(endpoint,{method:'POST',headers:{Origin:origin,...(withToken?{Authorization:'Bearer '+'a'.repeat(43)}:{}),'Content-Type':'application/json'},body:JSON.stringify({action,...extra})});
 const j=(body,status=200)=>Response.json(body,{status});
 test('refresh token is authenticated and bound to the owner',async()=>{
  const ciphertext=await seal(secret,'refresh-01','owner');
@@ -71,5 +72,62 @@ test('owner authorization, one-time callback, read proof, encrypted refresh and 
    assert.deepEqual(await (await h(post('check'))).json(),{status:'verified'});
    assert.deepEqual(await (await h(post('remove'))).json(),{status:'removed'});
    assert.deepEqual(await (await h(post('status'))).json(),{status:'not_connected'});
+ }finally{spy.mock.restore();}
+});
+test('posts allow only the confirmed local listing and approved first-party URLs',()=>{
+ const summary='  Neue Brötchen im Friedrich!\nZweite Zeile. ';
+ assert.equal(normalizePost({summary,actionType:'ORDER',ctaUrl:'https://dasfriedrich.at/friedrich-shop/'}).summary,summary.trim());
+ for(const ctaUrl of ['https://dasfriedrich.at.evil.invalid/friedrich-shop/','https://dasfriedrich.at/friedrich-shop/?redirect=offsite','https://dasfriedrich.at/wp-admin/']){
+   assert.equal(normalizePost({summary,actionType:'ORDER',ctaUrl}),null);
+ }
+ assert.equal(normalizePost({summary,photoUrl:'https://evil.invalid/x.jpg'}),null);
+ assert.equal(normalizePost({summary:'a'.repeat(1501)}),null);
+ assert.equal(normalizePost({summary,actionType:'__proto__',ctaUrl:'https://dasfriedrich.at/'}),null);
+ assert.equal(publicPost({name:'accounts/4/locations/1/localPosts/789'}),null);
+});
+test('direct listing, preview and owner-only confirmed submit deduplicate; disabled API is distinguishable',async()=>{
+ const stored=await seal(secret,'fixture-refresh','owner-1');
+ const providerName=LOCAL_POSTS.split('/v4/')[1]+'/42';
+ const fake={name:providerName,state:'PROCESSING',summary:'Fixture'};
+ let mutations=0,opened=false,claimed=false,failList=false,failWrite=false,results=[];
+ const spy=mock.method(globalThis,'fetch',async(input,init)=>{
+   const u=new URL(input);
+   if(u.pathname==='/auth/v1/user')return j({id:'owner-1'});
+   if(u.pathname==='/rest/v1/business_members')return j(opened?[{role:'owner'}]:[]);
+   if(u.pathname.endsWith('connection'))return j(stored);
+   if(u.host==='oauth2.googleapis.com')return j({access_token:'fixture-access',scope:GOOG_SCOPE});
+   if(u.pathname==='/v1/accounts')return j({accounts:[{name:'accounts/118299593833418495329'}]});
+   if(u.pathname==='/v1/accounts/118299593833418495329/locations')return j({locations:[{name:TARGET}]});
+   if(u.pathname.endsWith('post_claim')){if(claimed)return j('duplicate');claimed=true;return j('claimed');}
+   if(u.pathname.endsWith('post_result')){results.push(JSON.parse(init.body).p_state);return j(null);}
+   if(u.origin+u.pathname===LOCAL_POSTS){
+     assert.equal(init.headers.Authorization,'Bearer fixture-access');assert.equal(init.redirect,'error');
+     if(init.method==='POST'){++mutations;if(failWrite)throw Error('timeout');assert.equal(JSON.parse(init.body).summary,'Fixture');return j(fake);}
+     if(failList)return j({error:{details:[{reason:'SERVICE_DISABLED'}]}},403);
+     return j({localPosts:[fake,{name:'accounts/4/locations/1/localPosts/789'}]});
+   }
+   throw Error('unexpected');
+ });
+ try{
+   const h=factory(true);
+   const invoke=async(action,extra={})=>(await h(post(action,app,true,extra))).json();
+   assert.equal((await invoke('posts')).status,'owner');
+   opened=true;
+   const listing=await invoke('posts');
+   assert.equal(listing.posts.length,1);assert.equal(listing.posts[0].id,'42');
+   failList=true;assert.equal((await invoke('posts')).status,'posts_api_disabled');failList=false;
+   const draft={summary:'Fixture'};
+   const preview=await invoke('preview_post',{post:draft});assert.equal(preview.status,'preview_ok');
+   assert.equal((await invoke('publish',{post:{summary:'not confirmed'},confirmation:preview.confirmation})).status,'invalid_post');
+   assert.equal((await(await factory()(post('publish',app,true,{post:draft,confirmation:preview.confirmation}))).json()).status,'write_disabled');
+   assert.equal(mutations,0);
+   const approved={post:draft,confirmation:preview.confirmation};
+   const two=await Promise.all([invoke('publish',approved),invoke('publish',approved)]);
+   assert.deepEqual(two.map(x=>x.status).sort(),['duplicate_post','post_accepted']);assert.equal(mutations,1);
+   assert.deepEqual(results,['accepted']);
+   claimed=false;failWrite=true;
+   assert.equal((await invoke('publish',approved)).status,'post_uncertain');
+   assert.equal((await invoke('publish',approved)).status,'duplicate_post');
+   assert.deepEqual(results,['accepted','uncertain']);assert.equal(mutations,2);
  }finally{spy.mock.restore();}
 });

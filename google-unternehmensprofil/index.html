@@ -15,8 +15,8 @@
 <a href="../?betrieb=friedrich">← Zum Friedrich-Pilot</a>
 <p class="label">GastroPilot · Verwaltung</p>
 <h1>Google-Unternehmensprofil</h1>
-<p>Verbinde <strong>Das Friedrich</strong> direkt mit Google. Dieser erste Schritt prüft nur, ob wir das richtige Profil lesen können. Es werden keine Beiträge veröffentlicht und keine Angaben geändert.</p>
-<p>Google zeigt eine Berechtigung zur Verwaltung von Unternehmensprofilen an. Verwende <strong>office@dasfriedrich.at</strong>. GastroPilot nutzt die Berechtigung hier nur für die Leseprobe.</p>
+<p>Verbinde <strong>Das Friedrich</strong> direkt mit Google. Hier kannst du die Verbindung und die Google-Beiträge prüfen. Ein Entwurf allein veröffentlicht nichts.</p>
+<p>Google zeigt eine Berechtigung zur Verwaltung von Unternehmensprofilen an. Verwende <strong>office@dasfriedrich.at</strong>. Die Verbindung gilt nur für dieses Standortprofil.</p>
 <p id="status" role="status">Prüfe deine Pilot-Anmeldung …</p>
 <div class="actions">
 <button type="button" id="start" disabled>Mit Google verbinden</button>
@@ -24,6 +24,28 @@
 <button type="button" id="remove" disabled>Gespeicherten Zugang entfernen</button>
 </div>
 <p class="hint">Du kannst den Zugriff auch direkt in deinem Google-Konto widerrufen.</p>
+<section id="google-posts" hidden>
+<h2>Google-Beiträge</h2>
+<p class="hint">Direkt bei Google abrufen, ohne Windsor. Keine Profilangaben werden geändert.</p>
+<button type="button" id="load-posts">Beiträge direkt prüfen</button>
+<p id="posts-status" role="status"></p>
+<ul id="posts-list"></ul>
+<fieldset id="post-editor" hidden>
+<legend>Beitrag für Das Friedrich</legend>
+<label for="draft-summary">Beitragstext</label>
+<textarea id="draft-summary" rows="5" maxlength="1500"></textarea>
+<label for="draft-photo">Link zum eigenen Foto (optional)</label>
+<input id="draft-photo" type="url" placeholder="https://dasfriedrich.at/wp-content/uploads/…">
+<label for="draft-cta">Schaltfläche</label>
+<select id="draft-cta"><option value="">Ohne Schaltfläche</option><option value="ORDER">Bestellen → Friedrich Onlineshop</option><option value="LEARN_MORE">Weitere Infos → Brötchen-Bestellseite</option></select>
+<button type="button" id="draft-preview">Entwurf prüfen</button>
+<div id="draft-confirm" hidden>
+<p id="draft-render"></p>
+<p id="draft-links"></p>
+<button type="button" id="draft-send">Diesen Beitrag jetzt bei Google einreichen</button>
+</div>
+</fieldset>
+</section>
 </main>
 </body>
 </html>

@@ -1,4 +1,5 @@
 import {GOOG_SCOPE,TOKEN,random,hash,goodState,consentUrl,locate,seal,unseal} from './core.mjs';
+import {LOCAL_POSTS,normalizePost,fingerprint,publicPost,isDisabled} from './posts.mjs';
 const APP='https://markusruess.github.io';
 const LANDING=APP+'/gastropilot-app/google-unternehmensprofil/';
 const REDIRECT='https://sjnwfwcpgwsavygewwzb.supabase.co/functions/v1/google-business-profile-oauth';
@@ -18,7 +19,7 @@ async function request(url:string|URL,init:RequestInit){
   const data=await res.json().catch(()=>({}));
   return {res,data};
 }
-export function handler(config:{url:string;service:string;anon:string;clientId:string;clientSecret:string}){
+export function handler(config:{url:string;service:string;anon:string;clientId:string;clientSecret:string;allowPostsWrite?:boolean}){
  const {url,service,anon,clientId,clientSecret}=config;
  const enabled=clientId.endsWith('.apps.googleusercontent.com')&&clientSecret.length>=16;
  const serviceHeaders={apikey:service,Authorization:'Bearer '+service,'Content-Type':'application/json'};
@@ -82,7 +83,9 @@ export function handler(config:{url:string;service:string;anon:string;clientId:s
    try{
      const uid=await owner(req);
      if(!uid)return json({status:'owner'},403);
-     const args=await req.json().catch(()=>null);
+     const body=await req.text();
+     if(body.length>10000)return json({status:'invalid'},413);
+     let args; try{args=JSON.parse(body);}catch{return json({status:'invalid'},400);}
      if(args?.action==='remove'){
        await rpc('friedrich_google_connection',{p_owner:uid,p_action:'remove'});
        return json({status:'removed'});
@@ -94,17 +97,57 @@ export function handler(config:{url:string;service:string;anon:string;clientId:s
          return json({status:'owner'},403);
        return json({status:'redirect',url:consentUrl({clientId,redirect:REDIRECT,state,challenge:await hash(verifier)})});
      }
-     if(args?.action!=='status'&&args?.action!=='check')return json({status:'invalid'},400);
+     if(args?.action==='preview_post'){
+       const draft=normalizePost(args.post);
+       return draft?json({status:'preview_ok',draft,confirmation:await fingerprint(draft)}):json({status:'invalid_post'},400);
+     }
+     if(!['status','check','posts','publish'].includes(args?.action))return json({status:'invalid'},400);
+     if(args.action==='publish'&&!config.allowPostsWrite)return json({status:'write_disabled'},409);
+     const post=args.action==='publish'?normalizePost(args.post):null;
+     if(args.action==='publish'&&(!post||typeof args.confirmation!=='string'||
+         !goodState(args.confirmation)||args.confirmation!==await fingerprint(post)))return json({status:'invalid_post'},400);
      const encrypted=await rpc('friedrich_google_connection',{p_owner:uid,p_action:'read'});
      if(!encrypted)return json({status:'not_connected'});
      if(args.action==='status')return json({status:'stored'});
      let refresh:string;
      try {refresh=await unseal(clientSecret,encrypted,uid);}catch{return json({status:'reauthorize'},409);}
      const fresh=await token({grant_type:'refresh_token',refresh_token:refresh});
+     if(args.action==='posts'||args.action==='publish'){
+       const headers={Authorization:'Bearer '+fresh.access_token};
+       if(args.action==='posts'){
+         const {res,data}=await request(LOCAL_POSTS+'?pageSize=10',{headers});
+         if(!res.ok){
+           const status=isDisabled(data)?'posts_api_disabled':res.status===403?'posts_denied':res.status===429?'limit':res.status===401?'reauthorize':'posts_unavailable';
+           return json({status},502);
+         }
+         return json({status:'posts_ok',writeEnabled:config.allowPostsWrite===true,
+           posts:(Array.isArray(data.localPosts)?data.localPosts:[]).slice(0,10).map(publicPost).filter(Boolean)});
+       }
+       if(!await verify(fresh.access_token))return json({status:'missing'},409);
+       const claimed=await rpc('friedrich_google_post_claim',{p_owner:uid,p_hash:args.confirmation});
+       if(claimed!=='claimed')return json({status:'duplicate_post'},409);
+       let finalState='uncertain';
+       try{
+         const {res,data}=await request(LOCAL_POSTS,{method:'POST',
+           headers:{...headers,'Content-Type':'application/json'},body:JSON.stringify(post)});
+         if(!res.ok){
+           if(res.status>=400&&res.status<500)finalState='denied';
+           return json({status:isDisabled(data)?'posts_api_disabled':finalState==='denied'?'posts_denied':'post_uncertain'},502);
+         }
+         const result=publicPost(data);
+         if(!result)return json({status:'post_uncertain'},502);
+         finalState='accepted';
+         return json({status:'post_accepted',post:result});
+       }catch{return json({status:'post_uncertain'},502);}
+       finally{
+         try{await rpc('friedrich_google_post_result',{p_owner:uid,p_hash:args.confirmation,p_state:finalState});}catch{/* claim remains; never resend an ambiguous write */}
+       }
+     }
      if(!await verify(fresh.access_token))return json({status:'missing'},409);
      return json({status:'verified'});
    }catch(e){return json({status:e instanceof Failure?e.kind:'temporary'},502);}
  };
 }
 if(import.meta.main)Deno.serve(handler({url:env('SUPABASE_URL'),service:env('SUPABASE_SERVICE_ROLE_KEY'),
- anon:env('SUPABASE_ANON_KEY'),clientId:env('GBP_GOOGLE_CLIENT_ID'),clientSecret:env('GBP_GOOGLE_CLIENT_SECRET')}));
+ anon:env('SUPABASE_ANON_KEY'),clientId:env('GBP_GOOGLE_CLIENT_ID'),clientSecret:env('GBP_GOOGLE_CLIENT_SECRET'),
+ allowPostsWrite:env('GBP_GOOGLE_POSTS_WRITE_ENABLED')==='true'}));

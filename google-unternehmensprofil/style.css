@@ -6,3 +6,9 @@ h1{line-height:1.13;font-size:clamp(1.7rem,5vw,2.4rem);margin:.3em 0}
 .actions{display:flex;flex-wrap:wrap;gap:8px}.hint{font-size:.85rem;color:#48635a}
 button{font:inherit;font-weight:650;cursor:pointer;background:#087262;color:#fff;border:1px solid #087262;border-radius:8px;padding:8px 12px}
 button+button{background:white;color:#086554}button:disabled{opacity:.5;cursor:default}
+#google-posts{margin-top:24px;padding-top:12px;border-top:1px solid #d5e5dc}
+#posts-list{padding-left:22px;overflow-wrap:anywhere}#posts-list li{margin-bottom:8px}
+fieldset{margin:18px 0 0;padding:16px;border:1px solid #d5e5dc;border-radius:8px;min-width:0}fieldset label{display:block;font-weight:650;margin-top:8px}
+textarea,input,select{width:100%;margin:4px 0 12px;padding:8px;font:inherit;border:1px solid #7d978e;border-radius:6px;color:inherit;background:#fff}
+#draft-confirm{margin-top:14px;padding:12px;background:#eff8f4;overflow-wrap:anywhere}
+#draft-render{white-space:pre-wrap}[hidden]{display:none!important}
