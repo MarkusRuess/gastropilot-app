@@ -1,5 +1,5 @@
-import {mountTeamPrep} from './prep-overview.mjs?v=20261211-plan';
-import {mountTeamDayOverview,todayVienna} from './day-overview.mjs?v=20261211-plan';
+import {mountTeamPrep} from './prep-overview.mjs?v=20261211-plan-v2';
+import {mountTeamDayOverview,todayVienna} from './day-overview.mjs?v=20261211-plan-v2';
 import {calendarDay,category,mountCockpit} from './cockpit.mjs?v=20261211-compact';
 const API='https://sjnwfwcpgwsavygewwzb.supabase.co/rest/v1/rpc/';
 const KEY='sb_publishable__tucXG-IQGUhibMqMSUzCw_5RnH_sbQ';

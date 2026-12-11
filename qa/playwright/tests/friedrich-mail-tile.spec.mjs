@@ -17,7 +17,7 @@ async function expectSales(page){
   await expect(strip.getByText(/22,11/)).toBeVisible();
   await expect(strip.getByText(/30 €/)).toBeVisible();
   await expect(strip.getByRole('progressbar',{name:'Anteil am Teamziel je Rechnung'})).toHaveAttribute('aria-valuetext','74 % vom Teamziel je Rechnung');
-  await expect(strip.getByText(/letzter abgeschlossener Tag: 09.12.26/)).toBeVisible();
+  await expect(strip.getByText(/letzter Abschlusstag: 09.12.26/)).toBeVisible();
   const advice=page.locator('details').filter({has:page.locator('summary').filter({hasText:/^Aktiv beraten$/})});
   await expect(advice).not.toHaveAttribute('open','');
   await advice.locator('summary').click();
@@ -39,7 +39,10 @@ async function expectCompactCalendar(page){
   expect(await overview.evaluate(el=>el.nextElementSibling?.getAttribute('aria-label'))).toBe('Abholkalender');
   const box=await overview.boundingBox();
   expect(box.height).toBeLessThan(240);
-  expect(await pickup.evaluate(el=>el.scrollWidth<=el.clientWidth+1)).toBe(true);
+  expect(await pickup.evaluate(el=>{
+    const calendar=el.querySelector('.friedrich-pickup-month');
+    return el.scrollWidth<=el.clientWidth+1&&calendar.clientWidth>=el.clientWidth-2;
+  })).toBe(true);
 }
 
 test('@smoke Friedrich inbox and AI tiles open the right destinations for the owner',async({page,context})=>{
@@ -66,8 +69,9 @@ test('@smoke Friedrich inbox and AI tiles open the right destinations for the ow
         if(name==='friedrich_team_prep_overview')return {data:(${prepFixture.toString()})()};
         if(name==='friedrich_team_prep_save'){
           const draft=(${prepFixture.toString()})();
-          if(args.p_day!==draft.day||JSON.stringify(args.p_values)!=='{"rolls":0}')throw Error('wrong override');
-          draft.items[0].quantity=0;draft.items[0].adjusted=true;return {data:draft};
+          if(args.p_day!==draft.day||!['{"rolls":0}','{}'].includes(JSON.stringify(args.p_values)))throw Error('wrong override');
+          if(args.p_values.rolls===0){draft.items[0].quantity=0;draft.items[0].adjusted=true;}
+          return {data:draft};
         }
         if(name==='friedrich_team_sales_overview'){if(args?.p_token!=null)throw Error('owner RPC used team token'); return {data:${JSON.stringify(stats)}};}
         if(name==='friedrich_team_goal_progress')return {data:{percent:28.1,day:new Intl.DateTimeFormat('sv-SE',{timeZone:'Europe/Vienna'}).format(new Date())}};
@@ -136,6 +140,10 @@ test('@smoke Friedrich inbox and AI tiles open the right destinations for the ow
   await prep.getByLabel('Test rolls (Stück)',{exact:true}).fill('0');
   await prep.getByRole('button',{name:'Richtmengen speichern'}).click();
   await expect(prep.getByText('Test rolls: 0 Stück',{exact:true})).toBeVisible();
+  await prep.getByRole('button',{name:'Richtmengen anpassen'}).click();
+  await prep.getByLabel('Test rolls (Stück)',{exact:true}).fill('');
+  await prep.getByRole('button',{name:'Richtmengen speichern'}).click();
+  await expect(prep.getByText('Test rolls: 1 Stück',{exact:true})).toBeVisible();
   await ownerTab.getByLabel('Abholdatum').fill('2026-12-11');
   await expect(ownerTab.getByText('2 × Testbrötchen',{exact:true})).toBeVisible();
   await expect(ownerTab.getByText('Name: Testkontakt Kalender')).toBeVisible();
