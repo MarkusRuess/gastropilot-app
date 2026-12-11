@@ -1,0 +1,210 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#101820">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="GastroPilot Social">
+<link rel="manifest" href="./manifest.webmanifest">
+<link rel="apple-touch-icon" href="./icon.svg">
+<title>GastroPilot Social</title>
+<style>
+:root{color-scheme:light;--ink:#18212b;--muted:#687482;--line:#dde3e8;--paper:#f4f6f8;--card:#fff;--brand:#17364a;--accent:#e8a83d;--bad:#9f3028}
+*{box-sizing:border-box}body{margin:0;background:var(--paper);color:var(--ink);font:16px/1.45 -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;padding-bottom:env(safe-area-inset-bottom)}
+header{background:var(--brand);color:#fff;padding:18px max(20px,env(safe-area-inset-left));display:flex;justify-content:space-between;align-items:center;gap:16px}
+header strong{font-size:1.05rem}header small{display:block;color:#d7e1e8}
+main{width:min(1040px,100%);margin:0 auto;padding:20px 16px 48px}
+h1{font-size:clamp(1.5rem,4vw,2rem);margin:0 0 4px}h2{font-size:1.15rem;margin:0 0 14px}
+.subtle,.empty{color:var(--muted)}section,.signin{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:18px;margin:16px 0;box-shadow:0 3px 12px #18212b08}
+.row{display:flex;gap:12px;align-items:end;flex-wrap:wrap}.row>label{flex:1;min-width:190px}
+label{font-weight:600;font-size:.9rem;display:grid;gap:6px}
+input,select,textarea{width:100%;font:inherit;border:1px solid #c9d2d9;border-radius:9px;padding:11px 12px;background:white;color:var(--ink)}
+textarea{min-height:110px;resize:vertical}
+button{border:0;border-radius:10px;padding:11px 16px;background:var(--brand);color:white;font:inherit;font-weight:600;min-height:44px;cursor:pointer}
+button:disabled{opacity:.55}button.secondary{background:#e8edf1;color:var(--ink)}
+.metrics{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;margin:16px 0}.metric{background:white;border:1px solid var(--line);border-radius:13px;padding:14px}.metric strong{display:block;font-size:1.5rem}.metric span{color:var(--muted);font-size:.9rem}
+.post{border-top:1px solid var(--line);padding:14px 0}.post:first-child{border-top:0}.post p{white-space:pre-wrap;overflow-wrap:anywhere;margin:10px 0}.post-top,.channel{display:flex;justify-content:space-between;align-items:center;gap:12px}.post time{color:var(--muted);font-size:.88rem}.badge{display:inline-block;border:1px solid #d3dce2;border-radius:999px;padding:4px 9px;font-size:.82rem;background:#f8fafb}.actions{display:flex;gap:8px;flex-wrap:wrap}
+.channel{padding:11px 0;border-top:1px solid var(--line)}.channel:first-child{border-top:0}
+#notice{position:sticky;top:8px;padding:12px 14px;border-radius:10px;background:#e8f2f7;z-index:5}#notice[data-kind=error]{background:#fae8e6;color:var(--bad)}
+.warning{border-left:4px solid var(--accent);padding:10px 12px;background:#fff8e9;border-radius:4px;color:#593c12;font-size:.92rem}
+dialog{border:1px solid var(--line);border-radius:16px;padding:20px;width:min(440px,calc(100% - 24px));box-shadow:0 18px 60px #18212b33}dialog::backdrop{background:#10182088}dialog form{display:grid;gap:14px}footer{color:var(--muted);font-size:.85rem;padding:12px 2px}
+[hidden]{display:none!important}
+@media(max-width:640px){header{padding-top:calc(14px + env(safe-area-inset-top))}main{padding:16px 12px 32px}section,.signin{padding:15px;margin:12px 0}.metrics{grid-template-columns:repeat(2,1fr)}.row button{width:100%}.post-top{align-items:flex-start;flex-direction:column;gap:6px}}
+
+/* GastroPilot Social visual refinement */
+:root{--ink:#162d3a;--muted:#667985;--line:#d9e3e5;--paper:#f3f6f5;--card:#fff;--brand:#173b4d;--accent:#d4a04e;--bad:#a63731}
+body{background:radial-gradient(ellipse at 8% 0%,#e9f1ef 0,transparent 42%),var(--paper);color:var(--ink)}
+header{position:sticky;top:0;z-index:10;background:linear-gradient(110deg,#133447,#1c4a59);box-shadow:0 5px 20px #102b3a20;border-bottom:1px solid #ffffff18}
+header strong{letter-spacing:.015em}header small{opacity:.82}
+main{width:min(1180px,100%);padding-top:26px}
+section,.signin{border-color:#dce5e7;border-radius:18px;box-shadow:0 8px 26px #17364a0a;padding:22px}
+section h2{display:flex;align-items:center;gap:10px}
+section h2:before{content:"";width:4px;height:20px;border-radius:9px;background:var(--accent)}
+#workspace>.row:first-child{background:linear-gradient(115deg,#17364a,#1f5360);border-radius:20px;padding:22px;color:white;box-shadow:0 12px 28px #17364a20}
+#workspace>.row:first-child .subtle{color:#d4e1e5}
+#workspace>.row:first-child label{color:#f2f6f7}
+#workspace>.row:first-child select,#workspace>.row:first-child input{border-color:#ffffff40;background:#ffffff12;color:white}
+#workspace>.row:first-child select option{color:#172a34;background:white}
+.metrics{gap:12px}
+.metric{border-color:#e0e7e8;border-radius:16px;padding:18px;box-shadow:0 4px 14px #17364a08;transition:transform .16s ease,box-shadow .16s ease}
+.metric:hover{transform:translateY(-2px);box-shadow:0 9px 22px #17364a12}
+.metric strong{font-size:1.75rem;color:var(--brand)}
+.metric span{font-size:.88rem}
+button{background:linear-gradient(115deg,#173b4d,#1f5360);box-shadow:0 3px 8px #17364a18;transition:transform .15s ease,box-shadow .15s ease,filter .15s ease}
+button:hover:not(:disabled){filter:brightness(1.06);transform:translateY(-1px);box-shadow:0 6px 14px #17364a22}
+button.secondary{background:#e8eef0;box-shadow:none}
+button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible{outline:3px solid #d4a04e88;outline-offset:2px}
+input,select,textarea{border-color:#ccd9dd;border-radius:11px}
+textarea{min-height:130px}
+.badge{background:#f4f7f7;border-color:#dbe5e6;color:#375360}
+.warning{border-left-color:var(--accent);border-radius:10px;background:#fff8eb}
+#notice{box-shadow:0 6px 18px #18212b12;border:1px solid #dbe6e8}
+#signin{max-width:760px;margin:42px auto;padding:28px}
+#signin h1{font-size:2rem}
+#signinForm{align-items:end}
+#signinForm button{min-width:132px}
+@media(max-width:760px){
+ main{padding:16px 12px 32px}
+ #workspace>.row:first-child{align-items:stretch;padding:18px}
+ #workspace>.row:first-child>div{width:100%}
+ #workspace>.row:first-child label{min-width:100%;width:100%}
+ .metrics{gap:9px}
+ .metric{padding:14px}
+ section,.signin{padding:17px;border-radius:15px}
+ #signin{margin:20px auto}
+ #signinForm{display:grid;grid-template-columns:1fr;align-items:stretch}
+ #signinForm label{min-width:0}
+}
+@media(prefers-reduced-motion:reduce){*,*::before,*::after{scroll-behavior:auto!important;transition:none!important}}
+
+
+.insights-heading{display:flex;justify-content:space-between;align-items:flex-start;gap:14px;margin-bottom:12px}.insights-heading h2{margin-bottom:4px}.insights-heading .subtle{margin:0}.analytics-freshness{border:1px solid #d9e3e5;background:#f4f8f8;color:#385563;border-radius:11px;padding:11px 13px;margin:12px 0 14px;font-size:.92rem}.analytics-summary{margin:0 0 14px}.metric-detail{display:block;margin-top:7px;color:var(--muted);font-size:.82rem}.analytics-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}.analytics-panel{background:#fbfcfc;border:1px solid var(--line);border-radius:13px;padding:15px}.analytics-panel-header{display:flex;justify-content:space-between;align-items:center;gap:10px;margin-bottom:7px}.analytics-panel-header h3{font-size:1rem;margin:0;color:var(--brand)}.analytics-panel-header .subtle{font-size:.8rem;text-align:right}.analytics-body{min-height:70px}.analytics-row{display:flex;justify-content:space-between;align-items:baseline;gap:12px;padding:9px 0;border-top:1px solid #e6ecee}.analytics-row:first-child{border-top:0}.analytics-row span{color:#526b77}.analytics-row strong{font-variant-numeric:tabular-nums;text-align:right}.analytics-empty{margin:8px 0;color:var(--muted);font-size:.92rem}.analytics-footnote{font-size:.84rem;color:var(--muted);margin:14px 0 0}.section-kicker{margin:22px 0 8px;font-weight:700;color:#294a58;font-size:1.03rem}
+@media(max-width:760px){.insights-heading{align-items:flex-start;flex-direction:column}.analytics-grid{grid-template-columns:1fr}.analytics-panel{padding:13px}.analytics-panel-header .subtle{font-size:.78rem}}
+
+/* Compact analytics layout */
+#insightsSection{padding:16px;margin:12px 0}
+.insights-heading{gap:10px;margin-bottom:8px}
+.insights-heading h2{font-size:1.05rem;margin-bottom:3px}
+.insights-heading .subtle{font-size:.86rem}
+.analytics-freshness{padding:8px 11px;margin:8px 0 10px;font-size:.82rem;line-height:1.35}
+.analytics-summary{gap:8px;margin:0 0 10px}
+.analytics-summary .metric{padding:10px 12px;min-height:0}
+.analytics-summary .metric strong{font-size:1.25rem;line-height:1.15}
+.analytics-summary .metric span{font-size:.82rem;line-height:1.3}
+.analytics-summary .metric-detail{font-size:.72rem;margin-top:3px}
+.analytics-grid{gap:9px;align-items:start}
+.analytics-panel{padding:12px}
+.analytics-panel-header{margin-bottom:4px}
+.analytics-panel-header h3{font-size:.95rem}
+.analytics-body{min-height:0}
+.analytics-row{padding:6px 0;font-size:.88rem;line-height:1.3}
+.analytics-footnote{font-size:.76rem;line-height:1.35;margin-top:8px}
+@media(max-width:760px){#insightsSection{padding:13px;margin:10px 0}.analytics-summary{gap:7px}.analytics-panel{padding:11px}.analytics-row{padding:7px 0;font-size:.86rem}}
+
+.analytics-meta-panel{grid-column:1/-1;display:grid;grid-template-columns:minmax(180px,.35fr) minmax(0,1fr);align-items:center;gap:12px;padding:10px 12px}
+.analytics-meta-panel .analytics-panel-header{margin:0}
+.analytics-meta-panel .analytics-body{display:flex;align-items:center;gap:14px;min-height:0}
+.analytics-meta-panel .analytics-empty{margin:0;font-size:.82rem}
+.analytics-meta-panel .analytics-row{border:0;padding:2px 0;min-width:160px}
+@media(max-width:760px){.analytics-meta-panel{grid-column:auto;grid-template-columns:1fr;gap:6px}.analytics-meta-panel .analytics-body{align-items:flex-start}}
+
+/* Judyth theme: only activates for the Judith tenant selected in the dashboard. */
+body[data-business-theme="judith"]{--ink:#38252c;--muted:#79646b;--line:#ecd9df;--paper:#fff7f8;--card:#fff;--brand:#805362;--accent:#d7a94a}
+body[data-business-theme="judith"]{background:radial-gradient(ellipse at 8% 0%,#f9e8ed 0,transparent 44%),var(--paper)}
+body[data-business-theme="judith"] header,
+body[data-business-theme="judith"] #workspace>.row:first-child{background:linear-gradient(115deg,#754552,#a36d7d)}
+body[data-business-theme="judith"] section,
+body[data-business-theme="judith"] .signin{border-color:#eedee2}
+body[data-business-theme="judith"] .analytics-summary .metric{position:relative;background:linear-gradient(145deg,#fff,#fff8fa);border-color:#ecd7de}
+body[data-business-theme="judith"] .analytics-summary .metric::after{content:"✦";position:absolute;right:10px;top:7px;color:#b88920;opacity:.78;font-size:.9rem;line-height:1}
+body[data-business-theme="judith"] .analytics-summary .metric strong,
+body[data-business-theme="judith"] .analytics-row strong{color:#8a6400}
+body[data-business-theme="judith"] .analytics-panel{background:#fffafb;border-color:#eedee2}
+body[data-business-theme="judith"] button{background:linear-gradient(115deg,#805362,#9c6979)}
+body[data-business-theme="judith"] button.secondary{background:#f4e7eb;color:#553540;box-shadow:none}
+body[data-business-theme="judith"] button:focus-visible,
+body[data-business-theme="judith"] input:focus-visible,
+body[data-business-theme="judith"] select:focus-visible,
+body[data-business-theme="judith"] textarea:focus-visible{outline-color:#d7a94a99}
+
+</style>
+</head>
+<body>
+<header><div><strong>GastroPilot Social</strong><small>Redaktionszentrale</small></div><div id="signedUser"></div></header>
+<main>
+<div id="notice" role="status" aria-live="polite" hidden></div>
+<section id="signin" class="signin">
+<h1>Anmelden</h1><p class="subtle">Mit deinem bestehenden GastroPilot-Zugang anmelden.</p>
+<form id="signinForm" class="row" autocomplete="on" onsubmit="return false"><label>E-Mail<input id="email" name="email" type="email" inputmode="email" autocomplete="username" autocapitalize="none" autocorrect="off" spellcheck="false" enterkeyhint="next" required></label><label>Passwort<input id="password" name="password" type="password" autocomplete="current-password" enterkeyhint="go" required></label><button id="signinButton" type="submit">Anmelden</button></form>
+<p class="subtle">Zugänge werden von der Unternehmenszentrale angelegt.</p>
+</section>
+<section id="noBusiness" hidden><h1>Kein Betrieb zugeordnet</h1><p>Für diesen Zugang ist noch keine Betriebsmitgliedschaft eingerichtet.</p></section>
+<div id="workspace" hidden>
+<div class="row"><div><h1>Social Media</h1><div class="subtle">Entwürfe, Freigaben und Redaktionskalender</div></div><label>Betrieb<select id="business" aria-label="Betrieb wählen"></select></label><label>Monat<input id="month" type="month"></label><button id="signout" class="secondary">Abmelden</button></div>
+<section id="insightsSection" aria-labelledby="insightsTitle">
+<div class="insights-heading"><div><h2 id="insightsTitle">Wachstum & Ergebnisse</h2><p class="subtle">Instagram, Website, Google-Suche und Unternehmensprofil · echte Quelldaten</p></div><span id="analyticsRange" class="badge">Noch keine Daten</span></div>
+<div id="analyticsFreshness" class="analytics-freshness" role="status"></div>
+<div id="analyticsSummary" class="metrics analytics-summary" aria-label="Wachstumskennzahlen"></div>
+<div class="analytics-grid">
+<article class="analytics-panel"><div class="analytics-panel-header"><h3>Instagram</h3><span id="instagramFreshness" class="subtle"></span></div><div id="analyticsInstagram" class="analytics-body"></div></article>
+<article class="analytics-panel"><div class="analytics-panel-header"><h3>Google Analytics 4</h3><span id="ga4Freshness" class="subtle"></span></div><div id="analyticsGA4" class="analytics-body"></div></article>
+<article class="analytics-panel"><div class="analytics-panel-header"><h3>Google-Suche</h3><span id="searchFreshness" class="subtle"></span></div><div id="analyticsSearch" class="analytics-body"></div></article>
+<article class="analytics-panel"><div class="analytics-panel-header"><h3>Google-Unternehmensprofil</h3><span id="businessFreshness" class="subtle"></span></div><div id="analyticsBusiness" class="analytics-body"></div></article>
+<article class="analytics-panel analytics-meta-panel"><div class="analytics-panel-header"><h3>Meta-Auszahlungen</h3><span class="badge">Nicht verifiziert</span></div><div id="analyticsMeta" class="analytics-body"></div></article>
+</div>
+<p class="analytics-footnote">GA4-Anfragen und Umsatz sind Messwerte des Trackings, keine bestätigten Aufträge oder Buchhaltung. Instagram-Reichweite summiert Tageswerte; dieselben Personen können an mehreren Tagen erneut enthalten sein. Der Ausgangsstand wird angezeigt, bis eine automatische Datenverbindung zur App eingerichtet ist.</p>
+</section>
+<div class="section-kicker">Redaktion & Planung</div>
+<div id="tiles" class="metrics" aria-label="Redaktionsstatus"></div>
+<section><h2>Neuer Beitrag</h2><form id="draftForm"><label>Beitragstext<textarea id="postBody" maxlength="5000" required placeholder="Beitragstext eingeben"></textarea></label><div class="row" style="margin-top:10px"><span class="subtle">Originalfoto- und Video-Upload wird erst nach Herkunftsprüfung freigeschaltet.</span><button>Entwurf speichern</button></div></form></section>
+<section><h2>Automatischer Website-Import</h2><p id="sourceSummary" class="subtle">Neue Originalbeiträge werden alle 6 Stunden geprüft und als Entwürfe übernommen. Vor Freigabe bitte Bildherkunft prüfen.</p><button id="scanSources" type="button" class="secondary">Jetzt prüfen</button></section>
+<section><h2>Redaktionskalender</h2><div id="calendar"></div></section>
+<section><h2>Meta-Konten</h2><p class="subtle">Facebook-Seiten und zugehörige Instagram-Geschäftskonten für den gewählten Betrieb freigeben. Eine Veröffentlichung erfolgt dadurch nicht.</p><button id="connectMeta" type="button" class="secondary">Mit Meta verbinden</button><button id="connectMetaIg" type="button" class="secondary" hidden>Friedrich-Instagram verbinden</button><div id="metaCandidates" aria-live="polite"></div></section>
+  <section id="markusInstagram" hidden>
+    <h3>Markus: Instagram und Facebook</h3>
+    <p id="markusIgStatus" aria-live="polite"></p>
+    <button id="markusIgConnect" type="button" class="secondary">@mrschwanberg verbinden</button>
+    <button id="markusIgVerify" type="button" class="secondary">Verbindung prüfen</button>
+    <p><a href="https://www.facebook.com/profile.php?id=1508673389" target="_blank" rel="noopener noreferrer">Markus P. Ruess auf Facebook</a>: Persönliches Profil · kein direkter Pilot-Versand; Teilen über Instagram separat prüfen. Diese Funktion veröffentlicht nur auf Instagram.</p>
+    <form id="markusIgDraft">
+      <label for="markusIgImage">Öffentlicher JPG-Link von markusruess.at</label>
+      <input id="markusIgImage" type="url" required>
+      <label for="markusIgCaption">Instagram-Beitrag</label>
+      <textarea id="markusIgCaption" required maxlength="2200"></textarea>
+      <button type="submit">Fotoentwurf speichern</button>
+    </form>
+  </section>
+<section><h2>Verbundene Kanäle</h2><div id="channels"></div></section>
+<p class="warning">Der Kalender allein veröffentlicht nichts. Direkte Veröffentlichung ist nur möglich, wenn sie für den ausgewählten Kanal ausdrücklich verfügbar und freigegeben ist. Die Kennzahlen oben sind ein datierter Ausgangsstand.</p>
+</div>
+<dialog id="scheduleDialog" aria-labelledby="scheduleTitle"><form id="scheduleForm"><h2 id="scheduleTitle">Termin eintragen</h2><label>Datum und Uhrzeit<input id="scheduledAt" type="datetime-local" required></label><p id="scheduleHint" class="subtle">Der Termin wird intern gespeichert. Eine Veröffentlichung findet dadurch noch nicht statt.</p><div class="actions"><button id="scheduleCancel" type="button" class="secondary">Abbrechen</button><button>Speichern</button></div></form></dialog>
+<footer>Geschützte Betriebsdaten werden nur nach Anmeldung geladen. Die Sitzung bleibt in diesem Browser-Tab gespeichert; Passwort und Beiträge werden nicht offline gespeichert.</footer>
+</main>
+<script>
+window.addEventListener("error",(event)=>{
+  const target=event.target;
+  if(target?.tagName==="SCRIPT"&&target.type==="module"){
+    const notice=document.getElementById("notice");
+    notice.textContent="Das Anmeldemodul konnte nicht geladen werden. Bitte App in Safari öffnen und erneut laden.";
+    notice.dataset.kind="error";
+    notice.hidden=false;
+  }
+},true);
+if("serviceWorker" in navigator){
+  try{
+    navigator.serviceWorker.addEventListener("controllerchange",()=>{
+      try{
+        if(sessionStorage.getItem("gp-social-sw-refresh"))return;
+        sessionStorage.setItem("gp-social-sw-refresh","1");
+      }catch{}
+      location.reload();
+    });
+    navigator.serviceWorker.register("./sw.js",{updateViaCache:"none"}).then(reg=>reg.update()).catch(()=>{});
+  }catch{}
+}
+</script>
+<script type="module" src="./app.js?v=15"></script>
+</body>
+</html>
