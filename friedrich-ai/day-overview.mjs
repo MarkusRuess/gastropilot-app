@@ -37,12 +37,14 @@ export function mountTeamDayOverview(host) {
   const title = make('h2','Das Friedrich'), clock = make('strong');
   const quote = make('p');quote.className='friedrich-day-quote';
   const metric = make('strong');metric.className='friedrich-day-metric';
-  const metricHint=make('p');
+  const metricHint=make('span'),metricRow=make('p'),foot=make('div');
+  metricRow.className='friedrich-day-metric-row';foot.className='friedrich-day-foot';
   const progress=make('progress');progress.max=100;progress.setAttribute('aria-label','Monatsziel erreicht');
   const counts=make('p');counts.className='friedrich-day-counts';
   const stamp=make('small');
   top.append(title,clock);
-  section.append(top,quote,metric,metricHint,progress,counts,stamp);
+  metricRow.append(metric,metricHint);foot.append(counts,stamp);
+  section.append(top,quote,metricRow,progress,foot);
   host.prepend(section);section.hidden=true;
   return {clear(){section.hidden=true;},update(rows,goal,now=new Date()){
     const data=dayOverview(rows,goal,now);

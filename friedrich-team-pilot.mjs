@@ -1,12 +1,12 @@
-import {mountTeamDayOverview,todayVienna} from './friedrich-ai/day-overview.mjs?v=20261210-day';
-import {calendarDay,category,mountCockpit} from './friedrich-ai/cockpit.mjs?v=20261210-month';
+import {mountTeamDayOverview,todayVienna} from './friedrich-ai/day-overview.mjs?v=20261211-compact';
+import {calendarDay,category,mountCockpit} from './friedrich-ai/cockpit.mjs?v=20261211-compact';
 const time=new Intl.DateTimeFormat('de-AT',{dateStyle:'short',timeStyle:'short',timeZone:'Europe/Vienna'});
 const labels={open:'Offen',taken:'Übernommen',ready:'Vorbereitet',collected:'Abgeholt',confirmed:'Intern bestätigt',declined:'Intern abgelehnt'};
 const actions=row=>row.woo_attention?[]:row.status==='open'?['taken']:
   row.kind==='order'?(row.status==='taken'?['ready']:row.status==='ready'?['collected']:[]):
   row.status==='taken'?['confirmed','declined']:[];
 const wooStatus={review:'Shop-Änderung · bitte prüfen, nicht vorbereiten',withdrawn:'Im Shop storniert · nicht vorbereiten',closed:'Im Shop abgeschlossen'};
-export function mountFriedrichTeamPilot({db,host,allowed}){
+export function mountFriedrichTeamPilot({db,host,allowed,calendarFirst=false}){
   const doc=host.ownerDocument;
   const make=(tag,label)=>Object.assign(doc.createElement(tag),label?{textContent:label}:{});
   const section=make('section');section.className='card friedrich-team-pilot';
@@ -17,7 +17,7 @@ export function mountFriedrichTeamPilot({db,host,allowed}){
   const reviewRows=make('ul');review.append(make('h3','Shop-Bestellungen zur Prüfung'),reviewRows);
   section.append(make('p','Bestellungen und Reservierungen · Änderungen gelten nur intern.'),refresh,status,review,grid);
   host.append(section);
-  const cockpit=mountCockpit(grid,review,{pickupCalendar:true});
+  const cockpit=mountCockpit(grid,review,{pickupCalendar:true,calendarFirst});
   const daily=mountTeamDayOverview(section);
   let goal=null, goalDay=null, nextGoalCheck=0, rowsForDay=[];
   let open=false,generation=0,busy=false;

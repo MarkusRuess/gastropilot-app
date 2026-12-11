@@ -1,13 +1,13 @@
-import {mountTeamDayOverview,todayVienna} from './day-overview.mjs?v=20261210-day';
-import {calendarDay,category,mountCockpit} from './cockpit.mjs?v=20261210-month';
+import {mountTeamDayOverview,todayVienna} from './day-overview.mjs?v=20261211-compact';
+import {calendarDay,category,mountCockpit} from './cockpit.mjs?v=20261211-compact';
 const API='https://sjnwfwcpgwsavygewwzb.supabase.co/rest/v1/rpc/';
 const KEY='sb_publishable__tucXG-IQGUhibMqMSUzCw_5RnH_sbQ';
 const STORE='das-friedrich-ai:team-device:v1';
 const isToken=v=>typeof v==='string' && /^[a-f0-9]{64}$/.test(v);
 const id=n=>document.getElementById(n);
 const status=id('teamStatus'), cards=id('teamCards'), board=id('teamBoard');
+const cockpit=mountCockpit(cards,null,{pickupCalendar:true,calendarFirst:true});
 const daily=mountTeamDayOverview(board);
-const cockpit=mountCockpit(cards,null,{pickupCalendar:true});
 let goal=null, goalDay=null, nextGoalCheck=0, rowsForDay=[];
 const activate=id('activateDevice'), refresh=id('refreshTeam'), form=id('groupJoin'), join=id('joinTeam');
 const fragment=new URLSearchParams(location.hash.slice(1));

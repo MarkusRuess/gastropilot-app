@@ -15,11 +15,18 @@ button:disabled{opacity:.55;cursor:default}
 .team-install{box-sizing:border-box;max-width:520px;margin:12px 0 16px;padding:12px 15px;background:#fff;border:1px solid #e7d8ca;border-radius:12px}.team-install p{margin:5px 0 0}.team-install h2{color:#40252b}
 
 .friedrich-day-overview[hidden],.friedrich-day-overview progress[hidden]{display:none}
-.friedrich-day-overview{margin:0 0 16px;padding:14px 16px;background:#eff8f5;color:#162e3f;border:1px solid #cfe7df;border-top:4px solid #07816d;border-radius:12px;box-sizing:border-box}
-.friedrich-day-top{display:flex;align-items:baseline;justify-content:space-between;gap:4px 12px;flex-wrap:wrap}
-.friedrich-day-top strong,.friedrich-day-quote{color:#076b5d;font-weight:700}
-.friedrich-day-overview p{margin:3px 0 7px}.friedrich-day-metric{display:block;font-size:clamp(1.25rem,5vw,2rem);line-height:1.15;margin-top:8px}
-.friedrich-day-overview progress{display:block;width:100%;height:8px;accent-color:#07816d;margin:9px 0 11px}.friedrich-day-counts{font-weight:650}
+.friedrich-day-overview{margin:0 0 10px;padding:8px 12px;background:#eff8f5;color:#162e3f;border:1px solid #cfe7df;border-top:3px solid #07816d;border-radius:12px;box-sizing:border-box;font-size:.86rem;line-height:1.35}
+.friedrich-day-top,.friedrich-day-foot{display:flex;align-items:baseline;justify-content:space-between;gap:3px 12px;flex-wrap:wrap}
+.friedrich-day-top h2{font-size:1rem}
+.friedrich-day-top strong,.friedrich-day-quote{color:#076b5d;font-weight:650}
+.friedrich-day-overview p{margin:3px 0}
+.friedrich-day-metric-row{display:flex;align-items:baseline;flex-wrap:wrap;gap:2px 6px}
+.friedrich-day-metric{font-size:clamp(1.05rem,3vw,1.3rem);line-height:1.2}
+.friedrich-day-overview progress{display:block;width:100%;height:5px;accent-color:#07816d;margin:5px 0}
+.friedrich-day-counts{font-weight:650}
+.friedrich-day-foot small{color:#405761}
+.friedrich-pickup-open>h2{margin:0;color:#183a32}
+.friedrich-pickup-open>.friedrich-pickup-month:not([hidden]){margin-top:5px}
 
 .friedrich-cockpit-nav[hidden],.friedrich-cockpit-nav~button[hidden],.friedrich-cockpit-nav~h2[hidden],.friedrich-cockpit-nav~p[hidden],#teamCards[hidden],.friedrich-pilot-tasks[hidden],#teamCards>li[hidden],.friedrich-pilot-tasks>li[hidden]{display:none}
 .friedrich-cockpit-nav{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;margin:16px 0}

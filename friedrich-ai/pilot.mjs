@@ -1,5 +1,5 @@
 import {createClient} from 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/+esm';
-import {mountFriedrichTeamPilot} from '../friedrich-team-pilot.mjs?v=20261210-contact';
+import {mountFriedrichTeamPilot} from '../friedrich-team-pilot.mjs?v=20261211-compact';
 
 // Same origin, project and default auth storage key as the Pilot dashboard.
 // No tokens in the URL or in messages to the opener.
@@ -7,7 +7,7 @@ const db=createClient('https://sjnwfwcpgwsavygewwzb.supabase.co','sb_publishable
 const FRIEDRICH='6a5484d1-daf6-4263-897d-24cdf536aa29';
 const div=document.getElementById('pilotTeamBoard'), status=document.getElementById('pilotTeamAuth');
 let owner=false,generation=0,identity=null;
-const view=mountFriedrichTeamPilot({db,host:div,allowed:()=>owner});
+const view=mountFriedrichTeamPilot({db,host:div,allowed:()=>owner,calendarFirst:true});
 function lock(message){
   owner=false;identity=null;div.hidden=true;view.sync();status.textContent=message;
 }
