@@ -65,10 +65,10 @@ export function mountTeamDayOverview(host,{showSales=true}={}) {
   const progress=make('progress');progress.max=100;progress.setAttribute('aria-label','Monatsziel erreicht');
   const counts=make('p');counts.className='friedrich-day-counts';
   const stamp=make('small');
-  const adviceBox=make('details');adviceBox.className='friedrich-sales-motivation';adviceBox.hidden=true;
-  const advice=make('p','Zur Melange eine Mehlspeise, zum Bauerntoast ein Getränk anbieten. Ein Nein akzeptieren wir freundlich.');
+  const adviceBox=make('div');adviceBox.className='friedrich-sales-motivation';adviceBox.hidden=true;
+  const advice=make('p','Zur Melange eine Mehlspeise, zum Bauerntoast ein Getränk anbieten. Ein Nein ist okay.');
   advice.className='friedrich-sales-advice';
-  adviceBox.append(make('summary','Aktiv beraten gehört zur Bestellannahme.'),advice);
+  adviceBox.append(make('strong','Aktiv beraten gehört zur Bestellannahme.'),advice);
   const sales=make('div');sales.className='friedrich-sales-strip';sales.setAttribute('aria-label','BONit-Belegübersicht');sales.setAttribute('role','group');sales.hidden=true;
   const receipt=make('strong'),avg=make('strong'),target=make('strong','30 €'),salesStamp=make('small');
   salesStamp.className='friedrich-sales-stamp';
@@ -80,7 +80,7 @@ export function mountTeamDayOverview(host,{showSales=true}={}) {
   const targetPercent=make('small');targetRow.append(meter,targetPercent);targetRow.hidden=true;
   const salesFoot=make('div');salesFoot.className='friedrich-sales-foot';salesFoot.append(salesStamp,targetRow);
   sales.append(salesFoot);
-  const articlesBox=make('details');articlesBox.className='friedrich-cockpit-top';articlesBox.hidden=true;
+  const articlesBox=make('details');articlesBox.className='friedrich-cockpit-top friedrich-menu-detail';articlesBox.hidden=true;
   const articleButton=make('summary');articleButton.className='friedrich-cockpit-tile';
   articleButton.append(make('strong','Top 30 Artikel'),make('small','Das sollte immer da sein'));
   const articleList=make('ol');articleList.setAttribute('aria-label','Top 30 Artikel');
@@ -115,7 +115,7 @@ export function mountTeamDayOverview(host,{showSales=true}={}) {
   section.append(foot);
   if(showSales){section.append(sales);(host.querySelector('.friedrich-cockpit-nav')??host).append(articlesBox);}
   host.prepend(section);section.hidden=true;
-  return {clear(){section.hidden=true;adviceBox.hidden=true;adviceBox.open=false;renderSales(null);},update(rows,goal,now=new Date(),summary=null){
+  return {clear(){section.hidden=true;adviceBox.hidden=true;renderSales(null);},update(rows,goal,now=new Date(),summary=null){
     const data=dayOverview(rows,goal,now);
     clock.textContent=data.daysLeft===0?'Letzter Tag des Monats':data.daysLeft+(data.daysLeft===1?' Tag':' Tage')+' bis Monatsende';
     quote.textContent=data.line;

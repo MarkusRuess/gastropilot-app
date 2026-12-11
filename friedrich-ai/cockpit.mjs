@@ -11,6 +11,7 @@ export function mountCockpit(grid,review,{pickupCalendar=false,calendarFirst=fal
  nav.className='friedrich-cockpit-nav';back.type='button';back.textContent='Zur Übersicht';empty.textContent='Keine Vorgänge in diesem Bereich.';
  const groups=[['orders','Bestellungen','Produkte · Mengen · Abholzeiten'],['tables','Reservierungen','Gäste · Uhrzeiten'],['review','Zu prüfen','Sonderwünsche · Freigaben'],['done','Erledigt','Abgeschlossene Vorgänge']];
  const initial=pickupCalendar&&calendarFirst?'calendar':null;
+ const tasksTitle=doc.createElement('h2');tasksTitle.className='friedrich-menu-heading';tasksTitle.textContent='Aktuelle Aufgaben';
  let selected=initial,held=0;
  const chooseDate=()=>{if(initial)selected=initial;sync();};
  nav.setAttribute('aria-label','Friedrich AI Bereiche');
@@ -75,6 +76,7 @@ export function mountCockpit(grid,review,{pickupCalendar=false,calendarFirst=fal
  heading.tabIndex=-1;
  grid.before(nav,back,heading,empty);
  if(initial){
+   nav.classList.add('friedrich-cockpit-menu');nav.before(tasksTitle);
    pickup.className='friedrich-pickup-open';pickup.setAttribute('aria-label','Abholkalender');
    pickupTitle.textContent='Abholkalender';
    pickup.append(pickupTitle,month,controls,details);
@@ -85,7 +87,7 @@ export function mountCockpit(grid,review,{pickupCalendar=false,calendarFirst=fal
  function sync(){
    const cards=Array.from(grid.children),inCalendar=selected==='calendar';
    for(const {key,count} of buttons)count.textContent=String(cards.filter(c=>c.dataset.category===key).length+(key==='review'?held:0));
-   nav.hidden=initial?!inCalendar:selected!==null;
+   nav.hidden=initial?!inCalendar:selected!==null;tasksTitle.hidden=nav.hidden;
    calendar.hidden=selected!==null;
    back.hidden=heading.hidden=selected===null||Boolean(initial&&inCalendar);
    month.hidden=controls.hidden=!(initial||inCalendar);

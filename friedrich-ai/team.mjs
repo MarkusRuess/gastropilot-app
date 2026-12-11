@@ -1,6 +1,6 @@
-import {mountTeamPrep} from './prep-overview.mjs?v=20261211-top30-menu';
-import {mountTeamDayOverview,todayVienna} from './day-overview.mjs?v=20261211-top30-menu';
-import {calendarDay,category,mountCockpit} from './cockpit.mjs?v=20261211-compact';
+import {mountTeamPrep} from './prep-overview.mjs?v=20261211-tile-suite';
+import {mountTeamDayOverview,todayVienna} from './day-overview.mjs?v=20261211-tile-suite';
+import {calendarDay,category,mountCockpit} from './cockpit.mjs?v=20261211-tile-suite';
 const API='https://sjnwfwcpgwsavygewwzb.supabase.co/rest/v1/rpc/';
 const KEY='sb_publishable__tucXG-IQGUhibMqMSUzCw_5RnH_sbQ';
 const STORE='das-friedrich-ai:team-device:v1';
@@ -115,7 +115,7 @@ async function load(){
       if(token===activeToken && !board.hidden && day===todayVienna()){goal=data;updateDaily();}
     }).catch(()=>{});
   }
-  status.textContent=rows.length?'Aktuelle Aufgaben · Änderungen bleiben intern.':'Keine Einträge vorhanden. Das ist keine Bestätigung, dass der Mailabruf läuft.';
+  status.textContent=rows.length?'Übersicht aktuell · Änderungen bleiben intern.':'Keine Einträge vorhanden. Das ist keine Bestätigung, dass der Mailabruf läuft.';
 }
 async function run(fn){
   if(busy)return;

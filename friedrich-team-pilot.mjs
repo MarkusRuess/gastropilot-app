@@ -1,6 +1,6 @@
-import {mountTeamPrep} from './friedrich-ai/prep-overview.mjs?v=20261211-top30-menu';
-import {mountTeamDayOverview,todayVienna} from './friedrich-ai/day-overview.mjs?v=20261211-top30-menu';
-import {calendarDay,category,mountCockpit} from './friedrich-ai/cockpit.mjs?v=20261211-compact';
+import {mountTeamPrep} from './friedrich-ai/prep-overview.mjs?v=20261211-tile-suite';
+import {mountTeamDayOverview,todayVienna} from './friedrich-ai/day-overview.mjs?v=20261211-tile-suite';
+import {calendarDay,category,mountCockpit} from './friedrich-ai/cockpit.mjs?v=20261211-tile-suite';
 const time=new Intl.DateTimeFormat('de-AT',{dateStyle:'short',timeStyle:'short',timeZone:'Europe/Vienna'});
 const labels={open:'Offen',taken:'Übernommen',ready:'Vorbereitet',collected:'Abgeholt',confirmed:'Intern bestätigt',declined:'Intern abgelehnt'};
 const actions=row=>row.woo_attention?[]:row.status==='open'?['taken']:
@@ -16,7 +16,12 @@ export function mountFriedrichTeamPilot({db,host,allowed,calendarFirst=false}){
   const grid=make('ul');grid.className='friedrich-pilot-tasks';
   const review=make('section');review.hidden=true;
   const reviewRows=make('ul');review.append(make('h3','Shop-Bestellungen zur Prüfung'),reviewRows);
-  section.append(make('p','Bestellungen und Reservierungen · Änderungen gelten nur intern.'),refresh,status,review,grid);
+  if(calendarFirst){
+    const tools=make('div');tools.className='friedrich-menu-tools';
+    refresh.className='friedrich-refresh-secondary';
+    tools.append(status,refresh);
+    section.append(tools,review,grid);
+  }else section.append(make('p','Bestellungen und Reservierungen · Änderungen gelten nur intern.'),refresh,status,review,grid);
   host.append(section);
   const cockpit=mountCockpit(grid,review,{pickupCalendar:true,calendarFirst});
   const daily=mountTeamDayOverview(section,{showSales:calendarFirst});
@@ -120,7 +125,7 @@ export function mountFriedrichTeamPilot({db,host,allowed,calendarFirst=false}){
       reviewRows.replaceChildren(...held.data.filter(x=>typeof x.reason==='string'&&/^\d{1,16}$/.test(x.order_number??'')).map(x=>make('li','Bestellung #'+x.order_number+' · '+x.reason)));
       cockpit.setHeld(reviewRows.childElementCount);
     }else{reviewRows.replaceChildren();cockpit.setHeld(0);}
-    status.textContent=message+(grid.childElementCount?'Aktuelle Aufgaben': 'Noch keine Bestellungen oder Reservierungen in Friedrich AI.');
+    status.textContent=message+(grid.childElementCount?(calendarFirst?'Übersicht aktuell · Änderungen bleiben intern.':'Aktuelle Aufgaben'): 'Noch keine Bestellungen oder Reservierungen in Friedrich AI.');
   }
   async function run(n,fn){
     if(!active(n)||busy)return;

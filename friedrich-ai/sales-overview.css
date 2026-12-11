@@ -1,8 +1,7 @@
 .friedrich-sales-advice{font-size:.79rem;line-height:1.35;color:#294a44}
 .friedrich-sales-motivation[hidden],.friedrich-cockpit-top[hidden]{display:none}
 .friedrich-sales-motivation{margin:2px 0;color:#076b5d;font-size:.81rem;line-height:1.24}
-.friedrich-sales-motivation summary{min-height:22px;cursor:pointer;font-weight:700}
-.friedrich-sales-motivation summary:focus-visible,.friedrich-cockpit-top summary:focus-visible{outline:2px solid #076b5d;outline-offset:2px}
+.friedrich-sales-motivation strong{font-weight:700}
 .friedrich-day-overview-sales .friedrich-sales-advice{margin:2px 0 4px}
 .friedrich-cockpit-top{grid-column:1/-1;color:#204e42}
 .friedrich-cockpit-top>summary.friedrich-cockpit-tile{min-height:52px;padding:8px 12px;gap:2px;cursor:pointer}
@@ -46,9 +45,31 @@
 .friedrich-prep form input{width:100%;min-height:33px;box-sizing:border-box;font:inherit}
 @media(max-width:440px){
   .friedrich-sales-motivation{margin:0}
-  .friedrich-sales-motivation summary{min-height:20px}
   .friedrich-day-overview-sales{padding-block:4px}
   .friedrich-day-overview-sales p{margin-block:1px}
   .friedrich-day-overview-sales progress{margin-block:2px}
   .friedrich-day-overview-sales .friedrich-sales-strip{padding-top:3px;margin-top:3px;row-gap:2px}
 }
+
+/* One compact menu for the standalone Friedrich team and owner routes. */
+.friedrich-cockpit-menu{grid-template-columns:repeat(3,minmax(0,1fr));gap:9px;margin:6px 0 15px}
+.friedrich-menu-heading{margin:8px 0 0;color:#183a32;font-size:1.04rem}
+.friedrich-menu-heading[hidden],.friedrich-menu-detail[hidden]{display:none}
+.friedrich-cockpit-menu .friedrich-cockpit-tile,.friedrich-cockpit-menu .friedrich-cockpit-top>summary.friedrich-cockpit-tile{width:100%;min-height:68px;padding:8px 10px;display:grid;grid-template-columns:minmax(0,1fr) max-content;grid-template-areas:'name tag' 'sub tag';gap:1px 5px;align-content:center;align-items:center;border:1px solid #d5e5dc;border-left:3px solid #087a68;border-radius:10px;background:#fff;box-shadow:0 2px 6px #16382a07;overflow-wrap:anywhere}
+.friedrich-cockpit-menu .friedrich-cockpit-tile:hover,.friedrich-cockpit-menu .friedrich-cockpit-tile:focus-visible{background:#eff8f4;border-color:#087a68}
+.friedrich-cockpit-menu .friedrich-cockpit-tile strong{grid-area:name;font-size:clamp(.81rem,2.1vw,.99rem);line-height:1.18}
+.friedrich-cockpit-menu .friedrich-cockpit-tile small{grid-area:sub;font-size:.72rem;line-height:1.24}
+.friedrich-cockpit-menu .friedrich-cockpit-count{grid-area:tag;min-width:1.1em;padding:4px 6px;border-radius:999px;background:#e8f4ee;color:#086456;text-align:center;font-size:.81rem}
+.friedrich-cockpit-menu .friedrich-menu-detail{grid-column:auto;min-width:0}
+.friedrich-cockpit-menu .friedrich-menu-detail[open]{grid-column:1/-1}
+.friedrich-menu-detail>summary::-webkit-details-marker{display:none}
+.friedrich-menu-detail>summary::marker{content:''}
+.friedrich-cockpit-menu .friedrich-menu-detail>summary::after{content:'›';grid-area:tag;align-self:center;margin:0;font-size:1.1rem;line-height:1;color:#076b5d}
+.friedrich-cockpit-menu .friedrich-menu-detail[open]>summary::after{transform:rotate(90deg)}
+.friedrich-menu-detail:has(>summary:focus-visible){outline:2px solid #076b5d;outline-offset:2px;border-radius:10px}
+.friedrich-menu-detail.friedrich-prep>div{margin-top:7px;padding:8px 11px;background:#fff;border:1px solid #d5e5dc;border-radius:10px}
+.friedrich-menu-detail.friedrich-prep ul{margin:2px 0;padding-left:1.1rem;font-size:.85rem}
+.friedrich-menu-tools{display:flex;align-items:center;justify-content:space-between;gap:4px 8px;flex-wrap:wrap;margin:1px 0 3px;color:#405761;font-size:.75rem}
+.friedrich-menu-tools p{margin:0}
+.friedrich-menu-tools .friedrich-refresh-secondary{min-height:32px;margin:0;padding:4px 8px;border:1px solid #d5e5dc;background:transparent;color:#185446}
+@media(max-width:610px){.friedrich-cockpit-menu{grid-template-columns:repeat(2,minmax(0,1fr));gap:7px}}

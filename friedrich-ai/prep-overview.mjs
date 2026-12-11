@@ -21,12 +21,14 @@ export function normalizePrep(data,day,{owner=false}={}){
 export function mountTeamPrep(host,{owner=false}={}){
   const doc=host.ownerDocument;
   const make=(tag,label='')=>Object.assign(doc.createElement(tag),{textContent:label});
-  const box=make('details');box.className='friedrich-sales-top friedrich-prep';box.hidden=true;
+  const box=make('details');box.className='friedrich-prep friedrich-menu-detail';box.hidden=true;
   const body=make('div'), content=make('div'), status=make('p');
   status.setAttribute('role','status');
   body.append(content,status);
-  box.append(make('summary','Richtmengen für morgen'),body);
-  host.querySelector('.friedrich-pickup-open')?.after(box);
+  const summary=make('summary');summary.className='friedrich-cockpit-tile';
+  summary.append(make('strong','Richtmengen für morgen'),make('small','BONit · Tagesrichtwerte'));
+  box.append(summary,body);
+  host.querySelector('.friedrich-cockpit-menu')?.append(box);
   let context=null, day=null, nonce=0, items=null, editing=false, loading=false, availableAt=0;
   const valid=(n,c)=>nonce===n&&context===c&&c.active()&&day===tomorrowVienna();
   function render(){
