@@ -1,3 +1,4 @@
+import {parkStatus} from './park.mjs';
 import {GOOG_SCOPE,TOKEN,random,hash,goodState,consentUrl,locate,seal,unseal} from './core.mjs';
 import {LOCAL_POSTS,normalizePost,fingerprint,publicPost,isDisabled,goodPostId,postRevision} from './posts.mjs';
 const APP='https://markusruess.github.io';
@@ -15,7 +16,7 @@ class Failure extends Error {
   constructor(kind:string){super(kind);this.kind=kind;}
 }
 async function request(url:string|URL,init:RequestInit){
-  const res=await fetch(url,{...init,redirect:'error',signal:AbortSignal.timeout(11000)});
+  const res=await fetch(url,{...init,redirect:'error',signal:init.signal?AbortSignal.any([init.signal,AbortSignal.timeout(11000)]):AbortSignal.timeout(11000)});
   const data=await res.json().catch(()=>({}));
   return {res,data};
 }
@@ -102,7 +103,7 @@ export function handler(config:{url:string;service:string;anon:string;clientId:s
        return draft?json({status:'preview_ok',draft,confirmation:await fingerprint(draft)}):json({status:'invalid_post'},400);
      }
      const editing=['preview_edit','edit_post'].includes(args?.action);
-     if(!editing&&!['status','check','posts','publish'].includes(args?.action))return json({status:'invalid'},400);
+     if(!editing&&!['status','check','posts','publish','check_park'].includes(args?.action))return json({status:'invalid'},400);
      if((editing||args.action==='publish')&&!config.allowPostsWrite)return json({status:'write_disabled'},409);
      const post=args.action==='publish'?normalizePost(args.post):null;
      if(args.action==='publish'&&(!post||typeof args.confirmation!=='string'||
@@ -116,6 +117,14 @@ export function handler(config:{url:string;service:string;anon:string;clientId:s
      let refresh:string;
      try {refresh=await unseal(clientSecret,encrypted,uid);}catch{return json({status:'reauthorize'},409);}
      const fresh=await token({grant_type:'refresh_token',refresh_token:refresh});
+     if(args.action==='check_park'){
+       const gate=AbortSignal.timeout(18000);
+       const status=await parkStatus(async (endpoint: string|URL)=>{
+         const {res,data}=await request(endpoint,{signal:gate,headers:{Authorization:'Bearer '+fresh.access_token}});
+         return {ok:res.ok,status:res.status,data};
+       });
+       return json(status,status.status==='park_posts_ok'?200:409);
+     }
      if(editing||args.action==='posts'||args.action==='publish'){
        const headers={Authorization:'Bearer '+fresh.access_token};
        if(args.action==='posts'){

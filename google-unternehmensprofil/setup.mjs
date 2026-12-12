@@ -49,6 +49,7 @@ async function go(action,initial=false){
    for(const b of buttons)b.disabled=s==='owner';
    if(['not_connected','credentials','removed'].includes(s)){el('check').disabled=true;el('remove').disabled=s!=='credentials';}
    el('google-posts').hidden=!['stored','verified','connected'].includes(s);
+   el('park-connection').hidden=el('google-posts').hidden;
    busy=false;
  }
 }
@@ -174,3 +175,22 @@ el('edit-send').onclick=()=>void postTask(async()=>{
    }else el('posts-status').textContent=postLabels[result.status]??postLabels.post_uncertain;
  }catch{el('posts-status').textContent=postLabels.post_uncertain;}
 });
+
+const parkMessages={
+ park_missing:'Google liefert Friedrichpark nicht für das verbundene Google-Konto.',
+ park_mismatch:'Friedrichpark konnte nicht eindeutig der Werkstraße 3 in Oberwaltersdorf zugeordnet werden.',
+ park_denied:'Google erlaubt die Abfrage von Friedrichpark für dieses Konto derzeit nicht.',
+ park_posts_denied:'Das Profil wurde gefunden, aber Google hat das Lesen der Friedrichpark-Beiträge noch nicht bestätigt.',
+ reauthorize:messages.reauthorize, owner:messages.owner, not_connected:messages.not_connected, temporary:messages.temporary
+};
+el('park-check').onclick=async()=>{
+ const b=el('park-check'),out=el('park-status');
+ b.disabled=true;out.textContent='Prüfe Friedrichpark direkt bei Google …';
+ try{
+   const r=await postCall({action:'check_park'});
+   out.textContent=r.status==='park_posts_ok'
+     ? 'Friedrichpark bestätigt. Beiträge sind direkt bei Google lesbar. '+(r.today?'Heute liegt bereits ein Beitrag vor.':'Es wurde nichts veröffentlicht.')
+     : (parkMessages[r.status]??messages.temporary);
+ }catch{out.textContent=messages.temporary;}
+ finally{b.disabled=false;}
+};

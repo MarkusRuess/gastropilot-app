@@ -8,7 +8,7 @@
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' https://esm.sh; connect-src https://sjnwfwcpgwsavygewwzb.supabase.co; style-src 'self'; base-uri 'none'; form-action 'none'">
 <title>Google-Unternehmensprofil · Das Friedrich</title>
 <link rel="stylesheet" href="./style.css">
-<script type="module" src="./setup.mjs"></script>
+<script type="module" src="./setup.mjs?v=20261212-park"></script>
 </head>
 <body>
 <main>
@@ -59,6 +59,12 @@
 <button type="button" id="draft-send">Diesen Beitrag jetzt bei Google einreichen</button>
 </div>
 </fieldset>
+</section>
+<section id="park-connection" hidden>
+<h2>Friedrichpark · Oberwaltersdorf</h2>
+<p>Separater Zugriffstest für das Google-Profil in der Werkstraße 3. Es wird nichts veröffentlicht.</p>
+<button type="button" id="park-check">Friedrichpark-Zugriff prüfen</button>
+<p id="park-status" role="status"></p>
 </section>
 </main>
 </body>
