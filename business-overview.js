@@ -20,6 +20,11 @@ export const JUDITH_PERSONNEL_REFERENCE={ratio:100*149196/298214,period:'Jan–J
 // Judith: Personal 19.958,75 netto + Miete 4.130,11 netto + sonstige Fixkosten 3.000 netto,
 // 26 % Wareneinsatz, 10 % USt angenommen. Friedrich: Personal 18.000 netto,
 // Fixkosten rund 5.000 netto, 26 % Wareneinsatz und pauschal 15 % Misch-USt.
+export function monthlyRevenueTarget(month, isJudith, baseTarget) {
+ if (!isJudith && month === '2026-12') return 65000;
+ return baseTarget ?? (isJudith ? 60000 : 55000);
+}
+
 export const SALES_TARGETS={
  judith:{breakEven:60000,profit5000:60000,note:'Plan: September-Personal 19.958,75 €, Miete 4.130,11 €, sonstige Fixkosten 3.000 €, Wareneinsatz 26 %, angenommene USt 10 %.'},
  friedrich:{breakEven:50000,profit5000:50000,note:'Plan: Personal 18.000 €, Fixkosten rund 5.000 €, Wareneinsatz 26 %, angenommene Misch-USt 15 %. Noch nicht vollständig abgestimmt.'}
@@ -194,7 +199,7 @@ export async function renderBusinessOverview(db,members,month,host,onSelect){
    values[3].textContent=purchaseRatio===null?'Ist – / Ziel '+percent(target):'Ist '+percent(purchaseRatio)+' / Ziel '+percent(target);
    values[3].previousElementSibling.textContent='Wareneinkäufe · laufender Monat';
    values[3].title='Vorläufige Einkaufsquote: erfasste Netto-Wareneinkäufe / Nettoumsatz. Noch kein tatsächlicher Verbrauch; fehlende Rechnungen und Lagerbewegungen können die Quote verfälschen.';
-   const monthlyTarget=number(goalRow.data?.target_monthly_gross)??(isJudith?60000:55000);
+   const monthlyTarget=monthlyRevenueTarget(month,isJudith,number(goalRow.data?.target_monthly_gross));
    const monthStart=new Date(Number(month.slice(0,4)),Number(month.slice(5,7))-1,1);
    const daysInMonth=new Date(Number(month.slice(0,4)),Number(month.slice(5,7)),0).getDate();
    const today=new Intl.DateTimeFormat('sv-SE',{timeZone:'Europe/Vienna',year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date());
