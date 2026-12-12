@@ -13,6 +13,7 @@ globalThis.fetch=async (url,opt)=>{
  if(u.pathname==='/auth/v1/user')return Response.json({id:'test-owner'});
  if(u.pathname==='/rest/v1/business_members')return Response.json([{role:'owner'}]);
  if(u.pathname==='/rest/v1/rpc/friedrich_google_connection'){assert.equal(JSON.parse(opt.body).p_action,'read');return Response.json(enc);}
+ if(u.pathname.endsWith("/friedrichpark_claim_today"))return Response.json(true);
  if(u.pathname.endsWith('/friedrich_google_post_claim')){if(already)return Response.json('duplicate');already=true;return Response.json('claimed');}
  if(u.pathname.endsWith('/friedrich_google_post_result')){assert.equal(JSON.parse(opt.body).p_state,'accepted');return Response.json(true);}
  if(u.hostname==='oauth2.googleapis.com')return Response.json({access_token:'fixture-access'});
