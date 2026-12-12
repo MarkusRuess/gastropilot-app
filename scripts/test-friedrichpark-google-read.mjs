@@ -26,8 +26,13 @@ test('Park is read by exact ID and same parent; outputs an aggregate only, with 
  assert.deepEqual(await parkStatus(old.get,now),{status:'park_posts_ok',count:1,today:false});
 });
 test('wrong site, wrong address or Google denial are not a successful link',async()=>{
- for(const loc of [{...good,name:'locations/9'},{...good,title:'Das Friedrich'},{...good,storefrontAddress:{...good.storefrontAddress,addressLines:['Werkstraße 30']}}]){
+ for(const loc of [{...good,name:'locations/9'},{...good,title:'Das Friedrich'},{...good,storefrontAddress:{...good.storefrontAddress,addressLines:['Werkstraße 30']}},{...good,storefrontAddress:{...good.storefrontAddress,addressLines:['Werkstraße 3-99']}}]){
   const x=serve({loc});assert.deepEqual(await parkStatus(x.get),{status:'park_mismatch'});assert.equal(x.requested.length,1);
  }
  const x=serve({postsOk:false});assert.deepEqual(await parkStatus(x.get),{status:'park_posts_denied'});
+});
+
+test('accepts the official site street range and display title',async()=>{
+ const x=serve({loc:{...good,title:'Friedrichpark Oberwaltersdorf',storefrontAddress:{...good.storefrontAddress,addressLines:['Werkstraße 3–5']}}});
+ assert.equal((await parkStatus(x.get,now)).status,'park_posts_ok');
 });

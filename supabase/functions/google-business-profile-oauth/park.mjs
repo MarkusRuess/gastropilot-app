@@ -3,10 +3,10 @@ export const PARK='locations/265936116531881661';
 const reg=/^accounts\/\d{1,32}$/;
 const dayInVienna=new Intl.DateTimeFormat('sv-SE',{timeZone:'Europe/Vienna',year:'numeric',month:'2-digit',day:'2-digit'});
 const expected=(loc)=>{
-  if(loc?.name!==PARK||typeof loc.title!=='string'||loc.title.toLowerCase().replace(/\s/g,'')!=='friedrichpark')return false;
+  if(loc?.name!==PARK||typeof loc.title!=='string'||!['friedrichpark','friedrichparkoberwaltersdorf'].includes(loc.title.toLowerCase().replace(/\s/g,'')))return false;
   const a=loc.storefrontAddress;
   return a?.postalCode==='2522'&&a?.locality?.toLowerCase()==='oberwaltersdorf'&&
-    (a.addressLines??[]).some(l=>typeof l==='string'&&/\bwerkstra(?:ß|ss)e\s+3\b/i.test(l));
+    (a.addressLines??[]).some(l=>typeof l==='string'&&/^werkstra(?:ß|ss)e\s+3(?:\s*[-–]\s*5)?$/i.test(l));
 };
 export async function parkStatus(get,now=new Date()){
   // Read only the fixed location, then find its account locally by exact resource ID.
