@@ -8,7 +8,7 @@ const expected=(loc)=>{
   return a?.postalCode==='2522'&&a?.locality?.toLowerCase()==='oberwaltersdorf'&&
     (a.addressLines??[]).some(l=>typeof l==='string'&&/^werkstra(?:ß|ss)e\s+3(?:\s*[-–]\s*5)?$/i.test(l));
 };
-export async function parkStatus(get,now=new Date()){
+async function parkRead(get,now=new Date(),strict=false){
   // Read only the fixed location, then find its account locally by exact resource ID.
   const info=await get('https://mybusinessbusinessinformation.googleapis.com/v1/'+PARK+'?readMask=name,title,storefrontAddress');
   if(!info.ok)return {status:info.status===404?'park_missing':'park_denied'};
@@ -31,12 +31,14 @@ export async function parkStatus(get,now=new Date()){
         if(!found.ok)break;
         if((found.data?.locations??[]).some(x=>x?.name===PARK)){
           const parent=entry.name+'/'+PARK+'/localPosts';
-          const p=await get('https://mybusiness.googleapis.com/v4/'+parent+'?pageSize=10');
+          const postUrl='https://mybusiness.googleapis.com/v4/'+parent;
+          const p=await get(postUrl+'?pageSize='+(strict?'100':'10'));
           if(p.ok){
-            const posts=(Array.isArray(p.data?.localPosts)?p.data.localPosts:[]).slice(0,10)
-              .filter(x=>typeof x.name==='string'&&x.name.startsWith(parent+'/')&&/^\d{1,32}$/.test(x.name.slice(parent.length+1)));
+            const posts=(Array.isArray(p.data?.localPosts)?p.data.localPosts:[]).slice(0,strict?100:10)
+              .filter(x=>validName(x?.name,parent));
             const today=dayInVienna.format(now);
-            return {status:'park_posts_ok',count:posts.length,today:posts.some(x=>
+            if(strict&&(p.data?.nextPageToken||posts.length!==(p.data?.localPosts?.length??0)||posts.some(p=>!validTime(p.createTime))))return {status:'park_duplicate_check_unavailable'};
+            return {status:'park_posts_ok',count:posts.length,postUrl,parent,same:posts.some(p=>p.summary===PARK_DRAFT.summary),today:posts.some(x=>
               typeof x.createTime==='string'&&!Number.isNaN(Date.parse(x.createTime))&&dayInVienna.format(new Date(x.createTime))===today)};
           }
           break;
@@ -47,4 +49,37 @@ export async function parkStatus(get,now=new Date()){
     token=a.data?.nextPageToken;if(!token||calls>=20)break;
   }
   return {status:'park_posts_denied'};
+}
+
+const validName=(n,parent)=>typeof n==='string'&&n.startsWith(parent+'/')&&/^\d{1,32}$/.test(n.slice(parent.length+1));
+const validTime=v=>typeof v==='string'&&Number.isFinite(Date.parse(v));
+export const PARK_DRAFT=Object.freeze({
+  languageCode:'de',
+  summary:"Umzug geplant und kurzfristig zu wenig Platz? Im Friedrichpark in Oberwaltersdorf kannst du Möbel, Kartons und Werkzeug zwischenlagern. Es gibt Lagercontainer mit 20 oder 40 Fuß. Frag direkt nach der passenden Größe oder vereinbare eine Besichtigung.",
+  topicType:'STANDARD',
+  callToAction:Object.freeze({actionType:'LEARN_MORE',url:'https://friedrichpark.at/#kontakt'})
+});
+export async function parkStatus(get,now=new Date()){
+  const x=await parkRead(get,now);
+  return x.status==='park_posts_ok'?{status:x.status,count:x.count,today:x.today}:x;
+}
+export async function submitParkDraft({get,write,claim,finish,confirmation,expectedConfirmation,now=new Date()}){
+  if(typeof confirmation!=='string'||confirmation!==expectedConfirmation)return {status:'invalid_post'};
+  const x=await parkRead(get,now,true);
+  if(x.status!=='park_posts_ok')return x;
+  if(x.today||x.same)return {status:'park_duplicate_post'};
+  if(!await claim())return {status:'park_duplicate_post'};
+  let state='uncertain';
+  try{
+    const p=await write(x.postUrl,PARK_DRAFT);
+    if(!p.ok){
+      // A failure is never retried automatically: timeouts and rate limits may hide a successful write.
+      if(p.status>=400&&p.status<500&&p.status!==429)state='denied';
+      return {status:state==='denied'?'park_write_denied':'park_write_uncertain'};
+    }
+    if(!validName(p.data?.name,x.parent)||p.data.summary!==PARK_DRAFT.summary)return {status:'park_write_uncertain'};
+    state='accepted';
+    return {status:'park_post_accepted',state:['LIVE','PROCESSING','REJECTED'].includes(p.data.state)?p.data.state:'UNKNOWN'};
+  }catch{return {status:'park_write_uncertain'};}
+  finally{try{await finish(state);}catch{/* keep original claim; no blind retry */}}
 }

@@ -8,7 +8,7 @@
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' https://esm.sh; connect-src https://sjnwfwcpgwsavygewwzb.supabase.co; style-src 'self'; base-uri 'none'; form-action 'none'">
 <title>Google-Unternehmensprofil · Das Friedrich</title>
 <link rel="stylesheet" href="./style.css">
-<script type="module" src="./setup.mjs?v=20261212-park"></script>
+<script type="module" src="./setup.mjs?v=20261212-park-post"></script>
 </head>
 <body>
 <main>
@@ -65,6 +65,12 @@
 <p>Separater Zugriffstest für das Google-Profil in der Werkstraße 3. Es wird nichts veröffentlicht.</p>
 <button type="button" id="park-check">Friedrichpark-Zugriff prüfen</button>
 <p id="park-status" role="status"></p>
+<div id="park-draft" hidden>
+<h3>Erster Beitrag: Platz beim Umzug</h3>
+<p id="park-preview"></p>
+<p>Schaltfläche: Weitere Informationen → Friedrichpark-Kontakt</p>
+<button type="button" id="park-publish">Diesen Beitrag bei Google einreichen</button>
+</div>
 </section>
 </main>
 </body>
