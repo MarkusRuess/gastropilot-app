@@ -119,7 +119,10 @@ export function handler(config:{url:string;service:string;anon:string;clientId:s
      const fresh=await token({grant_type:'refresh_token',refresh_token:refresh});
      if(args.action==='check_park'){
        const gate=AbortSignal.timeout(18000);
-       const status=await parkStatus((endpoint: string|URL)=>request(endpoint,{signal:gate,headers:{Authorization:'Bearer '+fresh.access_token}}));
+       const status=await parkStatus(async (endpoint: string|URL)=>{
+         const {res,data}=await request(endpoint,{signal:gate,headers:{Authorization:'Bearer '+fresh.access_token}});
+         return {ok:res.ok,status:res.status,data};
+       });
        return json(status,status.status==='park_posts_ok'?200:409);
      }
      if(editing||args.action==='posts'||args.action==='publish'){
