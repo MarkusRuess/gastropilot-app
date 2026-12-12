@@ -37,9 +37,9 @@ export async function parkRead(get,now=new Date(),strict=false){
             const posts=(Array.isArray(p.data?.localPosts)?p.data.localPosts:[]).slice(0,strict?100:10)
               .filter(x=>validName(x?.name,parent));
             const today=dayInVienna.format(now);
-            if(strict&&(p.data?.nextPageToken||posts.length!==(p.data?.localPosts?.length??0)||posts.some(p=>!validTime(p.createTime))))return {status:'park_duplicate_check_unavailable'};
+            if(strict&&(p.data?.nextPageToken||posts.length!==(p.data?.localPosts?.length??0)||posts.some(p=>!validTime(postDayTime(p)))))return {status:'park_duplicate_check_unavailable'};
             return {status:'park_posts_ok',count:posts.length,postUrl,parent,posts,same:posts.some(p=>p.summary===PARK_DRAFT.summary),today:posts.some(x=>
-              typeof x.createTime==='string'&&!Number.isNaN(Date.parse(x.createTime))&&dayInVienna.format(new Date(x.createTime))===today)};
+              validTime(postDayTime(x))&&dayInVienna.format(new Date(postDayTime(x)))===today)};
           }
           break;
         }
@@ -53,6 +53,7 @@ export async function parkRead(get,now=new Date(),strict=false){
 
 const validName=(n,parent)=>typeof n==='string'&&n.startsWith(parent+'/')&&/^\d{1,32}$/.test(n.slice(parent.length+1));
 const validTime=v=>typeof v==='string'&&Number.isFinite(Date.parse(v));
+const postDayTime=p=>p.scheduledTime||p.createTime;
 export const PARK_DRAFT=Object.freeze({
   languageCode:'de',
   summary:"Umzug geplant und kurzfristig zu wenig Platz? Im Friedrichpark in Oberwaltersdorf kannst du Möbel, Kartons und Werkzeug zwischenlagern. Es gibt Lagercontainer mit 20 oder 40 Fuß. Frag direkt nach der passenden Größe oder vereinbare eine Besichtigung.",
