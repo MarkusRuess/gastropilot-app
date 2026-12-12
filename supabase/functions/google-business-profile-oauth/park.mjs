@@ -2,17 +2,17 @@
 export const PARK='locations/265936116531881661';
 const reg=/^accounts\/\d{1,32}$/;
 const dayInVienna=new Intl.DateTimeFormat('sv-SE',{timeZone:'Europe/Vienna',year:'numeric',month:'2-digit',day:'2-digit'});
-const expected=(loc)=>{
+export const parkIdentity=(loc)=>{
   if(loc?.name!==PARK||typeof loc.title!=='string'||!['friedrichpark','friedrichparkoberwaltersdorf'].includes(loc.title.toLowerCase().replace(/\s/g,'')))return false;
   const a=loc.storefrontAddress;
   return a?.postalCode==='2522'&&a?.locality?.toLowerCase()==='oberwaltersdorf'&&
     (a.addressLines??[]).some(l=>typeof l==='string'&&/^werkstra(?:ß|ss)e\s+3(?:\s*[-–]\s*5)?$/i.test(l));
 };
-async function parkRead(get,now=new Date(),strict=false){
+export async function parkRead(get,now=new Date(),strict=false){
   // Read only the fixed location, then find its account locally by exact resource ID.
   const info=await get('https://mybusinessbusinessinformation.googleapis.com/v1/'+PARK+'?readMask=name,title,storefrontAddress');
   if(!info.ok)return {status:info.status===404?'park_missing':'park_denied'};
-  if(!expected(info.data))return {status:'park_mismatch'};
+  if(!parkIdentity(info.data))return {status:'park_mismatch'};
   let token;let calls=0;
   for(let ap=0;ap<3;ap++){
     const u=new URL('https://mybusinessaccountmanagement.googleapis.com/v1/accounts');
@@ -38,7 +38,7 @@ async function parkRead(get,now=new Date(),strict=false){
               .filter(x=>validName(x?.name,parent));
             const today=dayInVienna.format(now);
             if(strict&&(p.data?.nextPageToken||posts.length!==(p.data?.localPosts?.length??0)||posts.some(p=>!validTime(p.createTime))))return {status:'park_duplicate_check_unavailable'};
-            return {status:'park_posts_ok',count:posts.length,postUrl,parent,same:posts.some(p=>p.summary===PARK_DRAFT.summary),today:posts.some(x=>
+            return {status:'park_posts_ok',count:posts.length,postUrl,parent,posts,same:posts.some(p=>p.summary===PARK_DRAFT.summary),today:posts.some(x=>
               typeof x.createTime==='string'&&!Number.isNaN(Date.parse(x.createTime))&&dayInVienna.format(new Date(x.createTime))===today)};
           }
           break;

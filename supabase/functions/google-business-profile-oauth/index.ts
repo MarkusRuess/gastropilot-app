@@ -1,3 +1,4 @@
+import {runParkJob} from './park-worker.mjs';
 import {PARK,PARK_DRAFT,parkStatus,submitParkDraft} from './park.mjs';
 import {GOOG_SCOPE,TOKEN,random,hash,goodState,consentUrl,locate,seal,unseal} from './core.mjs';
 import {LOCAL_POSTS,normalizePost,fingerprint,publicPost,isDisabled,goodPostId,postRevision} from './posts.mjs';
@@ -57,7 +58,60 @@ export function handler(config:{url:string;service:string;anon:string;clientId:s
      return data;
    });
  }
+ async function parkJob(req:Request,key:string){
+   if(!/^[a-f0-9]{64}$/.test(key)||req.method!=='POST'||req.headers.has('origin'))
+     return json({status:'invalid'},403);
+   // Internal job calls contain one short ID only. No action may come from the HTTP body.
+   const reader=req.body?.getReader();
+   if(!reader)return json({status:'invalid'},400);
+   const dec=new TextDecoder();
+   let raw='',size=0;
+   try{
+     for(;;){
+       const {done,value}=await reader.read();if(done)break;
+       size+=value.length;
+       if(size>256){await reader.cancel();return json({status:'invalid'},413);}
+       raw+=dec.decode(value,{stream:true});
+     }
+     raw+=dec.decode();
+   }catch{return json({status:'invalid'},400);}
+   let id;
+   try{id=JSON.parse(raw)?.job_id;}catch{return json({status:'invalid'},400);}
+   if(typeof id!=='string'||!/^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/.test(id))return json({status:'invalid'},400);
+   let job;
+   try{job=(await rpc('friedrichpark_take_job',{p_id:id,p_token:key}))?.[0];}catch{return json({status:'temporary'},502);}
+   if(!job)return json({status:'invalid'},403);
+   let result:any={status:'temporary'};
+   try{
+     if(!enabled)throw new Failure('credentials');
+     const uid=job.owner_id;
+     const encrypted=await rpc('friedrich_google_connection',{p_owner:uid,p_action:'read'});
+     if(!encrypted)throw new Failure('not_connected');
+     let refresh;
+     try{refresh=await unseal(clientSecret,encrypted,uid);}catch{throw new Failure('reauthorize');}
+     const fresh=await token({grant_type:'refresh_token',refresh_token:refresh});
+     const gate=AbortSignal.timeout(24000), headers={Authorization:'Bearer '+fresh.access_token};
+     const unwrap=async (endpoint:string|URL,init:RequestInit)=>{
+       const {res,data}=await request(endpoint,{...init,signal:gate});
+       return {ok:res.ok,status:res.status,data};
+     };
+     result=await runParkJob(job,{
+       get:(endpoint:string|URL)=>unwrap(endpoint,{headers}),
+       write:(endpoint:string,method:string,draft:object)=>unwrap(endpoint,{method,headers:{...headers,'Content-Type':'application/json'},body:JSON.stringify(draft)}),
+       allowWrite:config.allowPostsWrite===true,
+       claimDay:async()=>await rpc('friedrichpark_claim_today',{p_owner:uid})===true,
+       claim:async (hash:string)=>await rpc('friedrich_google_post_claim',{p_owner:uid,p_hash:hash})==='claimed',
+       finish:(hash:string,state:string)=>rpc('friedrich_google_post_result',{p_owner:uid,p_hash:hash,p_state:state})
+     });
+   }catch(e){result={status:e instanceof Failure?e.kind:'temporary'};}
+   try{
+     await rpc('friedrichpark_finish_job',{p_id:id,p_result:result});
+     return json({status:'recorded'});
+   }catch{return json({status:'temporary'},502);}
+ }
  return async (req:Request)=>{
+   const jobKey=req.headers.get('x-friedrichpark-job');
+   if(jobKey!==null)return parkJob(req,jobKey);
    const uri=new URL(req.url);
    if(req.method==='GET'){
      const state=uri.searchParams.get('state');
@@ -131,7 +185,7 @@ export function handler(config:{url:string;service:string;anon:string;clientId:s
        }
        const result=await submitParkDraft({
          get,confirmation:args.confirmation,expectedConfirmation:claimHash,
-         claim:async()=>await rpc('friedrich_google_post_claim',{p_owner:uid,p_hash:claimHash})==='claimed',
+         claim:async()=>await rpc('friedrichpark_claim_today',{p_owner:uid})===true&&await rpc('friedrich_google_post_claim',{p_owner:uid,p_hash:claimHash})==='claimed',
          finish:(state:string)=>rpc('friedrich_google_post_result',{p_owner:uid,p_hash:claimHash,p_state:state}),
          write:async (endpoint:string,draft:object)=>{
            const {res,data}=await request(endpoint,{method:'POST',signal:gate,headers:{...headers,'Content-Type':'application/json'},body:JSON.stringify(draft)});
