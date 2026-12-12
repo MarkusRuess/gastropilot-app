@@ -53,3 +53,12 @@ test('preview binds fresh post and profile data; writes only exact fields',async
  assert.equal((await runParkJob({action:'profile_edit',payload:{...input,confirmation:a.confirmation}},y.io)).status,'park_profile_accepted');
  assert.deepEqual(y.calls.find(q=>q[0]==='PATCH'),['PATCH','https://mybusinessbusinessinformation.googleapis.com/v1/'+PARK+'?updateMask=profile.description',{name:PARK,profile:{description:'Neuer Text.'}}]);
 });
+
+test('uses only vetted original images and does not add a CTA to a greeting',async()=>{
+ const x=fixture();const p={action:'publish',payload:{summary:'Guten Rutsch!',greeting:true,photoUrl:'https://friedrichpark.at/wp-content/uploads/self_storage_3.jpg'}};
+ assert.equal((await runParkJob(p,x.io)).status,'park_post_accepted');
+ assert.deepEqual(x.calls.find(q=>q[0]==='POST')[2],{languageCode:'de',summary:'Guten Rutsch!',topicType:'STANDARD',media:[{sourceUrl:'https://friedrichpark.at/wp-content/uploads/self_storage_3.jpg'}]});
+ for(const photoUrl of ['https://else.invalid/image.jpg','https://friedrichpark.at/wp-content/uploads/other.jpg','https://friedrichpark.at/wp-content/uploads/self_storage_3.jpg?x=1']){
+  const y=fixture();assert.equal((await runParkJob({...p,payload:{...p.payload,photoUrl}},y.io)).status,'invalid_post');assert.equal(y.calls.length,0);
+ }
+});

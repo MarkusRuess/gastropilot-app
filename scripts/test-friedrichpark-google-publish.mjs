@@ -38,6 +38,7 @@ test('existing post in Vienna, existing text, truncated history or claim prevent
  for(const [spec,status] of [
   [{posts:[{name:parent+'/2',createTime:'2026-12-12T23:10:00Z'}]},'park_duplicate_post'],
   [{posts:[{name:parent+'/4',summary:PARK_DRAFT.summary,createTime:'2026-12-12T15:00:00Z'}]},'park_duplicate_post'],
+  [{posts:[{name:parent+'/3',createTime:'2026-12-10T12:00:00Z',scheduledTime:'2026-12-12T23:10:00Z'}]},'park_duplicate_post'],
   [{nextPageToken:'unknown'},'park_duplicate_check_unavailable'],
   [{posts:[{name:parent+'/9'}]},'park_duplicate_check_unavailable'],
   [{alreadyClaimed:true},'park_duplicate_post']
