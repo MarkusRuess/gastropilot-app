@@ -1,6 +1,6 @@
 # Bestellschein fotografieren (Friedrich AI)
  
-Stand: lokaler mobiler Kamera-/Dateiauswahl-Entwurf unter `friedrich-ai/bestellschein-foto.html`. Absichtlich nicht im Teammenü und kein Upload, kein OCR-Anbieter, keine Produktionsdaten, kein Kalendereintrag. Erst nach untenstehenden Tests im Teammenü aktivieren. Dann Foto → erkannte Felder und Originalausschnitte kurz prüfen → einmal übernehmen. Die Erfassung ist ein eigener Papierauftrag, keine Woo-Synchronisierung und keine Kundenmail.
+Stand: Nur Entwurf. Die Review-Validierung prüft eindeutige Mengen, Kundentelefon, Abholtermin und bewusste Bestätigung. Der geschützte Kalender-Schreibvorgang ist separat gegen Testdaten geprüft; keine Migration produktiv aktiviert. Handschrifterkennung bleibt vor Aktivierung zu verifizieren. Lokaler mobiler Kamera-/Dateiauswahl-Entwurf unter `friedrich-ai/bestellschein-foto.html`. Absichtlich nicht im Teammenü und kein Upload, kein OCR-Anbieter, keine Produktionsdaten, kein Kalendereintrag. Erst nach untenstehenden Tests im Teammenü aktivieren. Dann Foto → erkannte Felder und Originalausschnitte kurz prüfen → einmal übernehmen. Die Erfassung ist ein eigener Papierauftrag, keine Woo-Synchronisierung und keine Kundenmail.
 
 ## Leseregeln für den vorhandenen Zettel
 
