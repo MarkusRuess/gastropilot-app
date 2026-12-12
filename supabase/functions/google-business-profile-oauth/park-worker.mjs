@@ -2,6 +2,13 @@ import {PARK,PARK_DRAFT,parkRead,parkIdentity} from './park.mjs';
 import {fingerprint} from './posts.mjs';
 const descriptionUrl='https://mybusinessbusinessinformation.googleapis.com/v1/'+PARK;
 const safeSummary=(s,max)=>typeof s==='string'&&s===s.trim()&&s.normalize('NFC')===s&&[...s].length>0&&[...s].length<=max&&!/[\x00-\x09\x0b-\x1f\x7f]/.test(s);
+const photos=new Set([
+  "https://friedrichpark.at/wp-content/uploads/self_storage_3.jpg",
+  "https://friedrichpark.at/wp-content/uploads/self_storage_4.jpg",
+  "https://friedrichpark.at/wp-content/uploads/friedrichpark_indoor_9.jpg",
+  "https://friedrichpark.at/wp-content/uploads/friedrichpark_freiflaeche32.jpg",
+  "https://friedrichpark.at/wp-content/uploads/Friedrichpark-2-1-scaled.jpg"
+]);
 const allowedPostId=s=>typeof s==='string'&&/^\d{1,32}$/.test(s);
 const outputPost=(raw,parent)=>{
  if(typeof raw?.name!=='string'||!raw.name.startsWith(parent+'/')||!allowedPostId(raw.name.slice(parent.length+1)))return null;
@@ -52,9 +59,12 @@ export async function runParkJob(job,{get,write,claim,claimDay,finish,allowWrite
  if(action==='publish'){
    if(!safeSummary(input.summary,1500))return {status:'invalid_post'};
    if(x.today||x.posts.some(p=>p.summary===input.summary))return {status:'park_duplicate_post'};
+   if(input.photoUrl!=null&&!photos.has(input.photoUrl))return {status:'invalid_post'};
    const draft={...PARK_DRAFT,summary:input.summary};
+   if(input.greeting===true)delete draft.callToAction;
+   if(input.photoUrl)draft.media=[{sourceUrl:input.photoUrl}];
    if(!await claimDay())return {status:'park_duplicate_post'};
-   const hash=await fingerprint(input.summary===PARK_DRAFT.summary
+   const hash=await fingerprint(input.summary===PARK_DRAFT.summary&&!input.photoUrl&&input.greeting!==true
      ?['friedrichpark-single-approved-draft',PARK,PARK_DRAFT]
      :['park-publish',PARK,draft]);
    return executeClaimed({claim,finish,hash,write:()=>write(x.postUrl,'POST',draft),
