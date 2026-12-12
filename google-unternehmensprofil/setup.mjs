@@ -176,7 +176,13 @@ el('edit-send').onclick=()=>void postTask(async()=>{
  }catch{el('posts-status').textContent=postLabels.post_uncertain;}
 });
 
+let parkConfirmation=null;
 const parkMessages={
+ park_duplicate_post:'Für heute ist schon ein Beitrag vorhanden oder dieser Text wurde bereits eingereicht.',
+ park_duplicate_check_unavailable:'Der Tagesplan konnte nicht sicher geprüft werden. Es wurde nichts eingereicht.',
+ park_write_uncertain:'Google hat die Einreichung nicht eindeutig bestätigt. Bitte nicht erneut absenden.',
+ park_write_denied:'Google erlaubt die Veröffentlichung für Friedrichpark derzeit nicht.',
+ write_disabled:'Veröffentlichen ist derzeit nicht freigeschaltet.',
  park_missing:'Google liefert Friedrichpark nicht für das verbundene Google-Konto.',
  park_mismatch:'Friedrichpark konnte nicht eindeutig der Werkstraße 3 in Oberwaltersdorf zugeordnet werden.',
  park_denied:'Google erlaubt die Abfrage von Friedrichpark für dieses Konto derzeit nicht.',
@@ -185,12 +191,28 @@ const parkMessages={
 };
 el('park-check').onclick=async()=>{
  const b=el('park-check'),out=el('park-status');
- b.disabled=true;out.textContent='Prüfe Friedrichpark direkt bei Google …';
+ b.disabled=true;parkConfirmation=null;el('park-draft').hidden=true;out.textContent='Prüfe Friedrichpark direkt bei Google …';
  try{
    const r=await postCall({action:'check_park'});
    out.textContent=r.status==='park_posts_ok'
      ? 'Friedrichpark bestätigt. Beiträge sind direkt bei Google lesbar. '+(r.today?'Heute liegt bereits ein Beitrag vor.':'Es wurde nichts veröffentlicht.')
      : (parkMessages[r.status]??messages.temporary);
+   if(r.status==='park_posts_ok'&&typeof r.draft?.summary==='string'&&typeof r.confirmation==='string'){
+     parkConfirmation=r.confirmation;el('park-preview').textContent=r.draft.summary;el('park-draft').hidden=false;
+   }
  }catch{out.textContent=messages.temporary;}
+ finally{b.disabled=false;}
+};
+
+el('park-publish').onclick=async()=>{
+ if(!parkConfirmation)return;
+ const c=parkConfirmation,out=el('park-status'),b=el('park-check');
+ parkConfirmation=null;el('park-draft').hidden=true;b.disabled=true;out.textContent='Reiche den Beitrag bei Google ein …';
+ try{
+   const r=await postCall({action:'publish_park',confirmation:c});
+   out.textContent=r.status==='park_post_accepted'
+     ? 'Google hat den Friedrichpark-Beitrag angenommen. Status: '+(labelState[r.state]??'offen')+'.'
+     : (parkMessages[r.status]??messages.temporary);
+ }catch{out.textContent=parkMessages.park_write_uncertain;}
  finally{b.disabled=false;}
 };

@@ -1,4 +1,4 @@
-import {parkStatus} from './park.mjs';
+import {PARK,PARK_DRAFT,parkStatus,submitParkDraft} from './park.mjs';
 import {GOOG_SCOPE,TOKEN,random,hash,goodState,consentUrl,locate,seal,unseal} from './core.mjs';
 import {LOCAL_POSTS,normalizePost,fingerprint,publicPost,isDisabled,goodPostId,postRevision} from './posts.mjs';
 const APP='https://markusruess.github.io';
@@ -103,8 +103,8 @@ export function handler(config:{url:string;service:string;anon:string;clientId:s
        return draft?json({status:'preview_ok',draft,confirmation:await fingerprint(draft)}):json({status:'invalid_post'},400);
      }
      const editing=['preview_edit','edit_post'].includes(args?.action);
-     if(!editing&&!['status','check','posts','publish','check_park'].includes(args?.action))return json({status:'invalid'},400);
-     if((editing||args.action==='publish')&&!config.allowPostsWrite)return json({status:'write_disabled'},409);
+     if(!editing&&!['status','check','posts','publish','check_park','publish_park'].includes(args?.action))return json({status:'invalid'},400);
+     if((editing||args.action==='publish'||args.action==='publish_park')&&!config.allowPostsWrite)return json({status:'write_disabled'},409);
      const post=args.action==='publish'?normalizePost(args.post):null;
      if(args.action==='publish'&&(!post||typeof args.confirmation!=='string'||
          !goodState(args.confirmation)||args.confirmation!==await fingerprint(post)))return json({status:'invalid_post'},400);
@@ -117,13 +117,28 @@ export function handler(config:{url:string;service:string;anon:string;clientId:s
      let refresh:string;
      try {refresh=await unseal(clientSecret,encrypted,uid);}catch{return json({status:'reauthorize'},409);}
      const fresh=await token({grant_type:'refresh_token',refresh_token:refresh});
-     if(args.action==='check_park'){
-       const gate=AbortSignal.timeout(18000);
-       const status=await parkStatus(async (endpoint: string|URL)=>{
-         const {res,data}=await request(endpoint,{signal:gate,headers:{Authorization:'Bearer '+fresh.access_token}});
+     if(['check_park','publish_park'].includes(args.action)){
+       const gate=AbortSignal.timeout(24000), headers={Authorization:'Bearer '+fresh.access_token};
+       const get=async (endpoint: string|URL)=>{
+         const {res,data}=await request(endpoint,{signal:gate,headers});
          return {ok:res.ok,status:res.status,data};
+       };
+       const claimHash=await fingerprint(['friedrichpark-single-approved-draft',PARK,PARK_DRAFT]);
+       if(args.action==='check_park'){
+         const status=await parkStatus(get);
+         return json(status.status==='park_posts_ok'&&!status.today&&config.allowPostsWrite
+           ?{...status,draft:PARK_DRAFT,confirmation:claimHash}:status,status.status==='park_posts_ok'?200:409);
+       }
+       const result=await submitParkDraft({
+         get,confirmation:args.confirmation,expectedConfirmation:claimHash,
+         claim:async()=>await rpc('friedrich_google_post_claim',{p_owner:uid,p_hash:claimHash})==='claimed',
+         finish:(state:string)=>rpc('friedrich_google_post_result',{p_owner:uid,p_hash:claimHash,p_state:state}),
+         write:async (endpoint:string,draft:object)=>{
+           const {res,data}=await request(endpoint,{method:'POST',signal:gate,headers:{...headers,'Content-Type':'application/json'},body:JSON.stringify(draft)});
+           return {ok:res.ok,status:res.status,data};
+         }
        });
-       return json(status,status.status==='park_posts_ok'?200:409);
+       return json(result,result.status==='park_post_accepted'?200:409);
      }
      if(editing||args.action==='posts'||args.action==='publish'){
        const headers={Authorization:'Bearer '+fresh.access_token};
