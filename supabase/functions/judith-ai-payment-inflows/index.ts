@@ -1,4 +1,5 @@
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2.57.0';
+import { invoiceNumbersForPayment } from './invoice-numbers.mjs';
 const url=Deno.env.get('SUPABASE_URL')!;
 const publicKey=Deno.env.get('SUPABASE_ANON_KEY')!;
 const secret=Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!;
@@ -22,7 +23,7 @@ Deno.serve(async(req)=>{
   const start=month+'-01';const [year,mon]=month.split('-').map(Number);
   const end=new Date(Date.UTC(year,mon,1)).toISOString().slice(0,10);
   const {data,error}=await admin.from('bank_transactions')
-    .select('booking_date,payee,description,amount')
+    .select('id,booking_date,payee,description,amount')
     .eq('business_id',JUDITH).gt('amount',0)
     .gte('booking_date',start).lt('booking_date',end)
     .order('booking_date',{ascending:false}).limit(2000);
@@ -31,10 +32,10 @@ Deno.serve(async(req)=>{
     const name=String(x.payee||'').trim();
     const detail=String(x.description||'');
     if(['PAYONE','Mollie','AMAZON','PayLife','Klarna','SB Beheb','SB Ein'].some(v=>name.toLowerCase().includes(v.toLowerCase())))return [];
-    const candidates=detail.match(/125[0-9 ]{6,12}/g)||[];
-    const numbers=[...new Set(candidates.map(v=>v.replaceAll(' ','')).filter(v=>/^125[0-9]{6,9}$/.test(v)))];
-    if(numbers.length!==1)return [];
-    return [{date:x.booking_date,name,amount:Number(x.amount),invoiceNumber:numbers[0]}];
+    const numbers=invoiceNumbersForPayment(name,detail);
+    // Show multiple invoice references on one bank transaction; never split the amount.
+    if(numbers.length===0 && ['grazer wechselseitige','versicherung','finanzamt','bank','kredit','rückkauf','rueckkauf'].some(v=>(name+' '+detail).toLowerCase().includes(v)))return [];
+    return [{id:x.id,date:x.booking_date,name,amount:Number(x.amount),invoiceNumber:numbers.join(', ')||null}];
   });
   return reply({items});
  }catch(_e){return reply({error:'Zahlungseingänge nicht verfügbar'},500)}
