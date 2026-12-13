@@ -1,0 +1,27 @@
+*{box-sizing:border-box}body{margin:0;padding:24px 12px;background:#f5f2ea;color:#193a32;font:16px/1.5 system-ui,sans-serif}
+main{width:min(100%,660px);margin:7vh auto;padding:clamp(18px,5vw,36px);background:white;border:1px solid #d5e5dc;border-radius:20px;box-shadow:0 12px 36px #193a3210}
+a{color:#086554}.label{margin-top:24px;color:#49615a;font-weight:650;font-size:.81rem;letter-spacing:.04em}
+h1{line-height:1.13;font-size:clamp(1.7rem,5vw,2.4rem);margin:.3em 0}
+#status{border-left:3px solid #087a68;background:#eff8f4;border-radius:7px;padding:12px}
+.actions{display:flex;flex-wrap:wrap;gap:8px}.hint{font-size:.85rem;color:#48635a}
+button{font:inherit;font-weight:650;cursor:pointer;background:#087262;color:#fff;border:1px solid #087262;border-radius:8px;padding:8px 12px}
+button+button{background:white;color:#086554}button:disabled{opacity:.5;cursor:default}
+#google-posts{margin-top:24px;padding-top:12px;border-top:1px solid #d5e5dc}
+#posts-list{padding-left:22px;overflow-wrap:anywhere}#posts-list li{margin-bottom:8px}
+fieldset{margin:18px 0 0;padding:16px;border:1px solid #d5e5dc;border-radius:8px;min-width:0}fieldset label{display:block;font-weight:650;margin-top:8px}
+textarea,input,select{width:100%;margin:4px 0 12px;padding:8px;font:inherit;border:1px solid #7d978e;border-radius:6px;color:inherit;background:#fff}
+#draft-confirm{margin-top:14px;padding:12px;background:#eff8f4;overflow-wrap:anywhere}
+#draft-render{white-space:pre-wrap}[hidden]{display:none!important}
+#posts-list li button{margin-left:8px;font-size:.86rem;background:white;color:#086554}
+#edit-confirm{margin-top:14px;padding:12px;background:#eff8f4;border-radius:8px}
+.post-copy{white-space:pre-wrap;overflow-wrap:anywhere}
+[hidden]{display:none!important}
+#report{margin-top:24px;padding-top:12px;border-top:1px solid #d5e5dc}
+.filters{display:flex;flex-wrap:wrap;gap:12px;align-items:end}
+.filters label{min-width:120px;flex:1}
+.filters select{margin-bottom:0}
+.tablebox{overflow-x:auto;margin:12px 0}
+table{width:100%;border-collapse:collapse;line-height:1.35;font-size:.92rem}
+th,td{text-align:right;border-bottom:1px solid #e1ece6;padding:8px 4px;vertical-align:top}
+th:first-child,td:first-child{text-align:left;overflow-wrap:anywhere;max-width:290px}
+td:not(:first-child){white-space:nowrap}

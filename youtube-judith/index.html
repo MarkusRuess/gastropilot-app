@@ -1,0 +1,36 @@
+<!doctype html>
+<html lang="de-AT">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex,nofollow">
+<meta name="referrer" content="no-referrer">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' https://esm.sh; connect-src https://sjnwfwcpgwsavygewwzb.supabase.co; style-src 'self'; base-uri 'none'; form-action 'none'">
+<title>YouTube · Judith und die Torten</title>
+<link rel="stylesheet" href="./style.css">
+<script type="module" src="./setup.mjs"></script>
+</head>
+<body><main>
+<a href="../?betrieb=judith">← Zum GastroPilot Judith</a>
+<p class="label">GastroPilot · Verwaltung</p>
+<h1>YouTube</h1>
+<p>Verbindung zum fest zugeordneten Kanal von <strong>Judith und die Torten</strong>. GastroPilot lädt Videos nur privat hoch. Es ändert keine bestehenden Videos und veröffentlicht nichts automatisch.</p>
+<p id="status" role="status">Prüfe deine Pilot-Anmeldung …</p>
+<div class="actions">
+<button type="button" id="start" disabled>Mit YouTube verbinden</button>
+<button type="button" id="check" disabled>Verbindung testen</button>
+<button type="button" id="remove" disabled>Gespeicherten Zugang entfernen</button>
+</div>
+<p class="hint">Wähle bei Google ausdrücklich Judiths YouTube-Kanal. Die Freigabe ist bei Google widerrufbar. Nach einem privaten Upload prüfst du das Ergebnis in YouTube Studio.</p>
+<form id="upload" hidden>
+<h2>Privates Video hochladen</h2>
+<p><label>MP4, bis 24 MB <input name="file" type="file" accept="video/mp4,.mp4" required></label></p>
+<p><label>Titel <input name="title" maxlength="100" required></label></p>
+<p><label>Beschreibung <textarea name="description" rows="4" maxlength="5000"></textarea></label></p>
+<p><label>Speziell für Kinder gemacht? <select name="madeForKids" required><option value="">Bitte auswählen</option><option value="no">Nein</option><option value="yes">Ja</option></select></label></p>
+<p><button type="submit" id="submit">Privat zu YouTube hochladen</button></p>
+</form>
+<p id="receipt"></p>
+<p><a href="https://studio.youtube.com/" rel="noreferrer">YouTube Studio öffnen</a></p>
+<p><a href="https://judithwalli.at/datenschutz/" rel="noreferrer">Datenschutz</a> · <a href="https://www.youtube.com/t/terms" rel="noreferrer">YouTube-Nutzungsbedingungen</a></p>
+</main></body></html>
