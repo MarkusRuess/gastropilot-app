@@ -108,3 +108,13 @@ test('bounds bytes even when no content-length is provided',async()=>{
  assert.equal((await h(r)).status,413);
  assert.equal(calls.some(u=>u.host==='www.googleapis.com'),false);
 });
+test('a browser multipart MIME boundary is preserved exactly',async()=>{
+ const {h}=await fixture();
+ const boundary='----WebKitFormBoundaryVdN2Ra10KZht';
+ const f=(name,value)=>'--'+boundary+'\r\nContent-Disposition: form-data; name="'+name+'"\r\n\r\n'+value+'\r\n';
+ const file='--'+boundary+'\r\nContent-Disposition: form-data; name="file"; filename="sample.mp4"\r\nContent-Type: video/mp4\r\n\r\n';
+ const body=new Blob([f('title','Private example'),f('description','description'),f('madeForKids','no'),file,bytes,'\r\n--'+boundary+'--\r\n']);
+ const r=new Request('https://test.example?action=upload',{method:'POST',
+  headers:{origin,authorization:auth,'Content-Type':'multipart/form-data; boundary='+boundary},body});
+ assert.deepEqual(await (await h(r)).json(),{status:'uploaded_private',videoId});
+});

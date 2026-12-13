@@ -28,7 +28,7 @@ async function bounded(req:Request,max:number){
       pieces.push(value);
     }
   }finally{reader.releaseLock();}
-  return new Blob(pieces as BlobPart[],{type:req.headers.get('content-type')??''});
+  return new Blob(pieces as BlobPart[]);
 }
 export function handler(config:{url:string;service:string;anon:string;clientId:string;clientSecret:string;channel:string},fetcher=fetch){
  const {url,service,anon,clientId,clientSecret,channel}=config;
@@ -115,10 +115,12 @@ export function handler(config:{url:string;service:string;anon:string;clientId:s
      const fresh=await token({grant_type:'refresh_token',refresh_token:refresh});
      await verify(fresh.access_token);
      if(action==='check')return json({status:'verified'});
-     if(!req.headers.get('content-type')?.startsWith('multipart/form-data;'))return json({status:'invalid_file'},400);
+     const contentType=req.headers.get('content-type');
+     if(!contentType?.startsWith('multipart/form-data;'))return json({status:'invalid_file'},400);
      const input=await bounded(req,MAX_BYTES+65536);
      let form:FormData;
-     try {form=await new Response(input).formData();}catch{return json({status:'invalid_file'},400);}
+     // Blob normalizes the entire MIME type to lowercase, but multipart boundaries are case-sensitive.
+     try {form=await new Response(input,{headers:{'Content-Type':contentType}}).formData();}catch{return json({status:'invalid_file'},400);}
      if([...form.keys()].sort().join(',')!=='description,file,madeForKids,title')return json({status:'invalid'},400);
      const file=form.get('file'),kids=form.get('madeForKids');
      const metadata=kids==='yes'||kids==='no'?uploadMetadata(form.get('title'),form.get('description'),kids==='yes'):null;
