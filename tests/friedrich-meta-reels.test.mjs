@@ -6,10 +6,16 @@ import {IG,PAGE} from '../supabase/functions/friedrich-meta/core.mjs';
 const binary=Uint8Array.of(0,0,0,20,102,116,121,112,105,115,111,109);
 const job='11111111-2222-4333-8444-555555555555', media='12455678901', published='14355678902';
 const venue='https://markusruess.github.io';
-function fixture(channel,{ambiguous=false,badUri=false}={}){
+function fixture(channel,{ambiguous=false,badUri=false,badSession=false,urlVariant=false}={}){
  const ig=channel==='instagram',path=ig?'/ig-api-upload/':'/video-upload/';
- let row=null, writes=[], providerStatus='FINISHED';
+ let row=null, writes=[], checkpoints=[],providerStatus='FINISHED';
  const rpc=async(name,args)=>{
+   if(name==='friedrich_direct_reel_stage_checkpoint'){
+     checkpoints.push(args);
+     assert.equal(args.p_id,job);
+     if(args.p_media)row.media_id=args.p_media;
+     return true;
+   }
    assert.equal(name,'friedrich_direct_reel');
    assert.equal(args.p_owner,'owner');
    assert.equal(args.p_channel,channel);
@@ -46,7 +52,8 @@ function fixture(channel,{ambiguous=false,badUri=false}={}){
    if(u.pathname===start&&(ig||init.body.get('upload_phase')==='start')){
      if(!ig)assert.equal(init.body.get('video_state'),null);
      if(ig)assert.equal(init.body.get('upload_type'),'resumable');
-     const v=(badUri?'https://not-meta.invalid':'https://rupload.facebook.com')+path+'v27.0/'+media;
+     if(badSession)return Response.json({error:{message:'do not retain this',code:200,error_subcode:388}}, {status:400});
+     const v=(badUri?'https://not-meta.invalid':'https://rupload.facebook.com')+path+(urlVariant?(ig?'':'v26.0/'):'v27.0/')+media+(urlVariant?'/':'');
      return Response.json(ig?{id:media,uri:v}:{video_id:media,upload_url:v});
    }
    if(u.pathname===mediaNode){
@@ -60,7 +67,7 @@ function fixture(channel,{ambiguous=false,badUri=false}={}){
    if(ambiguous)throw Error('timeout after sending');
    return Response.json(ig?{id:published}:{success:true});
  };
- return {writes,status(value){providerStatus=value;},run: (action,confirm='')=>reelAction({
+ return {writes,checkpoints,status(value){providerStatus=value;},run: (action,confirm='')=>reelAction({
    req:new Request('https://unit-test.invalid/?channel='+channel+'&job='+job,{method:'POST',
     headers:{'content-type':'application/octet-stream','x-reel-confirm':confirm,'x-reel-caption':'Hallo'},
     body:action==='reel-stage'?binary:undefined}),action,uid:'owner',version:'v27.0',pageToken:'page-test',rpc,fetcher
@@ -105,4 +112,26 @@ test('runtime defaults to private-only and verifies owner before any Meta or SQL
  assert.deepEqual(await (await off(req('reel-capability'))).json(),{status:'capability',stage:false,publish:false});
  assert.equal((await off(req('reel-stage'))).status,403);
  assert.equal((await h(new Request(settings.url+'/?action=reel-stage',{method:'POST',headers:{Origin:venue}}))).status,403);
+});
+
+test('diagnostic retains only safe enums and bounded numeric provider metadata',async()=>{
+ const denied=fixture('facebook',{badSession:true});
+ const stopped=await denied.run('reel-stage');
+ assert.equal(stopped.status,'held');
+ assert.deepEqual(stopped.diagnostic,{checkpoint:'session_start',p_http:400,p_code:200,p_subcode:388});
+ assert.equal(denied.checkpoints.at(-1).p_code,200);
+ assert.equal(JSON.stringify(denied.checkpoints).includes('do not retain'),false);
+ const wrong=fixture('instagram',{badUri:true});
+ const next=await wrong.run('reel-stage');
+ assert.equal(next.diagnostic.checkpoint,'upload_url');
+ assert.equal(wrong.checkpoints.at(-1).p_media,media);
+ assert.equal(wrong.writes.length,1);
+});
+test('allows version and trailing slash changes only on the exact Meta rupload resource',async()=>{
+ for(const channel of ['facebook','instagram']){
+   const f=fixture(channel,{urlVariant:true});
+   assert.equal((await f.run('reel-stage')).status,'staged');
+   assert.deepEqual(f.checkpoints.map(x=>x.p_checkpoint),['session_start','session_response','binary_upload','stage_complete']);
+   assert.equal(f.checkpoints[1].p_media,media);
+ }
 });

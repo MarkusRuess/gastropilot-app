@@ -17,13 +17,21 @@ async function body(req){
  if(raw[4]!==102||raw[5]!==116||raw[6]!==121||raw[7]!==112)throw Error('file');
  return raw;
 }
-function uploadPath(channel,version,id,supplied){
+function uploadPath(channel,id,supplied){
  const key=channel==='instagram'?'ig-api-upload':'video-upload';
- const expected='https://rupload.facebook.com/'+key+'/'+version+'/'+id;
- if(supplied===expected)return expected;
- if(channel==='instagram'&&supplied==='https://rupload.facebook.com/'+key+'/'+id)return supplied;
- throw Error('upload_uri');
+ if(typeof supplied!=='string'||supplied.length>180)throw Error('upload_uri');
+ // Pick only the Meta upload host and this exact numeric object. A Graph response
+ // may return its own upload API version, not the current Graph request version.
+ const match=new RegExp('^https://rupload[.]facebook[.]com/'+key+'/(?:v[0-9]{1,2}[.][0-9]/)?'+id+'/?$');
+ if(!match.test(supplied))throw Error('upload_uri');
+ return supplied;
 }
+const numeric=(n,min,max)=>Number.isInteger(n)&&n>=min&&n<=max?n:null;
+const metrics=(res,data)=>({
+ p_http:numeric(res.status,100,599),
+ p_code:numeric(data?.error?.code,0,9999999),
+ p_subcode:numeric(data?.error?.error_subcode,0,9999999)
+});
 async function digest(raw){
  const bytes=new Uint8Array(await crypto.subtle.digest('SHA-256',raw));
  return btoa(String.fromCharCode(...bytes)).replaceAll('+','-').replaceAll('/','_').replace(/=+$/,'');
@@ -37,9 +45,12 @@ export async function reelAction({req,action,uid,version,pageToken,rpc,fetcher})
  const uri=new URL(req.url),channel=uri.searchParams.get('channel'),id=uri.searchParams.get('job');
  if(!active.includes(channel))return response('invalid');
  const db=(step,args={})=>rpc('friedrich_direct_reel',{p_owner:uid,p_action:step,p_channel:channel,...args});
+ let observed={};
  const http=async(url,init={},ms=12000)=>{
+   observed={};
    const res=await fetcher(url,{...init,signal:AbortSignal.timeout(ms),redirect:'error'});
    const data=await res.json().catch(()=>null);
+   observed=metrics(res,data);
    if(!res.ok||!data||data.error)throw Error('provider');
    return data;
  };
@@ -59,17 +70,38 @@ export async function reelAction({req,action,uid,version,pageToken,rpc,fetcher})
      if(claim?.phase==='submitted')return response('submitted',info(claim));
      return response('held',info(claim));
    }
+   let phase='session_start',media=null;
+   const checkpoint=async()=>{
+     const ok=await rpc('friedrich_direct_reel_stage_checkpoint',{
+       p_owner:uid,p_channel:channel,p_id:claim.id,p_checkpoint:phase,...observed,
+       ...(media?{p_media:media}:{})
+     });
+     if(ok!==true)throw Error('database');
+   };
    try{
+     await checkpoint();
      const start=ig?await graph(IG+'/media',{media_type:'REELS',upload_type:'resumable',caption,share_to_feed:'true'},'POST'):
        await graph(PAGE+'/video_reels',{upload_phase:'start'},'POST');
-     const media=ig?start.id:start.video_id;
-     if(!seq(media))throw Error('media_id');
-     const url=uploadPath(channel,version,media,ig?start.uri:start.upload_url);
+     phase='session_response';
+     const candidate=ig?start.id:start.video_id;
+     if(!seq(candidate))throw Error('media_id');
+     media=candidate;
+     await checkpoint();
+     phase='upload_url';
+     const url=uploadPath(channel,media,ig?start.uri:start.upload_url);
+     phase='binary_upload';observed={};
+     await checkpoint();
      const uploaded=await http(url,{method:'POST',headers:{Authorization:'OAuth '+pageToken,offset:'0',file_size:String(raw.length),'Content-Type':'application/octet-stream'},body:raw},40000);
+     phase='upload_response';
      if(uploaded.success!==true)throw Error('upload');
+     phase='stage_complete';
+     await checkpoint();
      const saved=await db('stage_complete',{p_id:claim.id,p_media:media});
      return response(saved?.phase==='staged'?'staged':'held',info(claim));
-   }catch{return response('held',info(claim));}
+   }catch{
+     try{await checkpoint();}catch{}
+     return response('held',{...info(claim),diagnostic:{checkpoint:phase,...observed}});
+   }
  }
  if(!uuid(id))return response('invalid');
  const row=await db('read',{p_id:id});
