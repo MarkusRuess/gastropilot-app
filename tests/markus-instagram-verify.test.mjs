@@ -18,3 +18,25 @@ test('foreign origin and malformed callback do not reach network',async()=>{
  assert.equal((await run(new Request('https://example.com',{method:'POST',headers:{origin:'https://other.example'}}))).status,403);
  assert.match((await run(new Request('https://example.com/?state=wrong&code=malformed'))).headers.get('location'),/status=invalid$/);
 });
+
+test('owner entrypoint verifies exact provider account and exposes expiry but never token',async()=>{
+ const token='x'.repeat(40),expiresAt=Date.now()+86_400_000;
+ const sealed=await seal(cfg,{token,issuedAt:Date.now(),expiresAt,publishScope:false});
+ const env={get:k=>({...values,SUPABASE_URL:'https://test-db.invalid',SUPABASE_SERVICE_ROLE_KEY:'test-admin',SUPABASE_ANON_KEY:'test-anon'})[k]};
+ const calls=[];
+ const run=handler(env,async(url,opt)=>{
+   const u=new URL(url); calls.push([u.hostname,u.pathname,opt.method??'GET']);
+   if(u.hostname==='test-db.invalid'&&u.pathname==='/auth/v1/user')return Response.json({id:cfg.business});
+   if(u.hostname==='test-db.invalid'&&u.pathname==='/rest/v1/rpc/markus_ig_verify_connection'){
+    assert.equal(JSON.parse(opt.body).p_action,'read');return Response.json(sealed);
+   }
+   assert.equal(u.hostname,'graph.instagram.com');assert.match(u.pathname,/\/me$/);
+   assert.equal(opt.method,undefined);return Response.json({id:cfg.account,username:'mrschwanberg'});
+ });
+ const req=action=>new Request('https://edge.invalid/?action='+action,{method:'POST',
+  headers:{origin:'https://markusruess.github.io',authorization:'Bearer '+'a'.repeat(35)}});
+ const checked=await run(req('check'));
+ assert.equal(checked.status,200);assert.deepEqual(await checked.json(),{status:'verified',expiresAt:new Date(expiresAt).toISOString()});
+ assert.equal((await run(req('publish'))).status,400);
+ assert.equal(calls.filter(([host])=>host==='graph.instagram.com').length,1);
+});
