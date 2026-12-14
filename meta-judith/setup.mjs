@@ -50,4 +50,36 @@ async function go(action,initial=false){
 el('start').onclick=()=>void go('start');
 el('check').onclick=()=>void go('check');
 el('remove').onclick=()=>{if(confirm('Den lokal gespeicherten Meta-Zugang entfernen?'))void go('remove');};
+const form=el('photo-preview'), previewButton=el('preview-button'), resultBox=el('preview-result');
+let objectUrl, seq=0, controller;
+const mode=el('photo-mode'), caption=el('photo-caption');
+function clearPreview(){
+ seq++;controller?.abort();previewButton.disabled=false;resultBox.hidden=true;
+ el('preview-status').textContent='';
+ if(objectUrl){URL.revokeObjectURL(objectUrl);objectUrl=undefined;}
+}
+form.addEventListener('input',clearPreview);
+mode.addEventListener('change',()=>{caption.disabled=mode.value.endsWith('story');});
+form.onsubmit=async e=>{
+ e.preventDefault();clearPreview();
+ const version=seq;controller=new AbortController();previewButton.disabled=true;
+ const dest=mode.options[mode.selectedIndex].text, text=mode.value.endsWith('story')?'':caption.value;
+ try{
+  const {data:{session}}=await db.auth.getSession();
+  if(!session){if(seq===version)el('preview-status').textContent='Bitte zuerst als Inhaber im Pilot anmelden.';return;}
+  const image=el('photo-url').value;
+  const r=await fetch(base+'/functions/v1/judith-meta?'+new URLSearchParams({action:'preview-photo',image}),{
+   method:'POST',signal:controller.signal,headers:{Authorization:'Bearer '+session.access_token,apikey:publishable}});
+  if(!r.ok||r.headers.get('content-type')!=='image/jpeg')throw Error('image');
+  const bytes=await r.blob();
+  if(seq!==version)return;
+  objectUrl=URL.createObjectURL(bytes);
+  el('preview-image').src=objectUrl;el('preview-placement').textContent=dest+' · Judith und die Torten';
+  el('preview-caption').textContent=text;resultBox.hidden=false;
+  el('preview-status').textContent='Vorschau bereit. Es wurde nichts gepostet.';
+ }catch{if(seq===version)el('preview-status').textContent='Das Bild konnte nicht geprüft werden. Verwende einen direkten JPEG-Link von judithwalli.at.';}
+ finally{if(seq===version)previewButton.disabled=false;}
+};
+window.addEventListener('pagehide',()=>{controller?.abort();if(objectUrl)URL.revokeObjectURL(objectUrl);});
+void db.auth.getSession().then(({data:{session}})=>{previewButton.disabled=!session;});
 void go('status',true);
