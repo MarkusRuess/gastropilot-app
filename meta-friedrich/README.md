@@ -10,3 +10,10 @@ Nur für die Inhaber des Betriebs Das Friedrich. Geprüfte Ziele: Facebook-Seite
 4. Als Friedrich-Inhaber die getrennte Seite `/gastropilot-app/meta-friedrich/` öffnen, nur die zwei aufgelisteten Konten autorisieren und anschließend „Verbindung testen“. Setup unterscheidet lokal gespeichert und frisch bei Meta verifiziert. Wiederholen, wenn Meta den Zugang ablaufen lässt. Keine automatische Veröffentlichung aktivieren.
 
 Lokaler Test: `node --test tests/friedrich-meta-status.test.mjs` (Node 24). Der Test nutzt ausschließlich synthetische Antworten.
+
+## Reel-Datei
+
+`reel.html` zeigt dieselbe ausgewählte MP4/MOV-Datei lokal. Die Vorschau überprüft grob Container, Maße und Länge, aber weder Codec/Bildrate noch die Konto- oder Veröffentlichungsrechte. Kein OAuth-Token, Upload noch HTTP-Aufruf zum Video.
+
+- [Facebook Reels Publishing (Meta)](https://www.postman.com/meta/facebook/documentation/r56bjfd/facebook-api): nach Konto-/Task-Prüfung Start auf der festen Seite, Upload an den von Meta zurückgegebenen und streng geprüften `rupload.facebook.com`-Pfad, Status prüfen; ein bestätigter Finish mit `DRAFT` ist **kein** veröffentlichter Reel. `PUBLISHED` erst bei einer ausdrücklich genehmigten späteren Produktion. Kein automatischer Retry bei unklarem Resultat.
+- [Instagram Reels Publishing with Facebook Login (Meta)](https://www.postman.com/meta/instagram/documentation/6yqw8pt/instagram-api?entity=request-23987686-44282184-4e45-416a-97df-37f581b8679b): Meta muss das Video von einer für Meta abrufbaren URL laden können. Ein lokaler Dateiname oder Browser-`blob:`-Link reicht nicht. Ein privates, begrenzt gültiges und für Meta ohne Cookies aufrufbares Staging wäre getrennt zu prüfen. Container-Status `FINISHED` bedeutet nur, dass die Datei verarbeitet wurde; erst ein ausdrücklich genehmigter `media_publish` veröffentlicht. Keine solche Aktion in dieser Vorschau.
