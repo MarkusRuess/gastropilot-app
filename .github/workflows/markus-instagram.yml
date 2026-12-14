@@ -1,0 +1,17 @@
+name: Markus Instagram checks
+on:
+  pull_request:
+    paths:
+      - 'supabase/functions/social-markus-instagram/**'
+      - 'social-zentrale/**'
+      - '.github/workflows/markus-instagram.yml'
+permissions:
+  contents: read
+jobs:
+  checks:
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+      - run: node --test social-zentrale/markus-instagram.test.mjs
+      - run: node --check social-zentrale/app.mjs && cmp social-zentrale/app.js social-zentrale/app.mjs
