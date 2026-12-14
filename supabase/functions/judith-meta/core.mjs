@@ -10,7 +10,7 @@ export function consentUrl(version,configId,redirect,state){
 export function authorized(data,now){
  return data?.is_valid===true&&String(data.app_id)===APP_ID&&data.type==='USER'
   &&Array.isArray(data.scopes)&&SCOPES.every(s=>data.scopes.includes(s))
-  &&Number.isSafeInteger(data.expires_at)&&data.expires_at>now+300
+  &&Number.isSafeInteger(data.expires_at)&&(data.expires_at===0||data.expires_at>now+300)
   &&Number.isSafeInteger(data.data_access_expires_at)&&
   (data.data_access_expires_at===0||data.data_access_expires_at>now+300);
 }
