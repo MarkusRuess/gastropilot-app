@@ -50,7 +50,20 @@ export function handler(config:{url:string;service:string;anon:string;clientSecr
      meta('me/accounts',{fields:'id,instagram_business_account{id}',limit:'100'},access)
    ]);
    if(!authorized(proof[0]?.data,Math.floor(Date.now()/1000)))throw new Failure('permission');
-   if(!exactAccounts(proof[1]))throw new Failure('wrong_account');
+   if(!exactAccounts(proof[1])){
+     // Some Business Login responses omit the linked Instagram field on the account list.
+     // Read only the fixed Page, then use its Page token to verify the exact relationship.
+     const selected=await meta(PAGE,{fields:'id,access_token,instagram_business_account{id}'},access);
+     if(selected?.id!==PAGE)throw new Failure('wrong_account');
+     if(!exactAccounts({data:[selected]})){
+       const pageToken=selected.access_token;
+       if(typeof pageToken!=='string'||!pageToken||pageToken.length>4096)throw new Failure('wrong_account');
+       const page=await meta(PAGE,{fields:'id,instagram_business_account{id},connected_instagram_account{id}'},pageToken);
+       if(page?.id!==PAGE||(page?.instagram_business_account?.id??page?.connected_instagram_account?.id)!==IG)throw new Failure('wrong_account');
+       const ig=await meta(IG,{fields:'id,username'},pageToken);
+       if(ig?.id!==IG||ig?.username!=='judithunddietorten')throw new Failure('wrong_account');
+     }
+   }
    return proof[0].data.expires_at;
  }
  return async (req:Request)=>{
