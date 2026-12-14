@@ -2,17 +2,33 @@
 <html lang="de-AT"><head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="robots" content="noindex,nofollow"><meta name="referrer" content="no-referrer">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; media-src blob:; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' https://esm.sh; style-src 'self'; connect-src https://sjnwfwcpgwsavygewwzb.supabase.co; media-src blob:; base-uri 'none'; form-action 'none'">
 <title>Reel-Vorschau · Das Friedrich</title>
 <link rel="stylesheet" href="./style.css"><link rel="stylesheet" href="./reel.css">
 <script type="module" src="./reel.mjs"></script>
+<script type="module" src="./reel-pilot.mjs"></script>
 </head><body><main>
 <a href="./">← Zur Friedrich-Meta-Verbindung</a>
 <p class="label">GastroPilot · Das Friedrich</p>
 <h1>Reel-Vorschau</h1>
-<p>Für Facebook <strong>Das Friedrich</strong> und Instagram <strong>@_dasfriedrich</strong>. Das Video bleibt auf deinem Gerät. Es wird weder hochgeladen noch veröffentlicht.</p>
+<p>Für Facebook <strong>Das Friedrich</strong> und Instagram <strong>@_dasfriedrich</strong>. Die Vorschau bleibt auf deinem Gerät. Ein Upload zu Meta startet erst, wenn du den privaten Upload auswählst.</p>
 <label for="reel-file">MP4- oder MOV-Datei auswählen</label>
 <input id="reel-file" type="file" accept=".mp4,.mov,video/mp4,video/quicktime">
 <p role="status" id="reel-status">Noch keine Datei ausgewählt.</p>
 <video id="reel-preview" controls playsinline preload="metadata" hidden></video>
+<section id="reel-owner" hidden aria-label="Reel an Meta übergeben">
+<h2>An Meta übergeben</h2>
+<p>Der private Upload ist noch kein Beitrag. Facebook und Instagram werden getrennt freigegeben.</p>
+<label for="reel-channel">Zielkonto</label>
+<select id="reel-channel"><option value="facebook">Facebook · Das Friedrich</option><option value="instagram">Instagram · @_dasfriedrich</option></select>
+<label for="reel-caption">Begleittext</label>
+<textarea id="reel-caption" rows="3" maxlength="2200"></textarea>
+<div class="actions">
+<button type="button" id="reel-stage" disabled>Privat hochladen</button>
+<button type="button" id="reel-refresh" disabled>Status prüfen</button>
+<button type="button" id="reel-publish" disabled>Veröffentlichen …</button>
+</div>
+<p role="status" id="reel-job-status"></p>
+<a id="reel-link" target="_blank" rel="noopener noreferrer" hidden>Veröffentlichten Reel ansehen</a>
+</section>
 </main></body></html>

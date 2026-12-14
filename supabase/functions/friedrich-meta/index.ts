@@ -1,10 +1,11 @@
+import {reelAction} from './reels.mjs';
 import {APP_ID,PAGE,IG,authorized,exactRelationship,consentUrl,random,hash,goodState,seal,unseal} from './core.mjs';
 const APP='https://markusruess.github.io';
 const LANDING=APP+'/gastropilot-app/meta-friedrich/';
 const REDIRECT='https://sjnwfwcpgwsavygewwzb.supabase.co/functions/v1/friedrich-meta';
 const BUSINESS='6a5484d1-daf6-4263-897d-24cdf536aa29';
 const safe={'Cache-Control':'no-store','Referrer-Policy':'no-referrer','X-Content-Type-Options':'nosniff'};
-const cors={'Access-Control-Allow-Origin':APP,'Access-Control-Allow-Headers':'authorization, apikey, content-type',
+const cors={'Access-Control-Allow-Origin':APP,'Access-Control-Allow-Headers':'authorization, apikey, content-type, x-reel-caption, x-reel-confirm',
   'Access-Control-Allow-Methods':'POST, OPTIONS',Vary:'Origin'};
 const json=(o:object,s=200)=>Response.json(o,{status:s,headers:{...safe,...cors}});
 const finish=(status:string)=>new Response(null,{status:303,headers:{...safe,Location:LANDING+'?status='+status}});
@@ -13,8 +14,10 @@ class Failure extends Error {
   constructor(kind:string){super(kind);this.kind=kind;}
 }
 
-export function handler(config:{url:string;service:string;anon:string;clientSecret:string;key:string;configId:string;version:string},fetcher=fetch){
- const {url,service,anon,clientSecret,key,configId,version}=config;
+export function handler(config:{url:string;service:string;anon:string;clientSecret:string;key:string;configId:string;version:string;reelsMode?:string;reelsPublishEnabled?:boolean},fetcher=fetch){
+ const {url,service,anon,clientSecret,key,configId,version,reelsMode='stage',reelsPublishEnabled}=config;
+ const reelStageEnabled=['stage','publish'].includes(reelsMode);
+ const reelPublishEnabled=reelStageEnabled&&reelsPublishEnabled===true;
  const enabled=/^\d{10,25}$/.test(configId)&&/^[A-Za-z0-9_-]{43}$/.test(key)&&clientSecret.length>=16&&/^v\d{1,2}\.\d$/.test(version);
  const graph='https://graph.facebook.com/'+version+'/';
  const binding=(uid:string)=>[uid,APP_ID,PAGE,IG].join('\0');
@@ -57,7 +60,7 @@ export function handler(config:{url:string;service:string;anon:string;clientSecr
    if((page?.instagram_business_account?.id??page?.connected_instagram_account?.id)!==IG)throw new Failure('wrong_account');
    const ig=await meta(IG,{fields:'id,username'},pageToken);
    if(!exactRelationship(page,ig))throw new Failure('wrong_account');
-   return proof.data.expires_at;
+   return {expiresAt:proof.data.expires_at,pageToken};
  }
  return async (req:Request)=>{
    const uri=new URL(req.url);
@@ -98,16 +101,21 @@ export function handler(config:{url:string;service:string;anon:string;clientSecr
        if(await rpc('friedrich_direct_meta_state_start',{p_owner:uid,p_hash:await hash(state),p_verifier:random()})!==true)return json({status:'owner'},403);
        return json({status:'redirect',url:consentUrl(version,configId,REDIRECT,state)});
      }
-     if(!['status','check'].includes(action??''))return json({status:'invalid'},400);
+     if(action==='reel-capability')return json({status:'capability',stage:reelStageEnabled,publish:reelPublishEnabled});
+     const reels=['reel-stage','reel-status','reel-publish'].includes(action??'');
+     if(reels&&(!reelStageEnabled||(action==='reel-publish'&&!reelPublishEnabled)))return json({status:'disabled'},403);
+     if(!reels&&!['status','check'].includes(action??''))return json({status:'invalid'},400);
      const encrypted=await rpc('friedrich_direct_meta_connection',{p_owner:uid,p_action:'read'});
      if(!encrypted)return json({status:'not_connected'});
      if(action==='status')return json({status:'stored'});
      const access=await unseal(key,encrypted,binding(uid));
-     return json({status:'verified',expiresAt:await verify(access)});
+     const checked=await verify(access);
+     if(reels)return json(await reelAction({req,action,uid,version,pageToken:checked.pageToken,rpc,fetcher}));
+     return json({status:'verified',expiresAt:checked.expiresAt});
    }catch(e){return json({status:e instanceof Failure?e.kind:'temporary'},502);}
  };
 }
 if(import.meta.main){
  const env=(name:string)=>Deno.env.get(name)?.trim()??'';
- Deno.serve(handler({url:env('SUPABASE_URL'),service:env('SUPABASE_SERVICE_ROLE_KEY'),anon:env('SUPABASE_ANON_KEY'),clientSecret:env('FRIEDRICH_DIRECT_META_APP_SECRET'),key:env('FRIEDRICH_DIRECT_META_TOKEN_KEY'),configId:env('FRIEDRICH_DIRECT_META_CONFIG_ID'),version:env('FRIEDRICH_DIRECT_META_GRAPH_VERSION')}));
+ Deno.serve(handler({url:env('SUPABASE_URL'),service:env('SUPABASE_SERVICE_ROLE_KEY'),anon:env('SUPABASE_ANON_KEY'),clientSecret:env('FRIEDRICH_DIRECT_META_APP_SECRET'),key:env('FRIEDRICH_DIRECT_META_TOKEN_KEY'),configId:env('FRIEDRICH_DIRECT_META_CONFIG_ID'),version:env('FRIEDRICH_DIRECT_META_GRAPH_VERSION'),reelsMode:env('FRIEDRICH_DIRECT_META_REELS_MODE')||'stage',reelsPublishEnabled:env('FRIEDRICH_REEL_PUBLISH_ENABLED')==='true'}));
 }
