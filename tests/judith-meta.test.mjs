@@ -44,3 +44,28 @@ test('non-owner cannot start or remove authorization',async()=>{
   headers:{origin:'https://markusruess.github.io',authorization:'Bearer '+ 'a'.repeat(35)}}));
  assert.equal(res.status,403);assert.equal(calls,2);
 });
+
+test('callback verifies fixed page with a Page token if Meta omits the linked account in account listing',async()=>{
+ const state=random();let saved=false;
+ const run=handler({url:'https://db.example',clientSecret:'fixture-app-secret-1234',configId:'123456789012345',key:random(),version:'v24.0'},async(endpoint,options)=>{
+  const u=new URL(endpoint);const path=u.pathname;
+  if(path.endsWith('/judith_meta_state_take'))return Response.json([{owner_id:'fixture-owner'}]);
+  if(path.endsWith('/judith_meta_connection')){
+   const p=JSON.parse(options.body);assert.notEqual(p.p_sealed,'long');saved=true;return Response.json('saved');
+  }
+  if(path.endsWith('/oauth/access_token'))return Response.json({access_token:u.searchParams.has('fb_exchange_token')?'long':'short'});
+  if(path.endsWith('/debug_token'))return Response.json({data:{is_valid:true,app_id:APP_ID,type:'USER',scopes:SCOPES,expires_at:Math.floor(Date.now()/1000)+3600,data_access_expires_at:0}});
+  if(path.endsWith('/me/accounts'))return Response.json({data:[{id:PAGE}]});
+  if(path.endsWith('/'+PAGE))return Response.json(options.headers.Authorization==='Bearer pinned'?
+   {id:PAGE,connected_instagram_account:{id:IG}}:{id:PAGE,access_token:'pinned'});
+  if(path.endsWith('/'+IG)){assert.equal(options.headers.Authorization,'Bearer pinned');return Response.json({id:IG,username:'judithunddietorten'});}
+  throw new Error('unexpected path');
+ });
+ const res=await run(new Request('https://edge.example/?code=fixture&state='+state));
+ assert.match(res.headers.get('location'),/status=connected$/);assert(saved);
+});
+
+test('provider-valid token may omit a fixed expiry as zero, but not be expired or invalid',()=>{
+ const p={is_valid:true,app_id:APP_ID,type:'USER',scopes:SCOPES,expires_at:0,data_access_expires_at:1900};
+ assert(authorized(p,1000));assert(!authorized({...p,is_valid:false},1000));assert(!authorized({...p,expires_at:999},1000));assert(!authorized({...p,data_access_expires_at:999},1000));
+});
