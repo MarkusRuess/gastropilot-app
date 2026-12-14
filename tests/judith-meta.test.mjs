@@ -64,3 +64,8 @@ test('callback verifies fixed page with a Page token if Meta omits the linked ac
  const res=await run(new Request('https://edge.example/?code=fixture&state='+state));
  assert.match(res.headers.get('location'),/status=connected$/);assert(saved);
 });
+
+test('provider-valid token may omit a fixed expiry as zero, but not be expired or invalid',()=>{
+ const p={is_valid:true,app_id:APP_ID,type:'USER',scopes:SCOPES,expires_at:0,data_access_expires_at:1900};
+ assert(authorized(p,1000));assert(!authorized({...p,is_valid:false},1000));assert(!authorized({...p,expires_at:999},1000));assert(!authorized({...p,data_access_expires_at:999},1000));
+});
