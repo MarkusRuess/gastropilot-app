@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="robots" content="noindex,nofollow">
 <meta name="referrer" content="no-referrer">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' https://esm.sh; connect-src https://sjnwfwcpgwsavygewwzb.supabase.co; style-src 'self'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' https://esm.sh; connect-src https://sjnwfwcpgwsavygewwzb.supabase.co; style-src 'self'; img-src blob:; base-uri 'none'; form-action 'none'">
 <title>Meta · Judith und die Torten</title>
 <link rel="stylesheet" href="./style.css">
 <script type="module" src="./setup.mjs"></script>
@@ -21,4 +21,17 @@
 <button type="button" id="check" disabled>Verbindung testen</button>
 <button type="button" id="remove" disabled>Gespeicherten Zugang entfernen</button>
 </div>
-<p class="hint">Wähle bei Meta nur Judiths Facebook-Seite und Instagram-Konto. Keine Freigabe für weitere oder zukünftige Konten.</p></main></body></html>
+<p class="hint">Wähle bei Meta nur Judiths Facebook-Seite und Instagram-Konto. Keine Freigabe für weitere oder zukünftige Konten.</p><section class="preview"><h2>Foto-Beitrag vorbereiten</h2>
+<p>Eine Vorschau für Judiths Facebook und Instagram. Hier wird nichts veröffentlicht.</p>
+<form id="photo-preview">
+<label>Judith-Foto (direkter JPEG-Link)<input id="photo-url" type="url" required maxlength="350" placeholder="https://judithwalli.at/wp-content/uploads/…"></label>
+<label>Platzierung<select id="photo-mode">
+<option value="ig-post">Instagram-Beitrag</option><option value="ig-story">Instagram-Story</option>
+<option value="fb-post">Facebook-Beitrag</option><option value="fb-story">Facebook-Story</option></select></label>
+<label>Begleittext <textarea id="photo-caption" maxlength="2200" rows="3"></textarea></label>
+<button id="preview-button" disabled>Vorschau zeigen</button>
+</form>
+<p id="preview-status" role="status"></p><figure id="preview-result" hidden>
+<img id="preview-image" alt="Freigabevorschau für Judith"><figcaption id="preview-placement"></figcaption><p id="preview-caption"></p>
+</figure>
+</section></main></body></html>

@@ -1,4 +1,5 @@
 import {APP_ID,PAGE,IG,authorized,exactAccounts,consentUrl,random,hash,goodState,seal,unseal} from './core.mjs';
+import {fetchPhoto} from './preview-photo.mjs';
 const APP='https://markusruess.github.io';
 const LANDING=APP+'/gastropilot-app/meta-judith/';
 const REDIRECT='https://sjnwfwcpgwsavygewwzb.supabase.co/functions/v1/judith-meta';
@@ -96,6 +97,13 @@ export function handler(config:{url:string;service:string;anon:string;clientSecr
      const uid=await owner(req);
      if(!uid)return json({status:'owner'},403);
      const action=new URL(req.url).searchParams.get('action');
+     if(action==='preview-photo'){
+       const image=uri.searchParams.get('image');
+       try{
+         const preview=await fetchPhoto(image,fetcher);
+         return new Response(preview.bytes,{headers:{...cors,...safe,'Content-Type':'image/jpeg','X-Photo-Sha256':preview.sha256,'Access-Control-Expose-Headers':'X-Photo-Sha256'}});
+       }catch{return json({status:'image'},422);}
+     }
      if(action==='remove'){
        await rpc('judith_meta_connection',{p_owner:uid,p_action:'remove'});return json({status:'removed'});
      }
