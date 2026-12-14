@@ -3,6 +3,7 @@ const input=document.querySelector('#reel-file'),status=document.querySelector('
 let current=null,serial=0;
 function release(){
  if(current){URL.revokeObjectURL(current);current=null;}
+ input.dispatchEvent(new CustomEvent('reel:preflight',{detail:false}));
  video.onloadedmetadata=null;video.onerror=null;video.hidden=true;video.removeAttribute('src');video.load();
 }
 async function preview(){
@@ -23,6 +24,7 @@ async function preview(){
    status.textContent=issues.length?'Vor der Übergabe prüfen: '+issues.join(' '):
      'Vorschau bereit. Auflösung, Format und Länge passen. Bildrate, Ton und Meta-Freigabe wurden noch nicht geprüft.';
    video.hidden=false;
+   input.dispatchEvent(new CustomEvent('reel:preflight',{detail:issues.length===0}));
   };
   video.onerror=()=>{if(n===serial&&current===url){release();status.textContent='Dieses Gerät konnte das Video nicht öffnen.';}};
   video.src=url;
