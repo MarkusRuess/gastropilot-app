@@ -132,8 +132,7 @@ export function mountTeamDayOverview(host,{showSales=true}={}) {
   top.append(title,clock);
   metricRow.append(metric,metricHint);foot.append(counts);if(!showSales)foot.append(stamp);
   section.append(top,quote,metricRow,progress);
-  if(showSales)section.append(comparison);
-  if(showSales){section.classList.add('friedrich-day-overview-sales');section.append(adviceBox);}
+  if(showSales){section.classList.add('friedrich-day-overview-sales');section.append(adviceBox,comparison);}
   section.append(foot);
   if(showSales)section.append(sales);
   host.prepend(section);section.hidden=true;
