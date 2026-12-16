@@ -92,8 +92,11 @@ export function mountTeamDayOverview(host,{showSales=true}={}) {
   const salesFoot=make('div');salesFoot.className='friedrich-sales-foot';salesFoot.append(salesStamp,targetRow);
   sales.append(salesFoot);
   const comparison=make('div');comparison.hidden=true;comparison.className='friedrich-sales-yoy';
+  const compareText=make('div');compareText.className='friedrich-sales-yoy-text';
   const compareValue=make('strong'),compareDate=make('small');
-  comparison.append(make('span','Dezember vs. Vorjahr'),compareValue,compareDate);
+  compareValue.className='friedrich-sales-yoy-value';
+  compareText.append(make('span','Dezember vs. Vorjahr'),compareDate);
+  comparison.append(compareText,compareValue);
   const articlesBox=make('section');articlesBox.className='friedrich-cockpit-top';
   const articleList=make('ol');articleList.setAttribute('aria-label','Top 30 Artikel');
   articlesBox.append(articleList);
@@ -118,6 +121,7 @@ export function mountTeamDayOverview(host,{showSales=true}={}) {
     const yoy=teamDecemberComparison(input?.december_yoy);
     comparison.hidden=!yoy;
     compareValue.textContent=yoy?.percent??'';
+    comparison.dataset.trend=!yoy?'neutral':input.december_yoy.change_percent<0?'lower':input.december_yoy.change_percent>0?'higher':'neutral';
     compareDate.textContent=yoy?.cutoff??'';
     const next=summary?.articles??[];
     if(next.length!==renderedArticles.length||next.some((value,i)=>value!==renderedArticles[i])){
@@ -128,9 +132,10 @@ export function mountTeamDayOverview(host,{showSales=true}={}) {
   top.append(title,clock);
   metricRow.append(metric,metricHint);foot.append(counts);if(!showSales)foot.append(stamp);
   section.append(top,quote,metricRow,progress);
+  if(showSales)section.append(comparison);
   if(showSales){section.classList.add('friedrich-day-overview-sales');section.append(adviceBox);}
   section.append(foot);
-  if(showSales)section.append(comparison,sales);
+  if(showSales)section.append(sales);
   host.prepend(section);section.hidden=true;
   return {clear(){section.hidden=true;adviceBox.hidden=true;renderSales(null);},update(rows,goal,now=new Date(),summary=null){
     const data=dayOverview(rows,goal,now);

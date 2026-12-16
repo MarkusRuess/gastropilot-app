@@ -67,7 +67,11 @@
 .friedrich-menu-tools .friedrich-refresh-secondary{min-height:32px;margin:0;padding:4px 8px;border:1px solid #d5e5dc;background:transparent;color:#185446}
 @media(max-width:610px){.friedrich-cockpit-menu{grid-template-columns:repeat(2,minmax(0,1fr));gap:7px}}
 
-.friedrich-sales-yoy{display:flex;align-items:baseline;gap:4px 10px;flex-wrap:wrap;margin:5px 0;padding:5px 8px;border:1px solid #cfe7df;border-radius:8px;background:#fff}
+.friedrich-sales-yoy{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:6px 12px;margin:6px 0;padding:7px 10px;border:1px solid #cfe7df;border-radius:10px;background:#fff}
 .friedrich-sales-yoy[hidden]{display:none}
-.friedrich-sales-yoy strong{font-variant-numeric:tabular-nums}
-.friedrich-sales-yoy small{color:#405c58}
+.friedrich-sales-yoy-text{display:grid;gap:2px;min-width:0}
+.friedrich-sales-yoy-text span{font-weight:750;color:#183a37}
+.friedrich-sales-yoy-text small{color:#405c58;line-height:1.28}
+.friedrich-sales-yoy-value{font-size:clamp(1rem,3.8vw,1.3rem);line-height:1.12;font-variant-numeric:tabular-nums;white-space:nowrap;border-radius:7px;padding:4px 7px;background:#eef3f1;color:#27413e}
+.friedrich-sales-yoy[data-trend="lower"] .friedrich-sales-yoy-value{background:#f8eaea;color:#842e35}
+.friedrich-sales-yoy[data-trend="higher"] .friedrich-sales-yoy-value{background:#e5f4ec;color:#126447}
