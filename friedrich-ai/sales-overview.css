@@ -66,3 +66,8 @@
 .friedrich-menu-tools p{margin:0}
 .friedrich-menu-tools .friedrich-refresh-secondary{min-height:32px;margin:0;padding:4px 8px;border:1px solid #d5e5dc;background:transparent;color:#185446}
 @media(max-width:610px){.friedrich-cockpit-menu{grid-template-columns:repeat(2,minmax(0,1fr));gap:7px}}
+
+.friedrich-sales-yoy{display:flex;align-items:baseline;gap:4px 10px;flex-wrap:wrap;margin:5px 0;padding:5px 8px;border:1px solid #cfe7df;border-radius:8px;background:#fff}
+.friedrich-sales-yoy[hidden]{display:none}
+.friedrich-sales-yoy strong{font-variant-numeric:tabular-nums}
+.friedrich-sales-yoy small{color:#405c58}

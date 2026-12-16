@@ -42,6 +42,16 @@ const bonDay = new Intl.DateTimeFormat('de-AT', {dateStyle:'short',timeZone:'Eur
 const bonCount = new Intl.NumberFormat('de-AT',{maximumFractionDigits:1});
 const bonEuro = new Intl.NumberFormat('de-AT',{style:'currency',currency:'EUR'});
 
+const yoyPct = new Intl.NumberFormat('de-AT',{minimumFractionDigits:1,maximumFractionDigits:1,signDisplay:'exceptZero'});
+const yoyDate = new Intl.DateTimeFormat('de-AT',{day:'numeric',month:'long',timeZone:'Europe/Vienna'});
+export function teamDecemberComparison(v) {
+  if(!v || !Number.isFinite(v.change_percent) || v.change_percent < -100
+    || typeof v.through!=='string' || !/^2026-12-(0[1-9]|[12][0-9]|3[01])$/.test(v.through)) return null;
+  const day = new Date(v.through+'T12:00:00Z');
+  return {percent:yoyPct.format(v.change_percent)+' %',
+    cutoff:'1. bis '+yoyDate.format(day)+' · gleicher Zeitraum 2025'};
+}
+
 export function teamSalesOverview(data) {
   if(!data || typeof data!=='object' || Array.isArray(data))return null;
   const stamp=typeof data.sales_through==='string' && /^\d{4}-\d{2}-\d{2}$/.test(data.sales_through)
@@ -81,6 +91,9 @@ export function mountTeamDayOverview(host,{showSales=true}={}) {
   const targetPercent=make('small');targetRow.append(meter,targetPercent);targetRow.hidden=true;
   const salesFoot=make('div');salesFoot.className='friedrich-sales-foot';salesFoot.append(salesStamp,targetRow);
   sales.append(salesFoot);
+  const comparison=make('div');comparison.hidden=true;comparison.className='friedrich-sales-yoy';
+  const compareValue=make('strong'),compareDate=make('small');
+  comparison.append(make('span','Dezember vs. Vorjahr'),compareValue,compareDate);
   const articlesBox=make('section');articlesBox.className='friedrich-cockpit-top';
   const articleList=make('ol');articleList.setAttribute('aria-label','Top 30 Artikel');
   articlesBox.append(articleList);
@@ -102,6 +115,10 @@ export function mountTeamDayOverview(host,{showSales=true}={}) {
       targetPercent.textContent=ratio+' %';
     }
     salesStamp.textContent=summary?.through?'BONit · letzter Abschlusstag: '+bonDay.format(summary.through):'Noch kein abgeschlossener BONit-Tag verfügbar.';
+    const yoy=teamDecemberComparison(input?.december_yoy);
+    comparison.hidden=!yoy;
+    compareValue.textContent=yoy?.percent??'';
+    compareDate.textContent=yoy?.cutoff??'';
     const next=summary?.articles??[];
     if(next.length!==renderedArticles.length||next.some((value,i)=>value!==renderedArticles[i])){
       articleList.replaceChildren(...next.map((name,i)=>{const li=make('li');const rank=make('span',String(i+1).padStart(2,'0'));rank.className='friedrich-article-rank';rank.setAttribute('aria-hidden','true');li.append(rank,make('span',name));return li;}));renderedArticles=next;
@@ -113,7 +130,7 @@ export function mountTeamDayOverview(host,{showSales=true}={}) {
   section.append(top,quote,metricRow,progress);
   if(showSales){section.classList.add('friedrich-day-overview-sales');section.append(adviceBox);}
   section.append(foot);
-  if(showSales)section.append(sales);
+  if(showSales)section.append(comparison,sales);
   host.prepend(section);section.hidden=true;
   return {clear(){section.hidden=true;adviceBox.hidden=true;renderSales(null);},update(rows,goal,now=new Date(),summary=null){
     const data=dayOverview(rows,goal,now);
