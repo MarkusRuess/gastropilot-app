@@ -1,15 +1,16 @@
-export function xCallbackPreview(req: Request): Response {
-  const security = {
-    'cache-control': 'no-store', 'referrer-policy': 'no-referrer',
-    'x-content-type-options': 'nosniff', 'x-frame-options':'DENY',
-    'content-security-policy': "default-src 'none'; frame-ancestors 'none'"
-  };
-  if (req.method !== 'GET' && req.method !== 'HEAD') {
-    return Response.json({status:'inactive'}, {status:405,headers:{...security,allow:'GET, HEAD'}});
-  }
-  // Reserved OAuth callback. Never echo parameters or contact X while inactive.
-  return new Response(req.method === 'HEAD' ? null :
-    'GastroPilot · Judith X: Ruecksprungadresse erreichbar. Anbindung noch nicht aktiviert.',
-    {status:200,headers:{...security,'content-type':'text/plain; charset=utf-8'}});
-}
-Deno.serve(xCallbackPreview);
+import {hkdfSync} from "node:crypto";
+import {Buffer} from "node:buffer";
+import {createJudithXRuntime} from "../../../integrations/x/supabase-adapter.mjs";
+
+const service=Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")??"";
+const anon=Deno.env.get("SUPABASE_ANON_KEY")??"";
+const clientId=Deno.env.get("JUDITH_X_CLIENT_ID")??"";
+const clientSecret=Deno.env.get("JUDITH_X_CLIENT_SECRET")??"";
+// Derive a dedicated key from two server-only secrets, unless a designated
+// encryption key is configured. Rotating either parent secret in this mode
+// invalidates connection ciphertext and requires a fresh X authorization.
+const explicit=Deno.env.get("JUDITH_X_TOKEN_ENCRYPTION_KEY");
+const encryptionKey=explicit ?? (service && clientSecret ?
+  Buffer.from(hkdfSync("sha256",service,clientSecret,"gastropilot/judith-x/credential-storage/v1",32)).toString("base64url"):"");
+Deno.serve(createJudithXRuntime({service,anon,clientId,clientSecret,encryptionKey,
+  enabled:Deno.env.get("JUDITH_X_DISABLE_OAUTH")!=="true"}));
