@@ -1,0 +1,20 @@
+name: Social Zentrale checks
+on:
+  pull_request:
+    paths:
+      - 'social-zentrale/**'
+      - 'supabase/functions/social-zentrale/**'
+      - 'supabase/functions/social-markus-instagram/**'
+      - 'migrations/*friedrich_meta_publish.sql'
+      - '.github/workflows/social-zentrale.yml'
+permissions:
+  contents: read
+jobs:
+  tests:
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+      - run: node --test social-zentrale/*.test.mjs
+      - run: cmp social-zentrale/app.js social-zentrale/app.mjs
+      - run: cmp social-zentrale/rss-ingest.mjs supabase/functions/social-zentrale/rss-ingest.mjs
