@@ -1,0 +1,21 @@
+<!doctype html>
+<html lang="de-AT">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex,nofollow">
+<meta name="referrer" content="no-referrer">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src blob:; connect-src 'none'; base-uri 'none'; form-action 'none'">
+<title>Bestellschein fotografieren · Friedrich AI · Entwurf</title>
+<link rel="stylesheet" href="./team.css">
+<main>
+<header><p>Das Friedrich · Entwurf</p><h1>Bestellschein fotografieren</h1></header>
+<p>Fotografiere den ganzen Zettel, inklusive des unteren Randes. Achte darauf, dass Licht und Schrift gut zu sehen sind.</p>
+<label for="paperCamera">Foto aufnehmen oder auswählen</label>
+<input id="paperCamera" type="file" accept="image/*" capture="environment">
+<p id="paperPhotoStatus" role="status" aria-live="polite">Noch kein Foto ausgewählt.</p>
+<img id="paperPhotoPreview" hidden width="320" alt="Vorschau des ausgewählten Bestellscheins">
+<button id="paperPhotoClear" type="button" hidden>Foto entfernen</button>
+<p>Diese Vorschau bleibt auf diesem Gerät. Sie liest noch keine Handschrift und legt keine Bestellung an.</p>
+</main>
+<script type="module" src="./paper-photo-preview.mjs"></script>
+</html>
