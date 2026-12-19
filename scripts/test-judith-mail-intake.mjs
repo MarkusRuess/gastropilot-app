@@ -159,3 +159,12 @@ test('Pre-activation and undated mail are stored without sending',async()=>{
     assert.equal(f.sends.length,0);
   }
 });
+
+test('Spam and mailing lists are separated without hiding ambiguous orders',()=>{
+  const classifyOne=(subject,body_text,sender_email='kunde@example.invalid')=>classify({subject,body_text,sender_email});
+  assert.equal(classifyOne('Sicherheitswarnung','Bitte anmelden'),'spam');
+  assert.equal(classifyOne('Aktuelle Informationen','Newsletter abbestellen'),'news');
+  assert.equal(classifyOne('Bestellung','20 Dosen Kakaostangerl\nNewsletter abbestellen'),'unclear');
+  assert.equal(classifyOne('Bestellung','20 Dosen Kakaostangerl'),'cake');
+  assert.equal(classifyOne('Rechnung','Rechnung im Anhang'),'invoices');
+});
