@@ -1,8 +1,12 @@
 begin;
 
+create schema if not exists gastropilot_scorecard_private;
+revoke all on schema gastropilot_scorecard_private from public, anon, authenticated;
+grant usage on schema gastropilot_scorecard_private to authenticated;
+
 -- Read-only weekly cohort from Judith AI. Keep archived records in historical
 -- counts; archive is reversible and does not erase the order's outcome.
-create or replace function public.judith_week_scorecard(p_start date)
+create or replace function gastropilot_scorecard_private.judith_week_scorecard(p_start date)
 returns table (inquiries bigint, confirmed bigint)
 language plpgsql stable security definer set search_path = ''
 as $function$
@@ -34,6 +38,17 @@ begin
     where i.created_at >= v_start and i.created_at < v_end;
 end;
 $function$;
+revoke all on function gastropilot_scorecard_private.judith_week_scorecard(date) from public, anon, authenticated;
+grant execute on function gastropilot_scorecard_private.judith_week_scorecard(date) to authenticated;
+
+-- Only the invoker wrapper is exposed to PostgREST. Its private implementation
+-- performs the owner checks before it reads the Judith AI table.
+create or replace function public.judith_week_scorecard(p_start date)
+returns table (inquiries bigint, confirmed bigint)
+language sql stable security invoker set search_path = ''
+as $wrapper$
+  select * from gastropilot_scorecard_private.judith_week_scorecard(p_start);
+$wrapper$;
 revoke all on function public.judith_week_scorecard(date) from public, anon, authenticated;
 grant execute on function public.judith_week_scorecard(date) to authenticated;
 
