@@ -1,7 +1,9 @@
 import {createClient} from 'https://esm.sh/@supabase/supabase-js@2';
 import {loadBankFixedCosts} from './bank-costs-integration.js';
+import {fetchWeeklyChef,mountWeeklyChef} from './weekly-chef.mjs';
 const db=createClient('https://sjnwfwcpgwsavygewwzb.supabase.co','sb_publishable__tucXG-IQGUhibMqMSUzCw_5RnH_sbQ');
 const $=id=>document.getElementById(id);
+const weeklyChef=mountWeeklyChef({root:document,load:(kind,{week})=>fetchWeeklyChef(db,kind,week)});
 let businessId=null,role=null;
 const euro=n=>n==null||!Number.isFinite(Number(n))?'–':new Intl.NumberFormat('de-AT',{style:'currency',currency:'EUR'}).format(Number(n));
 const today=()=>new Intl.DateTimeFormat('en-CA',{timeZone:'Europe/Vienna',year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date());
@@ -174,6 +176,7 @@ async function enter(){
  if(!member)throw Error('Kein Zugriff auf den gewählten Betrieb.');
  if(member.role!=='owner')throw Error('Die Verwaltung ist derzeit nur für Betriebsinhaber freigeschaltet.');
  businessId=member.business_id;role=member.role;window.GastroPilotBusiness.render(m.data,member.business_id);
+ weeklyChef.select(member);
  $('business').textContent=(member.businesses?.name||'Das Friedrich')+' · Inhaber';
  $('login').classList.add('hidden');$('app').classList.remove('hidden');
  $('personMonth').value='2026-08';$('personForm').elements.accounting_month.value='2026-08';
@@ -186,7 +189,7 @@ $('loginForm').onsubmit=async ev=>{
  if(r.error){$('loginStatus').textContent=r.error.message;return}
  try{await enter()}catch(e){$('loginStatus').textContent=e.message}
 };
-$('logout').onclick=async()=>{await db.auth.signOut();businessId=null;role=null;$('app').classList.add('hidden');$('login').classList.remove('hidden')};
+$('logout').onclick=async()=>{await db.auth.signOut();weeklyChef.select(null);businessId=null;role=null;$('app').classList.add('hidden');$('login').classList.remove('hidden')};
 (async()=>{try{const r=await db.auth.getSession();if(r.error)throw r.error;if(r.data.session){await enter()}else{$('login').classList.remove('hidden')}}catch(e){$('login').classList.remove('hidden');$('loginStatus').textContent='Anmeldung erforderlich: '+e.message}})();
 
 /* Direkter Betriebswechsel ohne Login-Zwischenseite. */
@@ -203,6 +206,7 @@ window.addEventListener('gastropilot:business-change',async e=>{
   businessId=x.business_id;
   role=x.role;$('business').textContent=x.businesses.name+' · Inhaber';
   window.GastroPilotBusiness.render(m.data,businessId);
+  weeklyChef.select(x);
   await refresh();
  }catch(err){status('Betriebswechsel: '+err.message);}
 });
