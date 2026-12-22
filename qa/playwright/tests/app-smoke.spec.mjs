@@ -220,3 +220,40 @@ test('@smoke Friedrich headline cost shows recipe cost or a clear missing-data e
   await expect(tile).toContainText('24,0');
   await expect(tile).toContainText('Verkäufe × Rezeptkosten');
 });
+
+test('@smoke Social Studio checks German content locally on each business entry', async ({page})=>{
+  const httpRequests=[];
+  page.on('request', r=>httpRequests.push(r.url()));
+  await page.goto(origin+'/social-studio/index.html?konto=judith');
+  await expect(page.getByText('Judith und die Torten · @judithunddietorten')).toBeVisible();
+  await page.getByLabel('Thema',{exact:true}).fill('Punschkrapferl in Baden');
+  await page.getByRole('button',{name:'Drei Einstiege vorschlagen'}).click();
+  await expect(page.locator('#hooks button')).toHaveCount(3);
+  await page.locator('#hooks button').first().click();
+  await expect(page.locator('#hook-result')).toContainText('Text-Check');
+  await page.getByLabel('Text für dein Reel').fill('Punschkrapferl in Baden – welche Sorte magst du?');
+  await page.getByRole('button',{name:'Text prüfen'}).click();
+  await expect(page.locator('#caption-result')).toContainText('Vorschau der ersten 125 Zeichen');
+  await page.locator('#competitors').fill('A;10000;2000;1000;3000');
+  await page.getByRole('button',{name:'Vergleichen'}).click();
+  await expect(page.locator('#compare-result')).toContainText('5× typisch');
+  await page.locator('#profile-0').check();
+  await expect(page.locator('#profile-result')).toHaveText('10 von 100 Punkten geprüft');
+  await expect(page.locator('#week-Mo')).toHaveValue(/Torte/);
+  await page.getByRole('button',{name:'Antwort vorbereiten'}).click();
+  await expect(page.locator('#reply-output')).toHaveValue(/prüfen/);
+  page.once('dialog',d=>d.accept());
+  await page.getByLabel('Konto',{exact:true}).selectOption('friedrich');
+  await expect(page.locator('#account')).toContainText('@_dasfriedrich');
+  await expect(page.locator('#topic')).toHaveValue('');
+  await expect(page.locator('#profile-result')).toHaveText('0 von 100 Punkten geprüft');
+  await expect(page.locator('#week-Mo')).toHaveValue(/Brötchen/);
+  page.once('dialog',d=>d.accept());
+  await page.getByLabel('Konto',{exact:true}).selectOption('markus');
+  await expect(page.locator('#account')).toContainText('@mrschwanberg');
+  expect(httpRequests.every(r=>r.startsWith(origin))).toBe(true);
+  for (const [path,k] of [['/facebook-markus/index.html','markus'],['/meta-judith/index.html','judith'],['/meta-friedrich/index.html','friedrich']]) {
+    const html=await readFile(root+path.slice(1),'utf8');
+    expect(html).toContain('../social-studio/?konto='+k);
+  }
+});

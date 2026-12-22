@@ -1,0 +1,29 @@
+<!doctype html>
+<html lang="de-AT">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex,nofollow"><meta name="referrer" content="no-referrer">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; base-uri 'none'; form-action 'none'">
+<title>GastroPilot · Social Studio</title>
+<link rel="stylesheet" href="./style.css"><script type="module" src="./studio.mjs"></script>
+</head>
+<body><main>
+<a id="back" href="../">← Zum GastroPilot</a>
+<p class="label">GastroPilot · Social Studio</p>
+<h1>Reels, Reichweite & Beiträge</h1>
+<p>Inhalte verbessern, bevor sie online gehen. Keine zusätzliche Schnittstelle, kein Abo. Eingaben bleiben in dieser Sitzung auf deinem Gerät. Nichts wird automatisch veröffentlicht.</p>
+<label for="brand">Konto</label><select id="brand"><option value="markus">Markus Ruess</option><option value="judith">Judith und die Torten</option><option value="friedrich">Das Friedrich</option></select>
+<p id="account" class="label" aria-live="polite"></p>
+<section><h2>1. Reel-Einstieg</h2><p>Beschreibe dein Thema oder die sichtbare Szene. Vorschläge sind Textideen, keine Erfolgsvorhersage.</p>
+<label for="topic">Thema</label><input id="topic" maxlength="160" placeholder="z. B. Punschkrapferl-Anschnitt in Baden">
+<button id="make-hooks" type="button">Drei Einstiege vorschlagen</button><div id="hooks" class="ideas" aria-live="polite"></div>
+<label for="hook">Eigener Einstieg</label><textarea id="hook" rows="2" maxlength="500"></textarea>
+<button id="check-hook" type="button">Einstieg prüfen</button><p id="hook-result" aria-live="polite"></p>
+</section>
+<section><h2>2. Caption-Check</h2><label for="caption">Text für dein Reel</label><textarea id="caption" rows="5"></textarea><button id="check-caption" type="button">Text prüfen</button><div id="caption-result" aria-live="polite"></div></section>
+<section><h2>3. Mitbewerber & Trends</h2><p>Vergleiche aktuelle Reels mit dem typischen Ergebnis desselben Kontos (Median der früheren Reels). Trage nur tatsächlich sichtbare Aufrufzahlen ein, ohne Tausendertrennzeichen. Gleiche Zeitfenster und Formate verwenden. Keine automatische Datenerfassung.</p>
+<label for="competitors">Eine Zeile pro Reel: Konto;Aufrufe;mindestens 3 vergleichbare Aufrufzahlen</label><textarea id="competitors" rows="4" placeholder="Beispiel;12000;2000;2500;3000"></textarea><button id="compare" type="button">Vergleichen</button><div id="compare-result" aria-live="polite"></div></section>
+<section><h2>4. Profil-Check</h2><p>Markiere nur die Punkte, die du tatsächlich geprüft hast. Der Wert misst die Vollständigkeit deiner Checkliste, nicht den Algorithmus.</p><div id="checks"></div><p id="profile-result" role="status"></p></section>
+<section><h2>5. Wochenplan</h2><p>Vorschläge für deine Marke. Vor Freigabe Termine, Verfügbarkeit und Bild-/Musikrechte prüfen.</p><div id="weekly"></div></section>
+<section><h2>6. Antwort-Entwurf</h2><p>Nur zur Vorbereitung. Keine Kunden-Daten speichern, keine automatische Zusage oder Nachricht.</p><label for="reply-kind">Art der Nachricht</label><select id="reply-kind"><option value="frage">Frage</option><option value="lob">Lob</option><option value="anfrage">Anfrage</option><option value="kritik">Kritik</option></select><label for="reply-name">Vorname (optional)</label><input id="reply-name" maxlength="50"><label for="reply-facts">Bestätigte Infos (optional)</label><textarea id="reply-facts" rows="3" maxlength="500"></textarea><button id="reply" type="button">Antwort vorbereiten</button><label for="reply-output">Entwurf zum Kopieren und Überprüfen</label><textarea id="reply-output" rows="4"></textarea></section>
+</main></body></html>
