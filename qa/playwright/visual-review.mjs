@@ -67,7 +67,7 @@ export async function collectViewport(page, mobile) {
       const r=rect(el); return shown(el)&&r.bottom>0&&r.top<height&&r.right>0&&r.left<width;
     }
     const clean = s => (s||'').replace(/\s+/g,' ').trim().slice(0,100);
-    const images=[...document.querySelectorAll('img')].filter(e=>inView(e)&&rect(e).width>=45&&rect(e).height>=45);
+    const images=[...document.querySelectorAll('img')].filter(i=>inView(i)&&((rect(i).width>=45&&rect(i).height>=45)||(i.complete&&i.naturalWidth===0&&Boolean(i.getAttribute('src')||i.currentSrc))));
     const usable=images.filter(i=>i.complete && !i.currentSrc.startsWith('data:image/svg+xml'));
     const imgErrors = usable.filter(i=>i.naturalWidth===0).map(i=>clean(i.alt)||'Bild ohne Beschreibung');
     const text=[...document.querySelectorAll('h1,h2,h3,h4,p,li,label,button,a')].filter(el=>inView(el)&&clean(el.innerText).length>=8&&!el.querySelector('p,h1,h2,h3,h4,li')).slice(0,120);
