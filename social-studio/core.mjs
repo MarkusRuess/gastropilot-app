@@ -1,6 +1,8 @@
 export const BRANDS = Object.freeze({
   markus: {name:'Markus Ruess', handle:'@mrschwanberg', back:'../facebook-markus/', topics:['Baden-Tipp mit echtem Ortsbezug','Baden, als wär’s 1986: neue Szene','Drei lokale Tipps fürs Wochenende','Ein Blick hinter die Kulissen','Kurzer Rückblick mit persönlicher Empfehlung','Lokale Frage an die Community','Beste Beiträge auswerten']},
   judith:{name:'Judith und die Torten',handle:'@judithunddietorten',back:'../meta-judith/',topics:['Anschnitt einer echten Torte','Hochzeitstorte: Detail und Location','Ein Blick in die Backstube','Mehlspeisen: Originalfoto und Frage','Wunschtorte: Termin und Gästezahl','Saisonprodukt nur bei bestätigter Verfügbarkeit','Anfragen und erfolgreiche Formate auswerten']},
+  mira:{name:'Mira Navell',handle:'KI-Marke',back:'../',topics:['Ein nützliches Werkzeug erklären','Ein Problem und seine Lösung','Drei konkrete Produkteigenschaften','Vergleich anhand belegter Fakten','Echter Partnerlink mit Werbehinweis','Publikumsfrage ohne Kommentar-Köder','Bestätigte Klicks und Verkäufe auswerten']},
+  park:{name:'Friedrich Park',handle:'Standort Oberwaltersdorf',back:'../',topics:['Freien Lagerplatz aktuell prüfen','Container mit eigenen Fotos zeigen','Anfahrt und Zugang erklären','Typischer Lagerbedarf','Besichtigung anfragen','Bestätigte Verfügbarkeit prüfen','Anfragen und Vermietungen auswerten']},
   friedrich:{name:'Das Friedrich',handle:'@_dasfriedrich',back:'../meta-friedrich/',topics:['Brötchen-Box: Zusammenstellung zeigen','Aperitivo: Originalfoto','Baden-Tipp am Grünen Markt','Tagesangebot nur bei bestätigter Verfügbarkeit','Abendstimmung und bestätigte Öffnungszeiten','Ein Blick hinter die Bar','Reservierungen und erfolgreiche Formate auswerten']}
 });
 export const PROFILE_CHECKS=['Öffentliches Profil und Profi-/Business-Modus geprüft','Name, Profilbild und Beschreibung sind eindeutig','Ort und Region im Profil genannt','Kontakt und aktueller Website-Link vorhanden','Relevante Angebote und Highlights aktuell','Drei angeheftete Beiträge erklären das Profil','Empfehlungsfähigkeit und Kontostatus geprüft','Reels und Stories mobil lesbar','Alle Öffnungszeiten/Angebote aktuell','Musik- und Bildrechte nachgewiesen'];
@@ -56,4 +58,52 @@ export function replyDraft(kind,name,details){
  if(kind==='lob')return `${hi} Vielen Dank für die lieben Worte! Das freut uns sehr.${fact?' '+fact:''}`;
  if(kind==='anfrage')return `${hi} Danke für deine Anfrage! ${fact||'Bitte verrate uns den gewünschten Termin und was du dir vorstellst. Dann können wir die Verfügbarkeit prüfen.'}`;
  return `${hi} Danke für deine Rückmeldung. ${fact||'Wir würden uns das gerne genauer ansehen. Bitte schick uns die Details privat.'}`;
+}
+
+export const BUSINESS_GOALS=Object.freeze({
+ markus:'Neue Follower, Profilbesuche oder Besucheraktionen',
+ judith:'Tortenanfragen und bestätigte Bestellungen',
+ friedrich:'Reservierungen, Brötchen-Bestellungen und Besuchsanfragen',
+ mira:'Qualifizierte Affiliate-Klicks und bestätigte Verkäufe',
+ park:'Mietanfragen, Besichtigungen und bestätigte Vermietungen'
+});
+const PLATFORM=new Set(['Instagram','Facebook','TikTok','YouTube','Google','X','Threads','Website']);
+const stamp=s=>/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(?::\d{2})?(?:Z|[+-]\d{2}:\d{2})$/u.test(s)&&Number.isFinite(Date.parse(s))?Date.parse(s):null;
+function optionalNumber(s,integer=true){if(s==='')return null;if(!/^\d+(?:[.,]\d+)?$/u.test(s))return NaN;const n=Number(s.replace(',','.'));return Number.isFinite(n)&&n>=0&&(!integer||Number.isSafeInteger(n))?n:NaN}
+function pct(n,d){return n===null||d===null||d<=0?null:100*n/d}
+export function performanceRows(input){
+ const rows=[],errors=[],seen=new Set();
+ String(input??'').split(/\r?\n/u).forEach((raw,i)=>{
+  if(!raw.trim())return;
+  const v=raw.split(';').map(clean);
+  if(v.length!==11){errors.push('Zeile '+(i+1)+': genau 11 Felder (Semikolon) erforderlich.');return}
+  const [id,platform,published,measured,views,clicks,goal,actions,avg,duration,hook]=v;
+  const pub=stamp(published),meas=stamp(measured);
+  const nums=[optionalNumber(views),optionalNumber(clicks),optionalNumber(actions),optionalNumber(avg,false),optionalNumber(duration,false)];
+  if(!id||id.length>160||!PLATFORM.has(platform)||!goal||goal.length>80||hook.length>250||pub===null||meas===null||meas<pub||nums.some(Number.isNaN)||nums[4]===0){
+   errors.push('Zeile '+(i+1)+': ID, Plattform, Ziel, vollständige Zeitstempel sowie gültige Zahlen prüfen.');return
+  }
+  const age=(meas-pub)/3600000, stage=age>=18&&age<=30?'24 Stunden':age>=144&&age<=192?'7 Tage':'Anderer Zeitpunkt';
+  const [viewsN,clicksN,actionsN,avgN,durationN]=nums;
+  const key=[id,platform,published,measured].join('|');
+  if(seen.has(key)){errors.push('Zeile '+(i+1)+': doppelter Messzeitpunkt übersprungen.');return}
+  seen.add(key);
+  rows.push({id,platform,published,measured,age,stage,goal,views:viewsN,clicks:clicksN,actions:actionsN,avg:avgN,duration:durationN,hook,clickRate:pct(clicksN,viewsN),actionRate:pct(actionsN,viewsN),watchRate:pct(avgN,durationN)});
+ });
+ rows.sort((a,b)=>a.platform.localeCompare(b.platform)||a.goal.localeCompare(b.goal)||a.id.localeCompare(b.id)||Date.parse(a.measured)-Date.parse(b.measured));
+ // Group only comparable platform, goal and measurement interval. Keep latest sample per reel and interval.
+ const groups=new Map();
+ for(const r of rows){
+  if(r.stage==='Anderer Zeitpunkt'||r.actionRate===null||r.views<100)continue;
+  const k=[r.platform,r.goal,r.stage].join(' · ');
+  if(!groups.has(k))groups.set(k,new Map());
+  groups.get(k).set([r.id,r.published].join('|'),r);
+ }
+ const comparisons=[];
+ for(const [key,items] of groups){
+  if(items.size<3)continue;
+  const entries=[...items.values()].sort((a,b)=>b.actionRate-a.actionRate||b.actions-a.actions);
+  comparisons.push({key,count:entries.length,top:entries[0],lowest:entries.at(-1)});
+ }
+ return {rows,errors,comparisons};
 }
