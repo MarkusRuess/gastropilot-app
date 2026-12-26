@@ -15,3 +15,5 @@ textarea{resize:vertical}button{background:var(--ink);color:#fff;border:0;margin
 .week textarea{margin:0}output{display:block} @media(max-width:440px){main{padding:.75rem}.week{grid-template-columns:1fr}section{padding:.85rem}}
 
 .table-wrap{overflow:auto;max-width:100%;margin:1rem 0}table{width:100%;border-collapse:collapse;font-size:.94rem}th,td{text-align:left;padding:.6rem;border-bottom:1px solid var(--line);vertical-align:top}th{background:#edf3fa}td:nth-child(n+3){min-width:5rem}summary{cursor:pointer;font-weight:600}code{white-space:pre-wrap;overflow-wrap:anywhere}
+
+.auto-box{background:#f4f8fc;border:1px solid var(--line);border-radius:.7rem;padding:.8rem;margin:1rem 0}.auto-box h3{margin:0}.auto-box [hidden]{display:none}button:disabled{opacity:.55;cursor:wait}
