@@ -257,3 +257,23 @@ test('@smoke Social Studio checks German content locally on each business entry'
     expect(html).toContain('../social-studio/?konto='+k);
   }
 });
+
+
+test('@smoke Social Studio automatically loads owner observations and isolates brands', async ({page})=>{
+  await page.addInitScript(()=>localStorage.setItem('sb-sjnwfwcpgwsavygewwzb-auth-token','test-session-marker'));
+  await page.route('**/social-studio/measurement-db.mjs',route=>route.fulfill({contentType:'application/javascript',body:`
+    export const client={auth:{getSession:async()=>({data:{session:{}}})},from:()=>({select:()=>({eq:(_key,brand)=>({order:()=>({limit:async()=>({data:brand==='judith'?[{brand:'judith',post_id:'TEST-OBS',platform:'TikTok',published_at:'2026-12-25T10:00:00+01:00',measured_at:'2026-12-26T10:00:00+01:00',views:746,goal:'Anfrage',source_label:'Testquelle',duration_seconds:8}]:[{brand:'judith',post_id:'MUST-NOT-LEAK'}],error:null})})})})})};`}));
+  await page.goto(origin+'/social-studio/index.html?konto=judith');
+  await expect(page.locator('#auto-result')).toContainText('TEST-OBS');
+  await expect(page.locator('#auto-result')).toContainText('746');
+  await expect(page.locator('#auto-result')).toContainText('unbekannt');
+  await expect(page.locator('#auto-status')).toContainText('Testquelle');
+  page.once('dialog',d=>d.accept());
+  await page.getByLabel('Konto',{exact:true}).selectOption('mira');
+  await expect(page.locator('#auto-status')).toContainText('keine bestätigten Messungen');
+  await expect(page.locator('#auto-result')).toBeEmpty();
+  await page.evaluate(()=>localStorage.removeItem('sb-sjnwfwcpgwsavygewwzb-auth-token'));
+  await page.getByRole('button',{name:'Messdaten neu laden'}).click();
+  await expect(page.locator('#auto-login')).toBeVisible();
+  await expect(page.locator('#auto-result')).toBeEmpty();
+});

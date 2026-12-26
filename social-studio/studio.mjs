@@ -50,6 +50,11 @@ async function loadObservations(){
  const version=++requestVersion, key=brand.value, status=$('auto-status'), results=$('auto-result'), login=$('auto-login');
  results.replaceChildren();login.hidden=true;status.textContent='Messdaten werden geladen …';$('auto-refresh').disabled=true;
  try{
+  // No network access for public/unsigned-in visitors. Reuse the same standard
+  // storage key as the existing Pilot Supabase client; only check its presence.
+  if(!localStorage.getItem('sb-sjnwfwcpgwsavygewwzb-auth-token')){
+   status.textContent='Geschützte Messdaten: Bitte einmal mit deiner bestehenden Pilot-Anmeldung öffnen.';login.hidden=false;return;
+  }
   const db=await loadClient();if(version!==requestVersion)return;
   const {data:{session}}=await db.auth.getSession();if(version!==requestVersion)return;
   if(!session){status.textContent='Geschützte Messdaten: Bitte einmal mit deiner bestehenden Pilot-Anmeldung öffnen.';login.hidden=false;return;}
