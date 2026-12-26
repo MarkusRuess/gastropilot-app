@@ -1,5 +1,6 @@
 import {BRANDS,PROFILE_CHECKS,brandKey,hooks,hookCheck,captionCheck,profileScore,competitorRows,weekPlan,replyDraft,BUSINESS_GOALS,performanceRows} from './core.mjs';
 const $=id=>document.getElementById(id);
+import {observationLines,latestMeasurement} from './measurement-client.mjs';
 const brand=$('brand');brand.value=brandKey(new URLSearchParams(location.search).get('konto'));
 function list(parent,items){const ul=document.createElement('ul');for(const v of items){const li=document.createElement('li');li.textContent=v;ul.append(li)}parent.append(ul)}
 function p(parent,content){const el=document.createElement('p');el.textContent=content;parent.append(el)}
@@ -12,6 +13,7 @@ function setupBrand(){
  $('checks').replaceChildren(); PROFILE_CHECKS.forEach((v,i)=>{const label=document.createElement('label');label.className='check';const input=document.createElement('input');input.type='checkbox';input.id='profile-'+i;input.addEventListener('change',()=>{$('profile-result').textContent=profileScore(PROFILE_CHECKS.map((_,j)=>$('profile-'+j).checked))+' von 100 Punkten geprüft';});label.append(input,document.createTextNode(v));$('checks').append(label)});
  $('profile-result').textContent='0 von 100 Punkten geprüft';
  $('weekly').replaceChildren();for(const d of weekPlan(brand.value)){const w=document.createElement('div');w.className='week';const label=document.createElement('label');const id='week-'+d.day;label.htmlFor=id;label.textContent=d.day+' · '+d.format;const input=document.createElement('textarea');input.id=id;input.rows=2;input.value=d.topic;w.append(label,input);$('weekly').append(w)}
+ void loadObservations();
 }
 brand.addEventListener('change',()=>{if(confirm('Konto wechseln? Nicht kopierte Eingaben werden verworfen.'))setupBrand();else brand.value=brandKey(Object.keys(BRANDS).find(k=>BRANDS[k].handle===$('account').textContent.split(' · ').at(-1)))});
 $('make-hooks').addEventListener('click',()=>{$('hooks').replaceChildren();const h=hooks($('topic').value);if(!h.length){p($('hooks'),'Bitte zuerst das Thema eingeben.');return}for(const v of h){const btn=document.createElement('button');btn.type='button';btn.textContent=v;btn.addEventListener('click',()=>{$('hook').value=v;checkHook()});$('hooks').append(btn)}});
@@ -28,14 +30,46 @@ function table(parent,header,rows){
  for(const cell of header){const h=document.createElement('th');h.scope='col';h.textContent=cell;tr.append(h)}th.append(tr);t.append(th);
  const b=document.createElement('tbody');for(const row of rows){const tr=document.createElement('tr');for(const cell of row){const td=document.createElement('td');td.textContent=cell;tr.append(td)}b.append(tr)}t.append(b);wrap.append(t);parent.append(wrap)
 }
-$('analyze-performance').addEventListener('click',()=>{
- const r=performanceRows($('performance-data').value),o=$('performance-result');o.replaceChildren();
+function renderPerformance(input,o){
+ const r=performanceRows(input);o.replaceChildren();
  if(r.errors.length)list(o,r.errors);
  if(!r.rows.length){p(o,'Noch keine gültigen bestätigten Messdaten. Keine Daten werden geschätzt.');return}
  p(o,r.rows.length+' gültige Messungen. Aufrufe sind keine eindeutigen Personen. Zielaktionen sind nur die eingetragenen, bestätigten Zahlen.');
- table(o,['Beitrag / Plattform','Zeitfenster','Aufrufe','Klicks','Zielaktion','Anzahl','Aktion je 100 Aufrufe','Ø gesehen (% Laufzeit)'],r.rows.map(x=>[x.id+' · '+x.platform,x.stage+' ('+fmt(x.age)+' h)',fmt(x.views),fmt(x.clicks),x.goal,fmt(x.actions),x.actionRate===null?'unbekannt':fmt(x.actionRate),x.watchRate===null?'unbekannt':fmt(x.watchRate)+' %']));
+ table(o,['Beitrag / Plattform','Zeitfenster','Aufrufe','Klicks','Zielaktion','Anzahl','Aktion je 100 Aufrufe','Ø gesehen (% Laufzeit)'],r.rows.map(x=>[x.id+' · '+x.platform,x.stage+' ('+fmt(x.age)+' h) · '+new Date(x.measured).toLocaleString('de-AT',{timeZone:'Europe/Vienna',dateStyle:'short',timeStyle:'short'}),fmt(x.views),fmt(x.clicks),x.goal,fmt(x.actions),x.actionRate===null?'unbekannt':fmt(x.actionRate),x.watchRate===null?'unbekannt':fmt(x.watchRate)+' %']));
  p(o,'Vergleichbare Ergebnisse: mindestens 3 eigene Beiträge derselben Plattform, desselben Ziels und Zeitfensters; mindestens 100 Aufrufe je Beitrag.');
  if(!r.comparisons.length){p(o,'Noch zu wenig vergleichbare Daten für eine Empfehlung.');return}
  for(const g of r.comparisons){const h=document.createElement('h3');h.textContent=g.key;o.append(h);p(o,'Bestes beobachtetes Ergebnis: '+g.top.id+' · '+fmt(g.top.actionRate)+' Aktionen je 100 Aufrufe.');p(o,'Einstieg: '+(g.top.hook||'nicht erfasst')+'. Bitte als Hypothese prüfen, nicht automatisch als Ursache werten.');p(o,'Niedrigstes beobachtetes Ergebnis: '+g.lowest.id+' · '+fmt(g.lowest.actionRate)+' je 100 Aufrufe.');}
-});
+}
+$('analyze-performance').addEventListener('click',()=>renderPerformance($('performance-data').value,$('performance-result')));
+let requestVersion=0, clientPromise=null;
+function loadClient(){
+ if(!clientPromise)clientPromise=import('./measurement-db.mjs').then(m=>m.client).catch(e=>{clientPromise=null;throw e;});
+ return clientPromise;
+}
+async function loadObservations(){
+ const version=++requestVersion, key=brand.value, status=$('auto-status'), results=$('auto-result'), login=$('auto-login');
+ results.replaceChildren();login.hidden=true;status.textContent='Messdaten werden geladen …';$('auto-refresh').disabled=true;
+ try{
+  // No network access for public/unsigned-in visitors. Reuse the same standard
+  // storage key as the existing Pilot Supabase client; only check its presence.
+  if(!localStorage.getItem('sb-sjnwfwcpgwsavygewwzb-auth-token')){
+   status.textContent='Geschützte Messdaten: Bitte einmal mit deiner bestehenden Pilot-Anmeldung öffnen.';login.hidden=false;return;
+  }
+  const db=await loadClient();if(version!==requestVersion)return;
+  const {data:{session}}=await db.auth.getSession();if(version!==requestVersion)return;
+  if(!session){status.textContent='Geschützte Messdaten: Bitte einmal mit deiner bestehenden Pilot-Anmeldung öffnen.';login.hidden=false;return;}
+  const {data,error}=await db.from('social_studio_observations').select('brand,post_id,platform,published_at,measured_at,views,clicks,goal,actions,avg_seconds,duration_seconds,hook,source_label').eq('brand',key).order('measured_at',{ascending:false}).limit(300);
+  if(version!==requestVersion)return;
+  if(error)throw error;
+  const rows=(data||[]).filter(r=>r.brand===key);
+  if(!rows.length){status.textContent='Für dieses Konto liegen noch keine bestätigten Messungen vor.';return;}
+  const last=latestMeasurement(rows);
+  status.textContent='Stand der jüngsten Messung: '+new Date(last).toLocaleString('de-AT',{timeZone:'Europe/Vienna',dateStyle:'medium',timeStyle:'short'})+' Uhr · Quellen: '+[...new Set(rows.map(r=>r.source_label))].join(', ')+'. Maximal 300 jüngste Messungen.';
+  renderPerformance(observationLines(rows,key),results);
+ }catch{if(version===requestVersion){status.textContent='Messdaten konnten gerade nicht geladen werden. Keine geschätzten Werte. Bitte erneut laden.';results.replaceChildren();}}
+ finally{if(version===requestVersion)$('auto-refresh').disabled=false;}
+}
+$('auto-refresh').addEventListener('click',()=>void loadObservations());
+window.addEventListener('focus',()=>void loadObservations());
+window.addEventListener('storage',e=>{if(e.key?.includes('auth-token')||e.key===null)void loadObservations();});
 setupBrand();
