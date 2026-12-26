@@ -33,6 +33,14 @@ jobs:
       - run: npm ci --no-audit --no-fund
       - run: npx playwright install --with-deps chromium webkit
       - run: npm run test:public
+      - if: always()
+        run: node visual-report.mjs
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: website-visual-review
+          path: qa/playwright/visual-review/
+          retention-days: 3
       - if: failure()
         uses: actions/upload-artifact@v4
         with:

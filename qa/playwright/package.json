@@ -5,8 +5,9 @@
   "scripts": {
     "test": "playwright test",
     "test:smoke": "playwright test --grep @smoke",
-    "test:app": "playwright test app-smoke.spec.mjs friedrich-mail-tile.spec.mjs",
-    "test:public": "playwright test public-smoke.spec.mjs --workers=1"
+    "test:app": "node --test visual-review.test.mjs && playwright test app-smoke.spec.mjs friedrich-mail-tile.spec.mjs visual-review.spec.mjs",
+    "test:public": "playwright test public-smoke.spec.mjs --workers=1",
+    "test:visual": "node --test visual-review.test.mjs && playwright test visual-review.spec.mjs"
   },
   "devDependencies": {
     "@playwright/test": "1.58.2"
