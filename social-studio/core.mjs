@@ -1,6 +1,7 @@
 export const BRANDS = Object.freeze({
   markus: {name:'Markus Ruess', handle:'@mrschwanberg', back:'../facebook-markus/', topics:['Baden-Tipp mit echtem Ortsbezug','Baden, als wär’s 1986: neue Szene','Drei lokale Tipps fürs Wochenende','Ein Blick hinter die Kulissen','Kurzer Rückblick mit persönlicher Empfehlung','Lokale Frage an die Community','Beste Beiträge auswerten']},
   judith:{name:'Judith und die Torten',handle:'@judithunddietorten',back:'../meta-judith/',topics:['Anschnitt einer echten Torte','Hochzeitstorte: Detail und Location','Ein Blick in die Backstube','Mehlspeisen: Originalfoto und Frage','Wunschtorte: Termin und Gästezahl','Saisonprodukt nur bei bestätigter Verfügbarkeit','Anfragen und erfolgreiche Formate auswerten']},
+  dynastie:{name:'Baden – Die Dynastie',handle:'@badendynastie',back:'../',topics:['Baden bei Wien: Konflikt in der ersten Sekunde','Familiengeheimnis und neue Wendung','Glaubwürdiger Dialog der Hauptfiguren','Villa oder Stadttheater als Schauplatz','Cliffhanger mit klarer Konsequenz','Trailer und Folgen getrennt veröffentlichen','Wiedergabedauer und neue Follower prüfen']},
   mira:{name:'Mira Navell',handle:'KI-Marke',back:'../',topics:['Ein nützliches Werkzeug erklären','Ein Problem und seine Lösung','Drei konkrete Produkteigenschaften','Vergleich anhand belegter Fakten','Echter Partnerlink mit Werbehinweis','Publikumsfrage ohne Kommentar-Köder','Bestätigte Klicks und Verkäufe auswerten']},
   park:{name:'Friedrich Park',handle:'Standort Oberwaltersdorf',back:'../',topics:['Freien Lagerplatz aktuell prüfen','Container mit eigenen Fotos zeigen','Anfahrt und Zugang erklären','Typischer Lagerbedarf','Besichtigung anfragen','Bestätigte Verfügbarkeit prüfen','Anfragen und Vermietungen auswerten']},
   friedrich:{name:'Das Friedrich',handle:'@_dasfriedrich',back:'../meta-friedrich/',topics:['Brötchen-Box: Zusammenstellung zeigen','Aperitivo: Originalfoto','Baden-Tipp am Grünen Markt','Tagesangebot nur bei bestätigter Verfügbarkeit','Abendstimmung und bestätigte Öffnungszeiten','Ein Blick hinter die Bar','Reservierungen und erfolgreiche Formate auswerten']}
@@ -64,6 +65,7 @@ export const BUSINESS_GOALS=Object.freeze({
  markus:'Neue Follower, Profilbesuche oder Besucheraktionen',
  judith:'Tortenanfragen und bestätigte Bestellungen',
  friedrich:'Reservierungen, Brötchen-Bestellungen und Besuchsanfragen',
+ dynastie:'Wiedergabedauer, wiederkehrende Zuschauer und neue Follower',
  mira:'Qualifizierte Affiliate-Klicks und bestätigte Verkäufe',
  park:'Mietanfragen, Besichtigungen und bestätigte Vermietungen'
 });

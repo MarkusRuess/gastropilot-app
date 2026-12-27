@@ -14,3 +14,26 @@ Inspiriert von den dokumentierten Ideen des MIT-Projekts [Instagram Agent Skill]
 
 ## Tests
 `node --test tests/social-studio.test.mjs` im Root. Browser-Smoke-Test ist Teil der bestehenden zentralen Playwright-Tests für Desktop, mobiles Chromium und WebKit.
+
+## Direkte Schnittstellen (27.12.2026)
+
+Die Zentrale verwendet die bestehenden, serverseitig geschützten API-Funktionen
+für Judith (Meta, YouTube), Friedrich (Meta, Google) und Friedrich Park (Google).
+Der Status wird auf Knopfdruck direkt beim Anbieter geprüft; ein gespeicherter
+Token allein und ein externer Link sind keine bestätigte Verbindung.
+Keine Zugangsdaten werden im Frontend gespeichert, keine API-Fehlertexte
+oder Tokens angezeigt, keine externen Schreiboperationen ausgelöst. Die
+Edge-Funktionen prüfen den berechtigten Pilot-Inhaber und das konkrete Ziel.
+Bestehende Upload-/Beitragsmasken bleiben erreichbar.
+
+Markus, Friedrich, Dynastie und Mira benötigen jeweils eine ausdrücklich
+autorisierte YouTube-Verbindung; der Judith-Token darf nicht verwendet werden.
+Markus' persönliches Facebook-Profil wird nicht als Page behandelt. Die
+Dynastie bekommt ihr eigenes Konto und keine Judith-/Markus-Messdaten.
+TikToks [Content Sharing Guidelines](https://developers.tiktok.com/docs/en/content-sharing-guidelines)
+schließen Direct Post für interne Upload-Tools zu eigenen Teamkonten aus.
+Deshalb keine solche Schnittstelle vortäuschen: TikTok Studio bzw.
+ein zugelassener Publishing-Partner nach gesonderter Kontofreigabe.
+Kein X-Live-Test, kein Abo und keine Zusatzkosten ausgelöst.
+
+Tests: `node --test social-studio/*.test.mjs tests/social-studio.test.mjs`.

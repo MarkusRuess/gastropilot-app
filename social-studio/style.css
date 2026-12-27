@@ -17,3 +17,8 @@ textarea{resize:vertical}button{background:var(--ink);color:#fff;border:0;margin
 .table-wrap{overflow:auto;max-width:100%;margin:1rem 0}table{width:100%;border-collapse:collapse;font-size:.94rem}th,td{text-align:left;padding:.6rem;border-bottom:1px solid var(--line);vertical-align:top}th{background:#edf3fa}td:nth-child(n+3){min-width:5rem}summary{cursor:pointer;font-weight:600}code{white-space:pre-wrap;overflow-wrap:anywhere}
 
 .auto-box{background:#f4f8fc;border:1px solid var(--line);border-radius:.7rem;padding:.8rem;margin:1rem 0}.auto-box h3{margin:0}.auto-box [hidden]{display:none}button:disabled{opacity:.55;cursor:wait}
+.connection-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,235px),1fr));gap:.75rem}
+.connection-card{border:1px solid var(--line);border-radius:.7rem;padding:.85rem;display:flex;flex-direction:column;align-items:flex-start;gap:.45rem;background:#f9fbfd}
+.connection-card h3{margin:0;font-size:1.04rem}.connection-card p{margin:0;font-size:.92rem}.connection-card a{margin-top:auto}
+.connection-status[data-state=verified],.connection-status[data-state=park_posts_ok]{color:#16613b;font-weight:650}
+.connection-status[data-state=wrong_account],.connection-status[data-state=wrong_channel],.connection-status[data-state=reauthorize]{color:#9e3b15;font-weight:650}

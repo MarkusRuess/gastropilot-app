@@ -1,5 +1,6 @@
 import {BRANDS,PROFILE_CHECKS,brandKey,hooks,hookCheck,captionCheck,profileScore,competitorRows,weekPlan,replyDraft,BUSINESS_GOALS,performanceRows} from './core.mjs';
 const $=id=>document.getElementById(id);
+import {mountConnections} from './connection-panel.mjs';
 import {observationLines,latestMeasurement} from './measurement-client.mjs';
 const brand=$('brand');brand.value=brandKey(new URLSearchParams(location.search).get('konto'));
 function list(parent,items){const ul=document.createElement('ul');for(const v of items){const li=document.createElement('li');li.textContent=v;ul.append(li)}parent.append(ul)}
@@ -13,6 +14,7 @@ function setupBrand(){
  $('checks').replaceChildren(); PROFILE_CHECKS.forEach((v,i)=>{const label=document.createElement('label');label.className='check';const input=document.createElement('input');input.type='checkbox';input.id='profile-'+i;input.addEventListener('change',()=>{$('profile-result').textContent=profileScore(PROFILE_CHECKS.map((_,j)=>$('profile-'+j).checked))+' von 100 Punkten geprüft';});label.append(input,document.createTextNode(v));$('checks').append(label)});
  $('profile-result').textContent='0 von 100 Punkten geprüft';
  $('weekly').replaceChildren();for(const d of weekPlan(brand.value)){const w=document.createElement('div');w.className='week';const label=document.createElement('label');const id='week-'+d.day;label.htmlFor=id;label.textContent=d.day+' · '+d.format;const input=document.createElement('textarea');input.id=id;input.rows=2;input.value=d.topic;w.append(label,input);$('weekly').append(w)}
+ mountConnections(brand.value,loadClient);
  void loadObservations();
 }
 brand.addEventListener('change',()=>{if(confirm('Konto wechseln? Nicht kopierte Eingaben werden verworfen.'))setupBrand();else brand.value=brandKey(Object.keys(BRANDS).find(k=>BRANDS[k].handle===$('account').textContent.split(' · ').at(-1)))});
@@ -58,6 +60,7 @@ async function loadObservations(){
   const db=await loadClient();if(version!==requestVersion)return;
   const {data:{session}}=await db.auth.getSession();if(version!==requestVersion)return;
   if(!session){status.textContent='Geschützte Messdaten: Bitte einmal mit deiner bestehenden Pilot-Anmeldung öffnen.';login.hidden=false;return;}
+  if(key==='dynastie'){status.textContent='Für die Dynastie ist der eigene geschützte Messdatenimport noch nicht eingerichtet.';return;}
   const {data,error}=await db.from('social_studio_observations').select('brand,post_id,platform,published_at,measured_at,views,clicks,goal,actions,avg_seconds,duration_seconds,hook,source_label').eq('brand',key).order('measured_at',{ascending:false}).limit(300);
   if(version!==requestVersion)return;
   if(error)throw error;

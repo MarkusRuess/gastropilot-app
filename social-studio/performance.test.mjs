@@ -18,4 +18,4 @@ test('Messalter aus Zeitstempeln ableiten',()=>{
  assert.equal(performanceRows(row('X','100','3','2','1','15','2026-12-26T19:00+01:00')).rows[0].stage,'Anderer Zeitpunkt');
  assert.equal(performanceRows(row('X','100','3','2','1','0')).errors.length,1);
 });
-test('Marken bleiben getrennt',()=>{assert.equal(brandKey('mira'),'mira');assert.equal(brandKey('park'),'park');assert.equal(Object.keys(BRANDS).length,5)});
+test('Marken bleiben getrennt',()=>{assert.equal(brandKey('mira'),'mira');assert.equal(brandKey('park'),'park');assert.equal(brandKey('dynastie'),'dynastie');assert.equal(Object.keys(BRANDS).length,6)});
