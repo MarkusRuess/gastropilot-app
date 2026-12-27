@@ -277,3 +277,27 @@ test('@smoke Social Studio automatically loads owner observations and isolates b
   await expect(page.locator('#auto-login')).toBeVisible();
   await expect(page.locator('#auto-result')).toBeEmpty();
 });
+
+test('@smoke Social Studio checks direct accounts without posting or switching credentials', async ({page})=>{
+  await page.addInitScript(()=>localStorage.setItem('sb-sjnwfwcpgwsavygewwzb-auth-token','test-session-marker'));
+  await page.route('**/social-studio/measurement-db.mjs',route=>route.fulfill({contentType:'application/javascript',body:`
+    export const client={auth:{getSession:async()=>({data:{session:{access_token:'test-token'}}})},from:()=>({select:()=>({eq:()=>({order:()=>({limit:async()=>({data:[],error:null})})})})})};`}));
+  let calls=[];
+  await page.route('https://sjnwfwcpgwsavygewwzb.supabase.co/functions/v1/**',async route=>{
+    if(route.request().method()==='OPTIONS')return route.fulfill({status:204,headers:{'Access-Control-Allow-Origin':'*','Access-Control-Allow-Headers':'authorization,apikey,content-type','Access-Control-Allow-Methods':'POST,OPTIONS'}});
+    calls.push(route.request().url());
+    await route.fulfill({status:200,contentType:'application/json',headers:{'Access-Control-Allow-Origin':'*'},body:JSON.stringify({status:'verified'})});
+  });
+  await page.goto(origin+'/social-studio/index.html?konto=judith');
+  await expect(page.locator('#connection-grid')).toContainText('YouTube-Verbindung & privater Upload');
+  expect(calls).toHaveLength(0);
+  await page.locator('[data-connector="youtube"]').click();
+  await expect(page.locator('#connection-grid')).toContainText('Direkt beim Anbieter verifiziert.');
+  expect(calls).toEqual(['https://sjnwfwcpgwsavygewwzb.supabase.co/functions/v1/judith-youtube']);
+  page.once('dialog',d=>d.accept());
+  await page.getByLabel('Konto',{exact:true}).selectOption('dynastie');
+  await expect(page.locator('#connection-grid')).not.toContainText('Direkt beim Anbieter verifiziert');
+  await expect(page.locator('#connection-grid')).toContainText('Separater OAuth-Zugang');
+  await expect(page.locator('#connection-grid button')).toHaveCount(0);
+  expect(calls).toHaveLength(1);
+});
