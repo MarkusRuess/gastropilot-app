@@ -8,6 +8,7 @@ function p(parent,content){const el=document.createElement('p');el.textContent=c
 function setupBrand(){
  const b=BRANDS[brand.value]; $('account').textContent=b.name+' · '+b.handle;
  $('back').href=b.back;
+ $('kunden-entry').hidden=brand.value!=='markus';
  $('cinema-link').href='./cinema.html?konto='+encodeURIComponent(brand.value);
  $('business-goal').textContent='Ziel für dieses Konto: '+BUSINESS_GOALS[brand.value];
  for(const id of ['topic','hook','caption','competitors','reply-name','reply-facts','reply-output','performance-data'])$(id).value='';
