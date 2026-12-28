@@ -1,4 +1,4 @@
-import {BRANDS,PROFILE_CHECKS,brandKey,hooks,hookCheck,captionCheck,profileScore,competitorRows,weekPlan,replyDraft,BUSINESS_GOALS,performanceRows} from './core.mjs';
+import {BRANDS,PROFILE_CHECKS,brandKey,hooks,hookCheck,captionCheck,profileScore,competitorRows,weekPlan,replyDraft,BUSINESS_GOALS,performanceRows,EDITORIAL_STEPS,editorialReview} from './core.mjs';
 const $=id=>document.getElementById(id);
 import {mountConnections} from './connection-panel.mjs';
 import {observationLines,latestMeasurement} from './measurement-client.mjs';
@@ -15,6 +15,9 @@ function setupBrand(){
  for(const id of ['hooks','hook-result','caption-result','compare-result','performance-result'])$(id).replaceChildren();
  $('checks').replaceChildren(); PROFILE_CHECKS.forEach((v,i)=>{const label=document.createElement('label');label.className='check';const input=document.createElement('input');input.type='checkbox';input.id='profile-'+i;input.addEventListener('change',()=>{$('profile-result').textContent=profileScore(PROFILE_CHECKS.map((_,j)=>$('profile-'+j).checked))+' von 100 Punkten geprüft';});label.append(input,document.createTextNode(v));$('checks').append(label)});
  $('profile-result').textContent='0 von 100 Punkten geprüft';
+ const review=$('editorial-checks');review.replaceChildren();
+ function refreshEditorial(){const result=editorialReview([...review.querySelectorAll('input')].map(e=>e.checked));$('editorial-result').textContent=result.done+' von '+result.total+' Redaktionsschritten geprüft. Keine automatische Freigabe.';}
+ EDITORIAL_STEPS.forEach((v,i)=>{const label=document.createElement('label');label.className='check';const input=document.createElement('input');input.type='checkbox';input.id='editorial-'+i;input.addEventListener('change',refreshEditorial);label.append(input,document.createTextNode((i+1)+'. '+v));review.append(label)});refreshEditorial();
  $('weekly').replaceChildren();for(const d of weekPlan(brand.value)){const w=document.createElement('div');w.className='week';const label=document.createElement('label');const id='week-'+d.day;label.htmlFor=id;label.textContent=d.day+' · '+d.format;const input=document.createElement('textarea');input.id=id;input.rows=2;input.value=d.topic;w.append(label,input);$('weekly').append(w)}
  mountConnections(brand.value,loadClient);
  void loadObservations();
