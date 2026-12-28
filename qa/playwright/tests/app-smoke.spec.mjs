@@ -329,3 +329,30 @@ test('@smoke Cinema Studio plans private local storyboard without external calls
  await expect(page.locator('#master')).toHaveValue(/Cliffhanger/);
  expect(await page.evaluate(()=>document.documentElement.scrollWidth<=document.documentElement.clientWidth)).toBeTruthy();
 });
+
+
+test('@smoke KundenPilot is private when signed out and linked only for Markus', async ({page})=>{
+ await page.setViewportSize({width:390,height:844});
+ await page.goto(origin+'/social-studio/index.html?konto=markus');
+ await expect(page.locator('#kunden-entry')).toBeVisible();
+ await page.getByRole('link',{name:'KundenPilot öffnen'}).click();
+ await expect(page.getByRole('heading',{name:'KundenPilot',exact:true})).toBeVisible();
+ await expect(page.locator('#status')).toContainText('Pilot-Inhaber-Anmeldung');
+ await expect(page.locator('#dashboard')).toBeHidden();
+ await page.goto(origin+'/social-studio/index.html?konto=judith');
+ await expect(page.locator('#kunden-entry')).toBeHidden();
+});
+test('@smoke KundenPilot checks owner, renders leads and never sends messages',async({page})=>{
+ await page.addInitScript(()=>localStorage.setItem('sb-sjnwfwcpgwsavygewwzb-auth-token','test-session-marker'));
+ await page.route('**/social-studio/measurement-db.mjs',route=>route.fulfill({contentType:'application/javascript',body:
+ "const B='73a12601-2f9c-41cc-abd9-dd5e25c1da4d'; export const client={auth:{getUser:async()=>({data:{user:{id:'test-owner'}}})},from:(table)=>table==='business_members'?{select:()=>({eq:()=>({eq:()=>({maybeSingle:async()=>({data:{role:'owner'}})})})})}:{select:()=>({eq:()=>({order:()=>({limit:async()=>({data:[{id:'one',business_id:B,owner_user_id:'test-owner',company:'Test GmbH',website:'https://example.org/',source_url:'https://example.org/info',observation:'Testbeobachtung',recommendations:'A | B | C',stage:'research',permission:'unknown',package:'none'}]})})})})}};"}));
+ await page.goto(origin+'/social-studio/kunden.html');
+ await expect(page.locator('#dashboard')).toBeVisible();
+ await expect(page.locator('#list')).toContainText('Test GmbH');
+ await page.getByRole('button',{name:'Prüfen / bearbeiten'}).click();
+ await page.locator('#draft').click();
+ await expect(page.locator('#output')).toHaveValue(/Nicht versenden/);
+ await page.locator('#permission').selectOption('documented');
+ await page.locator('#draft').click();
+ await expect(page.locator('#editor-status')).toContainText('Quelle und Datum');
+});
