@@ -301,3 +301,31 @@ test('@smoke Social Studio checks direct accounts without posting or switching c
   await expect(page.locator('#connection-grid button')).toHaveCount(0);
   expect(calls).toHaveLength(1);
 });
+
+
+test('@smoke Cinema Studio plans private local storyboard without external calls',async({page})=>{
+ await page.setViewportSize({width:390,height:844});
+ await page.goto(origin+'/social-studio/index.html?konto=friedrich');
+ await page.getByRole('link',{name:'Cinema Studio öffnen'}).click();
+ await expect(page.getByRole('heading',{name:'Cinema Studio',exact:true})).toBeVisible();
+ await expect(page.locator('#brand')).toHaveValue('friedrich');
+ await page.locator('#generate').click();
+ await expect(page.locator('#status')).toContainText('Bitte');
+ await page.locator('#brief').fill('Echte Brötchen und Aperitivo am Grünen Markt');
+ await page.locator('#generate').click();
+ await expect(page.locator('#shots .shot')).toHaveCount(4);
+ await expect(page.locator('#summary')).toContainText('Das Friedrich');
+ await expect(page.locator('#master')).toHaveValue(/maximal ein Auftrag/);
+ await page.locator('#checklist input').first().check();
+ await expect(page.locator('#check-status')).toContainText('1 von 6');
+ await page.locator('#brand').selectOption('dynastie');
+ await expect(page.locator('#result')).toBeHidden();
+ await expect(page.locator('#mode')).toHaveValue('fiction');
+ await expect(page.locator('#brief')).toHaveValue('');
+ await page.locator('#brief').fill('Nora enthüllt ein Familiengeheimnis. Alexander antwortet.');
+ await page.locator('#duration').selectOption('15');
+ await page.locator('#generate').click();
+ await expect(page.locator('#shots .shot')).toHaveCount(3);
+ await expect(page.locator('#master')).toHaveValue(/Cliffhanger/);
+ expect(await page.evaluate(()=>document.documentElement.scrollWidth<=document.documentElement.clientWidth)).toBeTruthy();
+});
