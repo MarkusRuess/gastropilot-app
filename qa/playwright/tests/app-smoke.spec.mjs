@@ -226,6 +226,9 @@ test('@smoke Social Studio checks German content locally on each business entry'
   page.on('request', r=>httpRequests.push(r.url()));
   await page.goto(origin+'/social-studio/index.html?konto=judith');
   await expect(page.getByText('Judith und die Torten · @judithunddietorten')).toBeVisible();
+  await expect(page.locator('#editorial-checks input')).toHaveCount(8);
+  await page.locator('#editorial-0').check();
+  await expect(page.locator('#editorial-result')).toContainText('1 von 8');
   await page.getByLabel('Thema',{exact:true}).fill('Punschkrapferl in Baden');
   await page.getByRole('button',{name:'Drei Einstiege vorschlagen'}).click();
   await expect(page.locator('#hooks button')).toHaveCount(3);
@@ -245,6 +248,7 @@ test('@smoke Social Studio checks German content locally on each business entry'
   page.once('dialog',d=>d.accept());
   await page.getByLabel('Konto',{exact:true}).selectOption('friedrich');
   await expect(page.locator('#account')).toContainText('@_dasfriedrich');
+  await expect(page.locator('#editorial-result')).toContainText('0 von 8');
   await expect(page.locator('#topic')).toHaveValue('');
   await expect(page.locator('#profile-result')).toHaveText('0 von 100 Punkten geprüft');
   await expect(page.locator('#week-Mo')).toHaveValue(/Brötchen/);
@@ -316,8 +320,9 @@ test('@smoke Cinema Studio plans private local storyboard without external calls
  await expect(page.locator('#shots .shot')).toHaveCount(4);
  await expect(page.locator('#summary')).toContainText('Das Friedrich');
  await expect(page.locator('#master')).toHaveValue(/maximal ein Auftrag/);
+ await expect(page.locator('#master')).toHaveValue(/REDAKTIONSSTANDARD/);
  await page.locator('#checklist input').first().check();
- await expect(page.locator('#check-status')).toContainText('1 von 6');
+ await expect(page.locator('#check-status')).toContainText('1 von 7');
  await page.locator('#brand').selectOption('dynastie');
  await expect(page.locator('#result')).toBeHidden();
  await expect(page.locator('#mode')).toHaveValue('fiction');
