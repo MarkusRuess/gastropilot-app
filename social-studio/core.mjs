@@ -109,3 +109,18 @@ export function performanceRows(input){
  }
  return {rows,errors,comparisons};
 }
+
+export const EDITORIAL_STEPS=Object.freeze([
+ 'Sofortiger konkreter Einstieg: erstes Bild oder erste Sekunde.',
+ 'Ein klares Versprechen oder eine erkennbare Frage.',
+ 'Erster echter Nutzen, eine Antwort oder Handlung sofort.',
+ 'Neugier: erste neue Frage oder überraschende Wendung.',
+ 'Zweiter konkreter Nutzen oder eine Konsequenz.',
+ 'Neugier steigern: zweite Wendung, höherer Einsatz.',
+ 'Den stärksten Moment und eine echte Auflösung liefern; bei Serien kann danach ein Cliffhanger folgen.',
+ 'Erst dann genau eine passende, natürliche Handlungsaufforderung.'
+]);
+export function editorialReview(checked=[]){
+ const done=EDITORIAL_STEPS.filter((_,i)=>checked[i]===true).length;
+ return {done,total:EDITORIAL_STEPS.length,complete:done===EDITORIAL_STEPS.length};
+}
