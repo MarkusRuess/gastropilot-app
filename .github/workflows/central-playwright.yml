@@ -53,6 +53,10 @@ jobs:
       - uses: actions/checkout@v4
         with:
           persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: node --test supabase/functions/markus-website-check-intake/core.test.mjs
       - run: psql -h 127.0.0.1 -U postgres -d website_check_test -f qa/sql/markus-website-check-intake.sql
         env:
           PGPASSWORD: local_ci_only
