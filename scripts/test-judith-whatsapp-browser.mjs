@@ -23,8 +23,7 @@ try{
   await page.goto(base+'/judith-ai/postfach.html');
   await page.locator('#app').waitFor({state:'visible'});
   await page.locator('body.jd-nav-mode').waitFor();
-  await page.locator('.jd-extra summary').click();
-  await page.locator('.jd-extra a[href="#judith-photo-order"]').click();
+  await page.locator('.jd-cards a[href="#judith-photo-order"]').click();
   await page.locator('#judith-photo-order.jd-active-panel').waitFor({state:'visible'});
   await page.locator('#jpo-whatsapp summary').click();
   await page.locator('#jpo-wa-text').fill('Name: Testperson\nTermin: 18.01.2027\nPersonen: 25\nEine Geburtstagstorte');
