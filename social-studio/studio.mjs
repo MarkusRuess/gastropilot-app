@@ -2,11 +2,67 @@ import {BRANDS,PROFILE_CHECKS,brandKey,hooks,hookCheck,captionCheck,profileScore
 const $=id=>document.getElementById(id);
 import {mountConnections} from './connection-panel.mjs';
 import {hookLibrary,scoreHook} from './hook-library.mjs';
+import {campaignDna,campaignDraft,CAMPAIGN_CHECKS} from './campaign.mjs';
 import {observationLines,latestMeasurement} from './measurement-client.mjs';
+
+// Campaign drafts deliberately stay in this tab and are cleared on account switch.
+let campaignCurrent=null;
+function campaignProfile(){
+ const d=campaignDna(brand.value,$('campaign-format').value),o=$('campaign-dna');
+ o.replaceChildren();if(!d)return;
+ p(o,d.name+' · '+d.color);p(o,d.voice);p(o,d.visual);p(o,'Erfolg: '+d.goal);
+ $('campaign-format-label').hidden=brand.value!=='markus';$('campaign-format').hidden=brand.value!=='markus';
+}
+function resetCampaignDraft(){
+ campaignCurrent=null;$('campaign-output').replaceChildren();$('campaign-review').hidden=true;$('campaign-brief').value='';$('campaign-brief').hidden=true;$('campaign-copy-label').hidden=true;$('campaign-status').textContent='';
+}
+function resetCampaignBrand(){
+ for(const id of ['campaign-topic','campaign-facts','campaign-cta','campaign-url'])$(id).value='';
+ $('campaign-format').value='brand';resetCampaignDraft();campaignProfile();
+}
+function reviewCampaign(){
+ const done=$('campaign-checks').querySelectorAll('input:checked').length;
+ $('campaign-review-status').textContent=done+' von '+CAMPAIGN_CHECKS.length+' Punkten geprüft. Nichts wurde veröffentlicht.';
+}
+$('campaign-format').addEventListener('change',()=>{
+ for(const id of ['campaign-topic','campaign-facts','campaign-cta','campaign-url'])$(id).value='';
+ resetCampaignDraft();campaignProfile();
+});
+for(const id of ['campaign-topic','campaign-facts','campaign-cta','campaign-url'])$(id).addEventListener('input',()=>{
+ if(campaignCurrent){resetCampaignDraft();$('campaign-status').textContent='Angaben geändert. Bitte Entwürfe neu erstellen.';}
+});
+$('campaign-create').addEventListener('click',()=>{
+ resetCampaignDraft();
+ const r=campaignDraft(brand.value,{format:$('campaign-format').value,topic:$('campaign-topic').value,facts:$('campaign-facts').value,cta:$('campaign-cta').value,url:$('campaign-url').value});
+ if(r.error){$('campaign-status').textContent=r.error;return;}
+ campaignCurrent=r;$('campaign-status').textContent=r.plan.length+' Entwürfe für '+r.dna.name+' erstellt. Bitte Inhalte, Rechte und Kanäle prüfen.';
+ for(const entry of r.plan){
+  const card=document.createElement('div');card.className='auto-box';
+  const h=document.createElement('h3');h.textContent=entry.label+' · '+entry.timing;card.append(h);
+  p(card,entry.brief);const label=document.createElement('label');label.htmlFor='campaign-draft-'+entry.id;label.textContent='Entwurf: '+entry.label;
+  const draft=document.createElement('textarea');draft.id=label.htmlFor;draft.rows=6;draft.value=entry.text;
+  draft.addEventListener('input',()=>{for(const box of $('campaign-checks').querySelectorAll('input'))box.checked=false;reviewCampaign();$('campaign-brief').value='';$('campaign-brief').hidden=true;$('campaign-copy-label').hidden=true;});
+  card.append(label,draft);p(card,'Messen: '+entry.metric);$('campaign-output').append(card);
+ }
+ $('campaign-checks').replaceChildren();
+ for(const [i,check] of r.checks.entries()){
+  const label=document.createElement('label');label.className='check';const box=document.createElement('input');box.type='checkbox';box.id='campaign-check-'+i;box.addEventListener('change',()=>{reviewCampaign();$('campaign-brief').value='';$('campaign-brief').hidden=true;$('campaign-copy-label').hidden=true;});label.append(box,document.createTextNode(check));$('campaign-checks').append(label);
+ }
+ $('campaign-measurement').textContent=r.measurement;$('campaign-review').hidden=false;reviewCampaign();
+});
+$('campaign-copy').addEventListener('click',()=>{
+ if(!campaignCurrent)return;
+ const r=campaignCurrent,checks=r.checks.map((v,i)=>($('campaign-check-'+i).checked?'[x] ':'[ ] ')+v).join('\n');
+ const brief=$('campaign-brief');
+ brief.value='Kampagnenentwurf · '+r.dna.name+'\n'+r.topic+'\n'+r.dna.visual+'\n\n'+r.plan.map(x=>x.label+' · '+x.timing+'\n'+$('campaign-draft-'+x.id).value+'\n'+x.brief+'\n'+x.metric).join('\n\n')+'\n\nFreigabe-Check:\n'+checks+'\n\n'+r.measurement;
+ brief.hidden=false;$('campaign-copy-label').hidden=false;brief.focus();brief.select();
+});
+
 const brand=$('brand');brand.value=brandKey(new URLSearchParams(location.search).get('konto'));
 function list(parent,items){const ul=document.createElement('ul');for(const v of items){const li=document.createElement('li');li.textContent=v;ul.append(li)}parent.append(ul)}
 function p(parent,content){const el=document.createElement('p');el.textContent=content;parent.append(el)}
 function setupBrand(){
+ resetCampaignBrand();
  const b=BRANDS[brand.value]; $('account').textContent=b.name+' · '+b.handle;
  $('back').href=b.back;
  $('kunden-entry').hidden=brand.value!=='markus';
