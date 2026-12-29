@@ -17,6 +17,9 @@ export const PREFLIGHT_EVIDENCE=Object.freeze({
 });
 export const TEST_VARIABLES=Object.freeze(['hook','cover','caption','cta','duration','first-frame']);
 export const MEASUREMENT_WINDOWS=Object.freeze([24,168]);
+// Reject known exact cross-brand handles/domains, independently of attestation.
+const KNOWN_DESTINATIONS=Object.freeze({judith:['judithunddietorten','judithunddietorten640','judithwalli','judithwalli.at'],friedrich:['_dasfriedrich','dasfriedrich','dasfriedrich2452','dasfriedrich.at'],markus:['mrschwanberg','markusruess.at'],dynastie:['badendynastie'],park:['friedrichpark.at'],mira:[]});
+function accountKey(s){let k=s.toLowerCase();try{const u=new URL(k);if(['instagram.com','www.instagram.com','tiktok.com','www.tiktok.com','youtube.com','www.youtube.com','x.com','facebook.com','www.facebook.com'].includes(u.hostname)){const tail=u.pathname.split('/').filter(Boolean);if(tail.length!==1)return k;k=tail[0];}else k=u.hostname.replace(/^www\./u,'');}catch{}return k.replace(/^@/u,'').replace(/\/$/u,'');}
 const str=v=>typeof v==='string'?v.trim():'';
 function validLink(value){
  try{const u=new URL(value);return u.protocol==='https:'&&!!u.hostname&&!u.username&&!u.password&&!['localhost','127.0.0.1','[::1]'].includes(u.hostname.toLowerCase());}catch{return false;}
@@ -31,6 +34,7 @@ export function preflight(input={}){
  if(!PREFLIGHT_FORMATS.includes(format))addB('format','Format eindeutig auswählen.');
  const account=str(input.account);
  if(!account)addB('destination','Konkretes Zielkonto (Handle/Seitenname oder Website) fehlt.');
+ else {const exact=accountKey(account);const owner=Object.entries(KNOWN_DESTINATIONS).find(([,aliases])=>aliases.includes(exact))?.[0];if(owner&&owner!==input.brand)addB('destination.mismatch','Das erkannte Zielkonto gehört zu einer anderen bekannten Marke.');}
  // An unknown or mismatched account cannot become trusted by automatic handle inference.
  for(const key of ['account','facts','rights','disclosure','visual','cta','approval']){
   if(evidence[key]!==true)addB('evidence.'+key,PREFLIGHT_EVIDENCE[key]);
