@@ -114,6 +114,7 @@ UTM bleiben bestehen; widersprüchliche, doppelte oder ungewöhnliche
 utm_-Parameter werden nicht überschrieben. Bei Konflikten den Original-Link
 beibehalten und die Kampagnendaten klären, niemals blind Tracking dranhängen.
 
+Nach Änderungen von URL, Quelle, Kampagne oder Variante muss eine Partnerbestätigung erneut gesetzt werden.
 Die Übernahme aus dem KampagnenPilot und in den Vorab-Check ist jeweils
 ein bewusster Klick. Die neue exakte URL muss geöffnet, mobil geprüft und in
 der Vorab-Prüfung erneut bestätigt werden (auch die Partnerkampagne).
