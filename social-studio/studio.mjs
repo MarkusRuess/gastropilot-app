@@ -1,6 +1,7 @@
 import {BRANDS,PROFILE_CHECKS,brandKey,hooks,hookCheck,captionCheck,profileScore,competitorRows,weekPlan,replyDraft,BUSINESS_GOALS,performanceRows,EDITORIAL_STEPS,editorialReview} from './core.mjs';
 const $=id=>document.getElementById(id);
 import {mountConnections} from './connection-panel.mjs';
+import {hookLibrary,scoreHook} from './hook-library.mjs';
 import {observationLines,latestMeasurement} from './measurement-client.mjs';
 const brand=$('brand');brand.value=brandKey(new URLSearchParams(location.search).get('konto'));
 function list(parent,items){const ul=document.createElement('ul');for(const v of items){const li=document.createElement('li');li.textContent=v;ul.append(li)}parent.append(ul)}
@@ -9,6 +10,7 @@ function setupBrand(){
  const b=BRANDS[brand.value]; $('account').textContent=b.name+' · '+b.handle;
  $('back').href=b.back;
  $('kunden-entry').hidden=brand.value!=='markus';
+ $('retro-label').hidden=brand.value!=='markus';$('hook-format').hidden=brand.value!=='markus';$('hook-format').value='brand';$('hook-library-details').open=false;$('hook-library').replaceChildren();
  $('cinema-link').href='./cinema.html?konto='+encodeURIComponent(brand.value);
  $('business-goal').textContent='Ziel für dieses Konto: '+BUSINESS_GOALS[brand.value];
  for(const id of ['topic','hook','caption','competitors','reply-name','reply-facts','reply-output','performance-data'])$(id).value='';
@@ -23,8 +25,11 @@ function setupBrand(){
  void loadObservations();
 }
 brand.addEventListener('change',()=>{if(confirm('Konto wechseln? Nicht kopierte Eingaben werden verworfen.'))setupBrand();else brand.value=brandKey(Object.keys(BRANDS).find(k=>BRANDS[k].handle===$('account').textContent.split(' · ').at(-1)))});
-$('make-hooks').addEventListener('click',()=>{$('hooks').replaceChildren();const h=hooks($('topic').value);if(!h.length){p($('hooks'),'Bitte zuerst das Thema eingeben.');return}for(const v of h){const btn=document.createElement('button');btn.type='button';btn.textContent=v;btn.addEventListener('click',()=>{$('hook').value=v;checkHook()});$('hooks').append(btn)}});
-function checkHook(){const r=hookCheck($('hook').value),out=$('hook-result');out.replaceChildren();out.textContent=`Text-Check: ${r.score}/100 · geschätzte Sprechdauer ${r.seconds} Sekunden. ${r.flags.join(' ')||'Kein offensichtlicher Schwachpunkt erkannt.'}`}
+const hookBrand=()=>brand.value==='markus'&&$('hook-format').value==='retro'?'retro':brand.value;
+function makeHookButton(v,full=false){const btn=document.createElement('button');btn.type='button';btn.textContent=(full?v.label+' · ':'')+v.text+' ('+v.check.score+'/100)';btn.addEventListener('click',()=>{$('hook').value=v.text;checkHook()});return btn}
+function renderHooks(){const top=$('hooks'),all=$('hook-library');top.replaceChildren();all.replaceChildren();const items=hookLibrary($('topic').value,hookBrand());if(!items.length){p(top,'Bitte zuerst das Thema eingeben.');p(all,'Bitte zuerst das Thema eingeben.');return;}for(const v of items.slice(0,3))top.append(makeHookButton(v));for(const v of items)all.append(makeHookButton(v,true));}
+$('make-hooks').addEventListener('click',renderHooks);$('hook-library-details').addEventListener('toggle',()=>{if($('hook-library-details').open)renderHooks()});$('hook-format').addEventListener('change',()=>{renderHooks();if($('hook').value)checkHook()});
+function checkHook(){const r=scoreHook($('hook').value,hookBrand()),out=$('hook-result');out.replaceChildren();p(out,`Text-Check: ${r.score}/100 · geschätzte Sprechdauer ${r.seconds} Sekunden. ${r.flags.join(' ')||'Kein offensichtlicher Schwachpunkt erkannt.'}`);if(r.criteria.length)list(out,r.criteria.map(x=>x.label+': '+x.points+'/'+x.max));p(out,'Redaktionelle Orientierung, keine Reichweitenprognose.');}
 $('check-hook').addEventListener('click',checkHook);
 $('check-caption').addEventListener('click',()=>{const r=captionCheck($('caption').value),o=$('caption-result');o.replaceChildren();p(o,`${r.length} Zeichen · ${r.hashtags} Hashtags. Vorschau der ersten 125 Zeichen:`);p(o,r.preview||'Noch kein Text');if(r.flags.length)list(o,r.flags);else p(o,'Keine offensichtlichen Textprobleme erkannt. Rechte und Fakten separat prüfen.');});
 $('compare').addEventListener('click',()=>{const r=competitorRows($('competitors').value),o=$('compare-result');o.replaceChildren();if(r.rows.length)list(o,r.rows.map(x=>`${x.name}: ${x.multiple.toLocaleString('de-AT',{maximumFractionDigits:2})}× typisch (${x.views} Aufrufe, Vergleichsmedian ${x.median}).`));else p(o,'Noch keine gültigen Vergleichsdaten.');if(r.errors.length)list(o,r.errors)});
@@ -45,7 +50,7 @@ function renderPerformance(input,o){
  table(o,['Beitrag / Plattform','Zeitfenster','Aufrufe','Klicks','Zielaktion','Anzahl','Aktion je 100 Aufrufe','Ø gesehen (% Laufzeit)'],r.rows.map(x=>[x.id+' · '+x.platform,x.stage+' ('+fmt(x.age)+' h) · '+new Date(x.measured).toLocaleString('de-AT',{timeZone:'Europe/Vienna',dateStyle:'short',timeStyle:'short'}),fmt(x.views),fmt(x.clicks),x.goal,fmt(x.actions),x.actionRate===null?'unbekannt':fmt(x.actionRate),x.watchRate===null?'unbekannt':fmt(x.watchRate)+' %']));
  p(o,'Vergleichbare Ergebnisse: mindestens 3 eigene Beiträge derselben Plattform, desselben Ziels und Zeitfensters; mindestens 100 Aufrufe je Beitrag.');
  if(!r.comparisons.length){p(o,'Noch zu wenig vergleichbare Daten für eine Empfehlung.');return}
- for(const g of r.comparisons){const h=document.createElement('h3');h.textContent=g.key;o.append(h);p(o,'Bestes beobachtetes Ergebnis: '+g.top.id+' · '+fmt(g.top.actionRate)+' Aktionen je 100 Aufrufe.');p(o,'Einstieg: '+(g.top.hook||'nicht erfasst')+'. Bitte als Hypothese prüfen, nicht automatisch als Ursache werten.');p(o,'Niedrigstes beobachtetes Ergebnis: '+g.lowest.id+' · '+fmt(g.lowest.actionRate)+' je 100 Aufrufe.');}
+ for(const g of r.comparisons){const h=document.createElement('h3');h.textContent=g.key;o.append(h);p(o,'Bestes beobachtetes Ergebnis: '+g.top.id+' · '+fmt(g.top.actionRate)+' Aktionen je 100 Aufrufe.');p(o,'Einstieg: '+(g.top.hook||'nicht erfasst')+'. Bitte als Hypothese prüfen, nicht automatisch als Ursache werten.');p(o,'Niedrigstes beobachtetes Ergebnis: '+g.lowest.id+' · '+fmt(g.lowest.actionRate)+' je 100 Aufrufe.');p(o,'Top 3 nach bestätigter Zielaktionsrate:');list(o,g.topThree.map(x=>x.id+' · '+fmt(x.actionRate)+' Aktionen/100 Aufrufe · '+fmt(x.views)+' Aufrufe · '+(x.hook||'Einstieg nicht erfasst')));}
 }
 $('analyze-performance').addEventListener('click',()=>renderPerformance($('performance-data').value,$('performance-result')));
 let requestVersion=0, clientPromise=null;
