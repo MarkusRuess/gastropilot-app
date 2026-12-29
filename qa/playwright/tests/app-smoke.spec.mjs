@@ -371,6 +371,21 @@ test('@smoke KundenPilot checks owner, renders leads and never sends messages',a
 });
 
 
+test('@smoke Website-Check inbox renders owner-only contact requests and drafts without sending',async({page})=>{
+ const calls=[];
+ await page.addInitScript(()=>localStorage.setItem('sb-sjnwfwcpgwsavygewwzb-auth-token','test-session-marker'));
+ page.on('request',r=>{if(r.method()!=='GET')calls.push(r.url())});
+ await page.route('**/social-studio/measurement-db.mjs',route=>route.fulfill({contentType:'application/javascript',body:
+ "const B='73a12601-2f9c-41cc-abd9-dd5e25c1da4d'; const req={business_id:B,owner_user_id:'test-owner',company:'Test Anfrage',website:'https://example.org/',contact_email:'office@example.org',consent_at:'2026-12-29T10:00:00Z',status:'draft_ready',report_draft:'Interner Testbericht'}; export const client={auth:{getUser:async()=>({data:{user:{id:'test-owner'}}})},from:(table)=>table==='business_members'?{select:()=>({eq:()=>({eq:()=>({maybeSingle:async()=>({data:{role:'owner'}})})})})}:{select:()=>({eq:()=>({order:()=>({limit:async()=>({data:table==='markus_website_check_requests'?[req,{...req,owner_user_id:'wrong-owner',contact_email:'wrong@example.org'}]:[]})})})})}};"}));
+ await page.goto(origin+'/social-studio/kunden.html');
+ await expect(page.locator('#requests')).toContainText('office@example.org');
+ await expect(page.locator('#requests')).not.toContainText('wrong@example.org');
+ await expect(page.getByRole('textbox',{name:'Interner Berichtsentwurf'})).toHaveValue('Interner Testbericht');
+ await expect(page.locator('#requests')).toContainText('Keine Werbeeinwilligung');
+ expect(calls).toEqual([]);
+});
+
+
 test('@smoke Campaign Studio makes editable account-specific channel drafts without network writes',async ({page})=>{
   const writes=[],external=[];
   page.on('request',r=>{if(r.method()!=='GET')writes.push(r.url());if(!r.url().startsWith(origin))external.push(r.url())});
