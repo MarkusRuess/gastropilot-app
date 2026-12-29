@@ -501,4 +501,7 @@ test('@smoke Social Studio UTM generates safe channel link and resets preflight 
  await page.locator('#utm-generate').click();
  await expect(page.locator('#utm-output')).toHaveValue(/utm_medium=organic_local/);
  await expect(page.locator('#utm-result')).toContainText('bestätigte Partnerkampagne');
+ await page.locator('#utm-variant').fill('Neues Motiv');
+ await expect(page.locator('#utm-partner')).not.toBeChecked();
+ await expect(page.locator('#utm-output')).toHaveValue('');
 });
