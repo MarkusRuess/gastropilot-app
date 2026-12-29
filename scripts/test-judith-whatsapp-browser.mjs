@@ -13,7 +13,7 @@ try{
    if(u.hostname==='sjnwfwcpgwsavygewwzb.supabase.co'){
     if(request.method()==='POST'||request.method()==='PATCH'||request.method()==='DELETE')mutations.push({url:u.pathname,body:request.postDataJSON()});
     const body=u.pathname.endsWith('judith-ai-status')?{ok:true,role:'owner',settings:{}}:u.pathname.endsWith('judith-ai-photo-order')?{ok:true,id:'synthetic-test',price_linked:true}:{ok:true,inquiries:[],customers:[],attachments:[],percent:0};
-    return route.fulfill({status:request.method()==='OPTIONS'?204:200,contentType:'application/json',headers:{'Access-Control-Allow-Origin':'*','Access-Control-Allow-Headers':'*','Access-Control-Allow-Methods':'GET,POST,PATCH,OPTIONS'},body:request.method()==='OPTIONS'?'':JSON.stringify(body)});
+    return route.fulfill({status:request.method()==='OPTIONS'?204:200,contentType:'application/json',headers:{'Access-Control-Allow-Origin':'*','Access-Control-Allow-Headers':'authorization, apikey, content-type, x-client-info, prefer','Access-Control-Allow-Methods':'GET,POST,PATCH,OPTIONS'},body:request.method()==='OPTIONS'?'':JSON.stringify(body)});
    }
    if(u.origin===base&&/^\/(?:[\w-]+\/)*[\w.-]+\.(?:html|css|js|mjs)$/.test(u.pathname)){
     try{return await route.fulfill({body:await readFile(new URL(u.pathname.slice(1),source)),contentType:u.pathname.endsWith('.html')?'text/html':u.pathname.endsWith('.css')?'text/css':'text/javascript'})}catch{}
@@ -41,6 +41,8 @@ try{
   assert.equal(await page.locator('#jpo-name').inputValue(),'Testperson');
   page.once('dialog',d=>d.accept());
   await page.locator('#jpo-save-inquiry').click();
+  await page.waitForFunction(()=>{const s=document.querySelector('#jpo-status')?.textContent||'';return s.includes('Offene Anfrage gespeichert')||s.startsWith('❌')},{},{timeout:12000}).catch(async e=>{throw Error('Save status: '+await page.locator('#jpo-status').innerText()+'; requests: '+JSON.stringify(mutations.map(m=>m.url))+'; '+e.message)});
+  assert.match(await page.locator('#jpo-status').innerText(),/Offene Anfrage gespeichert/);
   await page.locator('#jpo-review').waitFor({state:'hidden'});
   assert.equal(mutations.length,1);
   assert.equal(mutations[0].body.confirmed,false);
