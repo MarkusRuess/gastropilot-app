@@ -37,3 +37,55 @@ ein zugelassener Publishing-Partner nach gesonderter Kontofreigabe.
 Kein X-Live-Test, kein Abo und keine Zusatzkosten ausgelöst.
 
 Tests: `node --test social-studio/*.test.mjs tests/social-studio.test.mjs`.
+
+
+## Verbindlicher Vorab-Check (29.12.2026)
+
+Im bestehenden Social Studio öffnet der Abschnitt **Vor dem Posten · Qualitäts-Gate**
+automatisch den aktuellen Prüfstatus bei jeder Eingabeänderung. Er gilt für alle
+Marken und Plattformen und ist für die genaue Endfassung gedacht. Eingaben und Nachweise
+werden beim Kontowechsel bzw. bei Entwurfsänderungen zurückgesetzt. Es wird nichts gesendet.
+
+Wer einen genehmigten Beitrag veröffentlicht, muss zuerst die deterministische Prüfung ausführen:
+
+- **BLOCKED**: Pflichtpunkt offen, keine Veröffentlichung. Fakten/Preis/Termin/Verfügbarkeit,
+  konkretes Konto, Rechte, Kennzeichnung, Mobilansicht, CTA und konkrete Freigabe
+  müssen mit tatsächlich erledigter Prüfung belegt sein. Ein veröffentlichter Link muss
+  vorher im tatsächlichen Zielkontext geöffnet und bestätigt werden.
+- **REVIEW**: nur redaktionelle/SEO-Hinweise. Verbessern oder bewusst mit dokumentierter
+  Begründung bewerten. Der Bericht ist erst danach READY.
+- **READY**: der dokumentierte Vorab-Check ist bestanden, keine Garantie auf Erfolg.
+  Es gelten weiterhin Plattformregeln und bestehende Genehmigungen.
+
+Das Gate nutzt vorhandene Hook-, Caption- und achtstufige Redaktionsprüfungen. Es
+unterscheidet native Instagram-Trial-Reels (nur bei bestätigtem richtigen Konto und
+tatsächlicher Funktion) von einem A/B-Plan mit einer Testvariable. Backlinks sind
+separate echte SEO-Chancen, keine gekauften Links oder automatisches Anschreiben.
+Messziel vor Veröffentlichung, nach 24 Stunden und sieben Tagen bestätigte Zahlen
+im vorhandenen Bereich Wirkung & Ergebnisse erfassen. Unbekannte Werte bleiben
+unbekannt, Aufrufe sind weder eindeutige Personen noch bestätigte Käufe.
+
+**Agenten/Ablauf:** Keine neue Schnittstelle; vor jedem geplanten Posting die exakt
+freigegebene Endfassung verwenden und node social-studio/preflight-runner.mjs
+mit JSON auf stdin ausführen. Exit 0 = READY, 2 = BLOCKED, 3 = REVIEW, 1 =
+ungültiges JSON. Die Prüfung selbst darf keine Bestätigung erfinden.
+
+Beispiel mit fiktiven, bereits geprüften Angaben (keine Veröffentlichung):
+~~~json
+{"brand":"judith","platform":"Instagram","account":"@judithunddietorten","format":"reel","kind":"advertising","hook":"Baden: Glück kann man verschenken 🍀","caption":"Eigenwerbung | Glücksbringer in Baden entdecken.","cta":"Im Laden vorbeikommen","ctaType":"offline","goal":"Bestätigte Verkäufe","editorial":[true,true,true,true,true,true,true,true],"evidence":{"account":true,"facts":true,"rights":true,"disclosure":true,"visual":true,"cta":true,"approval":true},"testMode":"none","backlinkReview":"not-applicable"}
+~~~
+Wenn ein Link eingesetzt wird, sind url und evidence.link=true zusätzlich erforderlich.
+Bei Test-Modus native-trial bzw. ab-plan: testVariable, control, variant und
+evidence.testComparable=true; native-trial zusätzlich evidence.trial=true.
+Verbleibende Hinweise dürfen nur mit evidence.advisoriesReviewed=true und einer
+nichtleeren advisoryNote als bewusst geprüft markiert werden.
+
+Das Gate verifiziert nicht selbst den Inhalt externer Angebote, Rechte, Bildqualität
+oder Kontoberechtigungen. Es verwendet dafür den tatsächlich erbrachten Nachweis
+des Operators und automatisiert den Status. Native Meta/TikTok/Google/Buffer-UIs
+werden dadurch nicht technisch abgefangen. Für diese muss die veröffentlichende
+Automation den Runner vor dem Senden aufrufen. Kein neues Abo, keine Werbeausgaben,
+kein neuer Token.
+
+Tests: node --test social-studio/preflight.test.mjs. Browserprüfung auf dem
+vorhandenen Social-Studio-Einstieg ist Teil der zentralen Playwright-Suite.
