@@ -5,6 +5,7 @@ import {hookLibrary,scoreHook} from './hook-library.mjs';
 import {campaignDna,campaignDraft,CAMPAIGN_CHECKS} from './campaign.mjs';
 import {observationLines,latestMeasurement} from './measurement-client.mjs';
 import {mountPreflight} from './preflight-ui.mjs';
+import {mountUtm} from './utm-ui.mjs';
 
 // Campaign drafts deliberately stay in this tab and are cleared on account switch.
 let campaignCurrent=null;
@@ -61,6 +62,7 @@ $('campaign-copy').addEventListener('click',()=>{
 
 const brand=$('brand');brand.value=brandKey(new URLSearchParams(location.search).get('konto'));
 const preflightPanel=mountPreflight(()=>brand.value);
+const utmPanel=mountUtm(()=>brand.value);
 function list(parent,items){const ul=document.createElement('ul');for(const v of items){const li=document.createElement('li');li.textContent=v;ul.append(li)}parent.append(ul)}
 function p(parent,content){const el=document.createElement('p');el.textContent=content;parent.append(el)}
 function setupBrand(){
@@ -77,7 +79,7 @@ function setupBrand(){
  $('profile-result').textContent='0 von 100 Punkten geprüft';
  const review=$('editorial-checks');review.replaceChildren();
  function refreshEditorial(){const result=editorialReview([...review.querySelectorAll('input')].map(e=>e.checked));$('editorial-result').textContent=result.done+' von '+result.total+' Redaktionsschritten geprüft. Keine automatische Freigabe.';}
- EDITORIAL_STEPS.forEach((v,i)=>{const label=document.createElement('label');label.className='check';const input=document.createElement('input');input.type='checkbox';input.id='editorial-'+i;input.addEventListener('change',refreshEditorial);label.append(input,document.createTextNode((i+1)+'. '+v));review.append(label)});refreshEditorial();preflightPanel.reset();
+ EDITORIAL_STEPS.forEach((v,i)=>{const label=document.createElement('label');label.className='check';const input=document.createElement('input');input.type='checkbox';input.id='editorial-'+i;input.addEventListener('change',refreshEditorial);label.append(input,document.createTextNode((i+1)+'. '+v));review.append(label)});refreshEditorial();preflightPanel.reset();utmPanel.reset();
  $('weekly').replaceChildren();for(const d of weekPlan(brand.value)){const w=document.createElement('div');w.className='week';const label=document.createElement('label');const id='week-'+d.day;label.htmlFor=id;label.textContent=d.day+' · '+d.format;const input=document.createElement('textarea');input.id=id;input.rows=2;input.value=d.topic;w.append(label,input);$('weekly').append(w)}
  mountConnections(brand.value,loadClient);
  void loadObservations();
