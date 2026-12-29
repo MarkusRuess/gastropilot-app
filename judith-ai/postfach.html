@@ -190,6 +190,7 @@ jdComposeForm.addEventListener('submit',async e=>{
 const loading=document.getElementById('loading');
 let jdPreloadPromise=null;
 let cookieUi;
+let jdRefreshAfterPhotoSave=()=>{};
 function jdPreloadData(session){
  if(jdPreloadPromise)return jdPreloadPromise;
  jdPreloadPromise=fetch('https://sjnwfwcpgwsavygewwzb.supabase.co/functions/v1/judith-ai-inbox?view=customers',{headers:{Authorization:'Bearer '+session.access_token,apikey:'sb_publishable__tucXG-IQGUhibMqMSUzCw_5RnH_sbQ'},cache:'no-store'})
@@ -256,6 +257,8 @@ window.addEventListener('focus',()=>{if(document.getElementById('judith-calendar
 
 let jcLoading=false;
 function jdInvalidateOrderCaches(){jdPreloadPromise=null;jdCustomerCache=null;jdCustomerCacheAt=0;sessionStorage.removeItem('jd-calendar-cache-v3');sessionStorage.removeItem('jd-customer-cache-v3');document.dispatchEvent(new Event('judith-orders-changed'))}
+// Only available after the authenticated workspace is initialized.
+jdRefreshAfterPhotoSave=async()=>{jdInvalidateOrderCaches();await jcLoad()};
 async function jdHandlePickup(order,button){button.disabled=true;try{await jdSaveStatus(order,'picked_up')}catch(error){alert('❌ '+error.message)}finally{button.disabled=false}}
 function jcApply(result,source){jdPermissions(result);jc.attachments=result.attachments||[];jc.customers=new Map((result.customers||[]).map(c=>[c.id,c]));jc.orders=(result.inquiries||[]).filter(o=>jdActiveOrder(o)&&/^\d{4}-\d{2}-\d{2}$/.test(o.requested_date||''));jc.loaded=true;document.getElementById('jc-status').textContent=jc.orders.length+' datierte Aufträge und Anfragen'+(source?' · '+source:'');jcRender()}
 try{const cached=sessionStorage.getItem('jd-calendar-cache-v3');if(cached){const parsed=JSON.parse(cached);if(Date.now()-parsed.at<300000)jcApply(parsed.data,'gespeicherte Ansicht')}}catch(e){}
@@ -823,14 +826,13 @@ async function jpoSaveOrder(confirmed){
   if(!jpoDraftId)jpoDraftId=crypto.randomUUID();
   const saved=await jpoCall({action:'save',...fields,confirmed,price_draft_id:jpoDraftId});
   if(!saved.price_linked&&jpoAdvisor)await jpoAdvisor.attachToOrder(saved.id);
-  jpoDraftId=null;jpoAdvisor=null;jdInvalidateOrderCaches();
-  localStorage.setItem('jd-order-updated',String(Date.now()));
+  jpoDraftId=null;jpoAdvisor=null;
   status.textContent=(confirmed?'✅ Auftrag bestätigt und im Kalender gespeichert.':'📝 Offene Anfrage gespeichert; sie erscheint noch nicht im Kalender.')+(!fields.date?' Bitte Abhol-/Lieferdatum ergänzen.':'')+(!emailValid?' ⚠️ E-Mail bitte später korrigieren.':'');
   jpoGet('review').hidden=true;
   jpoGet('wa-response').hidden=true;jpoGet('wa-reply').value='';jpoGet('wa-status').textContent='';
   for(const key of ['name','phone','email','date','occasion','details','price'])jpoGet(key).value='';
   jpoGet('quantity').value='1';
-  if(typeof jcLoad==='function')await jcLoad();
+  try{localStorage.setItem('jd-order-updated',String(Date.now()));await jdRefreshAfterPhotoSave()}catch(refreshError){status.textContent+=' Anzeige bitte neu laden.';console.warn('Judith Auftragsansicht:',refreshError.message)}
  }catch(e){status.textContent='❌ '+e.message;}
  finally{btn.disabled=false;other.disabled=false;}
 }
