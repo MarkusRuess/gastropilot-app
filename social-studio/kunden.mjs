@@ -25,7 +25,20 @@ function renderRequests(rows){
    c.append(el('h3',r.company),el('p',stages[r.status]||'Status prüfen'),el('p',r.contact_email),el('p',r.website));
    c.append(el('p','Kontakt zum angefragten Check am '+new Date(r.consent_at).toLocaleString('de-AT')+' angefordert. Keine Werbeeinwilligung.'));
    if(r.report_draft){const draft=document.createElement('textarea');draft.readOnly=true;draft.rows=7;draft.value=r.report_draft;draft.setAttribute('aria-label','Interner Berichtsentwurf');c.append(draft)}
-   $('requests').append(c);
+   const erase=el('button','Anfrage und Kontaktangaben löschen');erase.type='button';
+   erase.addEventListener('click',async()=>{
+    if(!user||erase.disabled)return;
+    if(!confirm('Diese Anfrage samt Kontaktangaben und Berichtsentwurf dauerhaft löschen? Der separate Firmen- bzw. Vertragsdatensatz bleibt unverändert.'))return;
+    const who=user.id,v=version;erase.disabled=true;
+    try{
+     const {data,error}=await db.from('markus_website_check_requests').delete().eq('id',r.id).eq('business_id',BUSINESS).eq('owner_user_id',who).select('id').single();
+     if(v!==version||user?.id!==who)return;
+     if(error||data?.id!==r.id)throw Error('erase_failed');
+     await load(); 
+    }catch{if(v===version&&user?.id===who)$('requests-status').textContent='Löschen fehlgeschlagen. Keine Bestätigung.'}
+    finally{erase.disabled=false}
+   });
+   c.append(erase);$('requests').append(c);
  }
 }
 async function loadRequests(who,v){
