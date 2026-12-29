@@ -163,7 +163,7 @@ Modellpreise, Stand 29.12.2026:
   https://docs.grok.com/developers/model-capabilities/video/generation
 
 Die App bleibt getrennt vom vorhandenen Grok-Webabo: autorisierte Grok-Browser-
-Arbeit nutzt das bestehende Grok-Konto und dessen Kontingent; diese Vorschau
+Arbeit nutzt das bestehende Grok-Konto und dessen Kontingent. Dies bleibt die bevorzugte Produktionsmethode; die vorhandene Textdatei und der neue Knopf für die erste Schlüsselaufnahme liefern ausschließlich Prompt-Text. Diese Vorschau
 meldet weder API-Schlüssel noch dortigen Verbrauch zurück. Kein zusätzliches
 Abo, keine Ausgabe, kein Key-Formular, kein Upload, kein Provider-Netzwerk,
 keine Hintergrundgenerierung, keine tatsächliche Budgetfreigabe. Die
