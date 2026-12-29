@@ -90,3 +90,53 @@ kein neuer Token.
 
 Tests: node --test social-studio/preflight.test.mjs. Browserprüfung auf dem
 vorhandenen Social-Studio-Einstieg ist Teil der zentralen Playwright-Suite.
+
+
+## Kampagnen-Links / UTM (29.12.2026)
+
+Im bestehenden Social Studio befindet sich vor dem Qualitäts-Gate ein lokaler
+UTM-Generator. Der Kanal ergibt das Medium: Facebook, Instagram, TikTok,
+YouTube und X erhalten utm_medium=organic_social; Google-Unternehmensprofil
+erhält utm_medium=organic_local. Der Generator erzeugt einen stabilen,
+lesbaren utm_campaign-Slug und optional utm_content für genau die
+benannte Motiv- bzw. Testvariante. Keine Personen-/Kundendaten eingeben.
+Ein neuer Link wird nur erstellt, nicht gesendet, und bestehende veröffentlichte
+Posts bleiben unverändert.
+
+Zugelassen sind bekannte öffentliche HTTPS-Domains der bestehenden Marken
+(judithwalli.at, dasfriedrich.at, markusruess.at, friedrichpark.at und
+genussweltbaden.at). Andere bekannte Marken und die gemeinsame Genusswelt
+erfordern die bestätigte Partnerkampagne. Fremde unbekannte Domains werden
+nicht automatisch verändert. Konto-/Checkout-/Login- und URLs mit erkennbar
+privaten, sensiblen oder signierten Parametern werden abgelehnt. Bestehende
+gewöhnliche Query-Parameter und Anker bleiben erhalten. Kompatible vorhandene
+UTM bleiben bestehen; widersprüchliche, doppelte oder ungewöhnliche
+utm_-Parameter werden nicht überschrieben. Bei Konflikten den Original-Link
+beibehalten und die Kampagnendaten klären, niemals blind Tracking dranhängen.
+
+Die Übernahme aus dem KampagnenPilot und in den Vorab-Check ist jeweils
+ein bewusster Klick. Die neue exakte URL muss geöffnet, mobil geprüft und in
+der Vorab-Prüfung erneut bestätigt werden (auch die Partnerkampagne).
+Kein Link wird nachträglich in bestehende Beiträge eingebaut.
+
+Für den Agentenablauf exportiert social-studio/utm.mjs die pure Funktion
+utmCampaignLink(input). Beispiel:
+
+~~~json
+{"brand":"judith","source":"instagram","url":"https://judithwalli.at/hochzeitstorten-planer/","campaign":"Hochzeitstorten Planer 2027","variant":"Hook A"}
+~~~
+
+Das Ergebnis enthält bei ok=true die link-Eigenschaft für die
+konkrete unveröffentlichte Entwurfsfassung sowie den Messplan. Im
+markenübergreifend freigegebenen Fall zusätzlich partnerApproved=true.
+Bei Fehlern ist link=null; keine alternativen Domains erraten.
+
+UTM ist eine Linkkennzeichnung, kein neues Analytics-Instrument, kein
+Cookie-Banner und keine Datenerfassung durch dieses Werkzeug.
+Nach 24 Stunden und sieben Tagen bestätigte Klicks, Sitzungen (nur bei
+bestehender Analytics-Erfassung), Anfragen und Bestellungen getrennt prüfen;
+Umsatz nur bei tatsächlich belegter Zuordnung ausweisen. Keine Reichweiten-
+oder Umsatzgarantie. Kein neues Abo, keine Werbeausgaben.
+
+Tests: node --test social-studio/utm.test.mjs. Zentrale Browserprüfung
+für Generierung, Konfliktschutz, Markenwechsel und Übergabe an den Vorab-Check.
