@@ -27,6 +27,22 @@
 <button id="campaign-create" type="button">Kampagnenentwürfe erstellen</button><p id="campaign-status" role="status"></p><div id="campaign-output"></div>
 <div id="campaign-review" hidden><h3>Freigabe-Checkliste</h3><p>Nur tatsächlich geprüfte Schritte markieren. Das ist keine technische Veröffentlichungsfreigabe.</p><div id="campaign-checks"></div><p id="campaign-review-status" role="status"></p><p id="campaign-measurement"></p><p><a href="#performance">→ Zur Erfolgskontrolle</a></p><button id="campaign-copy" type="button">Gesamtbriefing zum Kopieren öffnen</button><label id="campaign-copy-label" for="campaign-brief" hidden>Gesamtbriefing</label><textarea rows="12" id="campaign-brief" hidden readonly></textarea></div></section>
 <section id="editorial-standard"><h2>Redaktionsstandard · 8 Schritte</h2><p>Für alle Marken, Posts, Reels und Serien. Bei kurzen Formaten sinnvoll verdichten, nicht künstlich verlängern. Markiere nur tatsächlich geprüfte Schritte. Dies ist keine Erfolgsgarantie und keine Veröffentlichungsfreigabe.</p><div id="editorial-checks"></div><p id="editorial-result" role="status"></p></section>
+<section id="utm-studio"><h2>Kampagnen-Links · UTM</h2>
+<p>Vor der Freigabe eindeutige Links für einen Kanal erstellen. UTM-Parameter helfen, Quellen auseinanderzuhalten, sofern bereits passende Analytics-Daten vorliegen. Keine Installation von Tracking, keine neuen Cookies, keine automatische Veröffentlichung.</p>
+<button type="button" id="utm-use-campaign">Ziel-Link aus KampagnenPilot übernehmen</button>
+<label for="utm-url">Öffentlicher Ziel-Link (HTTPS)</label><input id="utm-url" type="url" maxlength="1800" placeholder="https://judithwalli.at/hochzeitstorten-planer/">
+<label for="utm-source">Quelle</label><select id="utm-source"><option value="">Bitte wählen</option><option value="facebook">Facebook</option><option value="instagram">Instagram</option><option value="tiktok">TikTok</option><option value="youtube">YouTube</option><option value="google">Google-Unternehmensprofil (organisch lokal)</option><option value="x">X</option></select>
+<p id="utm-medium" class="label" aria-live="polite"></p>
+<label for="utm-campaign">Öffentlicher Kampagnenname (ohne Personen- oder Kundendaten)</label><input id="utm-campaign" maxlength="110" placeholder="z. B. Silvester 2026">
+<label for="utm-variant">Optionale Test-/Motivvariante (ohne Personen- oder Kundendaten)</label><input id="utm-variant" maxlength="80" placeholder="z. B. hook-a">
+<label class="check"><input id="utm-partner" type="checkbox">Konkrete Partnerkampagne für eine andere bekannte Marken- oder Genusswelt-Domain tatsächlich freigegeben.</label>
+<button type="button" id="utm-generate">Kampagnen-Link erstellen</button><p id="utm-result" role="status"></p>
+<label for="utm-output">Erstellter UTM-Link zum Kopieren</label><textarea id="utm-output" rows="3" readonly></textarea>
+<button type="button" id="utm-copy" disabled>Link zum Kopieren markieren</button><button type="button" id="utm-preflight" disabled>Link in Vorab-Check übernehmen</button>
+<div id="utm-measurement" aria-live="polite"></div>
+<p class="label">Bestehende Links und Kampagnen werden nicht geändert. Widersprüchliche oder sensible Parameter werden nicht überschrieben; externe unbekannte Domains bleiben unverändert. Zielseite zusätzlich tatsächlich öffnen und im Vorab-Check bestätigen.</p>
+</section>
+
 <section id="preflight"><h2>Vor dem Posten · Qualitäts-Gate</h2>
 <p>Der Prüfbericht wird bei jeder Änderung neu berechnet. Rot blockiert, Gelb zeigt Hinweise, Grün bedeutet nur, dass die hier abgeprüften Voraussetzungen erfüllt sind. Kein Post wird versendet. Externe Konten, Fakten, Rechte und Ziel-Links müssen tatsächlich geprüft sein.</p>
 <button type="button" id="preflight-use-draft">Einstieg und Caption aus Social Studio übernehmen</button>

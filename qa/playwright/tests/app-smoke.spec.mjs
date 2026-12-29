@@ -467,3 +467,41 @@ test('@smoke Social Studio preflight blocks incomplete drafts and resets evidenc
  await expect(page.locator('#preflight-hook')).toHaveValue('');
  await expect(page.locator('#preflight-status')).toContainText('GESPERRT');
 });
+
+
+test('@smoke Social Studio UTM generates safe channel link and resets preflight confirmations', async ({page})=>{
+ await page.goto(origin+'/social-studio/index.html?konto=judith');
+ await page.locator('#utm-url').fill('https://judithwalli.at/hochzeitstorten-planer/?lang=de#planer');
+ await page.locator('#utm-source').selectOption('instagram');
+ await page.locator('#utm-campaign').fill('Hochzeitstorten Planer 2027');
+ await page.locator('#utm-variant').fill('Hook A');
+ await page.locator('#utm-generate').click();
+ await expect(page.locator('#utm-result')).toContainText('Link erstellt');
+ await expect(page.locator('#utm-output')).toHaveValue('https://judithwalli.at/hochzeitstorten-planer/?lang=de&utm_source=instagram&utm_medium=organic_social&utm_campaign=hochzeitstorten-planer-2027&utm_content=hook-a#planer');
+ await page.locator('#preflight-evidence-approval').check();
+ await page.locator('#utm-preflight').click();
+ await expect(page.locator('#preflight-url')).toHaveValue(/utm_campaign=hochzeitstorten-planer-2027/);
+ await expect(page.locator('#preflight-cta-type')).toHaveValue('link');
+ await expect(page.locator('#preflight-evidence-approval')).not.toBeChecked();
+ await expect(page.locator('#preflight-status')).toContainText('GESPERRT');
+ await page.locator('#utm-url').fill('https://judithwalli.at/?utm_source=facebook');
+ await expect(page.locator('#utm-output')).toHaveValue('');
+ await expect(page.locator('#utm-preflight')).toBeDisabled();
+ await page.locator('#utm-generate').click();
+ await expect(page.locator('#utm-result')).toContainText('weicht ab');
+ page.once('dialog',d=>d.accept());
+ await page.locator('#brand').selectOption('friedrich');
+ await expect(page.locator('#utm-url')).toHaveValue('');
+ await page.locator('#utm-url').fill('https://judithwalli.at/hochzeitstorten-planer/');
+ await page.locator('#utm-source').selectOption('google');
+ await page.locator('#utm-campaign').fill('Hochzeit 2027');
+ await page.locator('#utm-generate').click();
+ await expect(page.locator('#utm-result')).toContainText('Partner');
+ await page.locator('#utm-partner').check();
+ await page.locator('#utm-generate').click();
+ await expect(page.locator('#utm-output')).toHaveValue(/utm_medium=organic_local/);
+ await expect(page.locator('#utm-result')).toContainText('bestätigte Partnerkampagne');
+ await page.locator('#utm-variant').fill('Neues Motiv');
+ await expect(page.locator('#utm-partner')).not.toBeChecked();
+ await expect(page.locator('#utm-output')).toHaveValue('');
+});
