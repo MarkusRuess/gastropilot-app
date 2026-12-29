@@ -382,6 +382,10 @@ test('@smoke Website-Check inbox renders owner-only contact requests and drafts 
  await expect(page.locator('#requests')).not.toContainText('wrong@example.org');
  await expect(page.getByRole('textbox',{name:'Interner Berichtsentwurf'})).toHaveValue('Interner Testbericht');
  await expect(page.locator('#requests')).toContainText('Keine Werbeeinwilligung');
+ const erase=page.getByRole('button',{name:'Anfrage und Kontaktangaben löschen'});
+ await expect(erase).toHaveCount(1);
+ page.once('dialog',d=>d.dismiss());await erase.click();
+ await expect(page.locator('#requests')).toContainText('office@example.org');
  expect(calls).toEqual([]);
 });
 
