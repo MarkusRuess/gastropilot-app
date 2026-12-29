@@ -8,9 +8,10 @@ export function mountUtm(getBrand){
   latest=null;$('utm-output').value='';$('utm-result').textContent='';$('utm-measurement').replaceChildren();$('utm-copy').disabled=true;$('utm-preflight').disabled=true;
   const source=value('source');$('utm-medium').textContent=source?'Medium: '+(source==='google'?'organic_local (Google-Unternehmensprofil)':'organic_social (organischer Social-Beitrag)'):'';
  }
- for(const id of ids){const el=$('utm-'+id);el.addEventListener(el.tagName==='SELECT'?'change':'input',invalidate);}
+ function changedDraft(){$('utm-partner').checked=false;invalidate();}
+ for(const id of ids){const el=$('utm-'+id);el.addEventListener(el.tagName==='SELECT'?'change':'input',changedDraft);}
  $('utm-partner').addEventListener('change',invalidate);
- $('utm-use-campaign').addEventListener('click',()=>{$('utm-url').value=$('campaign-url').value;invalidate();$('utm-url').focus();});
+ $('utm-use-campaign').addEventListener('click',()=>{$('utm-url').value=$('campaign-url').value;changedDraft();$('utm-url').focus();});
  $('utm-generate').addEventListener('click',()=>{
   invalidate();
   const report=utmCampaignLink({brand:getBrand(),url:value('url'),source:value('source'),campaign:value('campaign'),variant:value('variant'),partnerApproved:$('utm-partner').checked});
