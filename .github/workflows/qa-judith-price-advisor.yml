@@ -22,6 +22,8 @@ jobs:
       - run: node scripts/test-judith-purchase-advisor-browser.mjs
       - run: node --check judith-ai/price-advisor.js
       - run: node scripts/check-judith-inline.mjs
+      - run: node --test judith-ai/whatsapp-inquiry.test.mjs
+      - run: node scripts/test-judith-whatsapp-browser.mjs
       - name: Live endpoint refuses anonymous requests
         run: |
           code=$(curl --silent --show-error --output /tmp/price-anon.json --write-out '%{http_code}' --request POST --header 'Content-Type: application/json' --data '{"action":"calculate","portions":20}' https://sjnwfwcpgwsavygewwzb.supabase.co/functions/v1/judith-ai-price-advisor)
