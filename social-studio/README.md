@@ -141,3 +141,52 @@ oder Umsatzgarantie. Kein neues Abo, keine Werbeausgaben.
 
 Tests: node --test social-studio/utm.test.mjs. Zentrale Browserprüfung
 für Generierung, Konfliktschutz, Markenwechsel und Übergabe an den Vorab-Check.
+
+## Cinema Studio · Grok Imagine API-Vorbereitung (29.12.2026)
+
+Absichtlich ausschließlich lokal: nach dem Erstellen eines Regieplans kann die
+erste geplante Schlüsselaufnahme oder der ganze Plan mit 1–3 angenommenen
+Versuchen je Einstellung, 1–62 gleichartigen Produktionen im Monat und optional
+einer Bild-Eingabe je Versuch kalkuliert werden. Alle Preisbeträge werden in
+USD-Cent als ganze Zahlen berechnet. Der Schätzwert berücksichtigt bereits
+verwendete Annahmen für Wiederholungen und Bild-Eingaben, nicht Steuern,
+Wechselkurse, andere Dienste oder serverseitig beobachteten Verbrauch.
+
+Modellpreise, Stand 29.12.2026:
+- Lite (480p/720p/1080p): 2/3/14 US-Cent je generierter Sekunde,
+  1 US-Cent je Bild-Eingabe; 1080p aus 720p hochskaliert.
+  https://docs.grok.com/developers/models/grok-imagine-video-1.5-lite
+- Standard (480p/720p/1080p): 8/14/25 US-Cent je generierter Sekunde,
+  1 US-Cent je Bild-Eingabe; natives 1080p bei Text/Bild.
+  https://docs.grok.com/developers/models/grok-imagine-video-1.5
+- Beide Modelle: Clip-Dauer 1–15 Sekunden; API-Details
+  https://docs.grok.com/developers/model-capabilities/video/generation
+
+Die App bleibt getrennt vom vorhandenen Grok-Webabo: autorisierte Grok-Browser-
+Arbeit nutzt das bestehende Grok-Konto und dessen Kontingent; diese Vorschau
+meldet weder API-Schlüssel noch dortigen Verbrauch zurück. Kein zusätzliches
+Abo, keine Ausgabe, kein Key-Formular, kein Upload, kein Provider-Netzwerk,
+keine Hintergrundgenerierung, keine tatsächliche Budgetfreigabe. Die
+Content-Security-Policy bleibt connect-src 'none'. Die API-Ausgabe ist ein
+nicht ausführbarer, explizit blockierter Entwurf. Keine automatischen Retries.
+Der bisherige manuelle Produktionsauftrag bleibt bestehen.
+
+Für eine spätere separate, ausdrücklich genehmigte API-Aktivierung wären
+Anbieter-Billing, serverseitig verifizierte Identität/Mandant, serverseitiges
+Secret, serverseitig neu berechneter aktueller Tarif, atomare Reservierung des
+vollständigen Maximalbetrags VOR jeder Provider-Anfrage, ein verifiziertes
+anderweitig noch nicht ausgeschöpftes Monatslimit, Idempotenz/Doppelauftrags-
+schutz, kein Retry ohne erneute Reservierung, nur freigegebene Bilder und
+sichere private Resultat-Ablage nötig. Unklarer Preis, fehlender Schlüssel,
+fehlende Freigabe, unverifizierte Budgetdaten, parallele Reservierung oder
+Provider-Fehler müssen fehlersicher behandelt werden. Fehler/Timeout nach
+Anfrage nicht automatisch erneut senden oder noch nicht bestätigte Kosten
+zurückbuchen. Die bestehende geschützte Foto-KI-Reserve ist KEIN Nachweis, dass
+die Film-API über dieselben Rechte oder genehmigte Kosten verfügt. Deren Guard
+ist nur ein Architekturvorbild; kein bestehendes Budget umwidmen. Die
+Vorschau fügt absichtlich keine produktive Edge-Funktion oder Migration hinzu.
+
+Tests: node --test social-studio/grok-video-preflight.test.mjs social-studio/cinema.test.mjs.
+Browserprüfung am gewöhnlichen Cinema-Studio-Einstieg in der vorhandenen
+zentralen Playwright-Suite. Kosten und Schutzstatus bleiben auch bei
+Markenwechseln und ungültigen Eingaben nachvollziehbar.
