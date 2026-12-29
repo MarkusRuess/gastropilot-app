@@ -35,6 +35,7 @@ $('generate').addEventListener('click',()=>{
  } catch(e){plan=null;$('result').hidden=true;clearGrok();$('status').textContent=e.message}
 });
 function count(){const n=$('checklist').querySelectorAll('input:checked').length;$('check-status').textContent=n+' von '+plan.checklist.length+' Qualitätsprüfungen markiert. Keine automatische Freigabe.';}
+$('copy-key').addEventListener('click',async()=>{if(!plan)return;try{await navigator.clipboard.writeText(plan.shots[0].prompt);$('copy-status').textContent='Nur die erste Schlüsselaufnahme kopiert. Kein Auftrag bei Grok gesendet.'}catch{const first=$('shots').querySelector('details');if(first)first.open=true;$('copy-status').textContent='Erster Prompt geöffnet. Bitte den Text manuell kopieren.'}});
 $('copy').addEventListener('click',async()=>{if(!plan)return;try{await navigator.clipboard.writeText(plan.master);$('copy-status').textContent='Auftrag kopiert.'}catch{$('master').select();$('copy-status').textContent='Text markiert. Bitte über Kopieren übernehmen.'}});
 $('download').addEventListener('click',()=>{if(!plan)return;const url=URL.createObjectURL(new Blob([plan.master],{type:'text/plain;charset=utf-8'}));const a=document.createElement('a');a.href=url;a.download='Cinema-Studio-'+plan.brand+'.txt';a.click();setTimeout(()=>URL.revokeObjectURL(url),2000)});
 
