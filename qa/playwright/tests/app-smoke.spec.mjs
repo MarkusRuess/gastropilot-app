@@ -434,3 +434,36 @@ test('@smoke Campaign draft content is separate for all brands and never invents
   expect(campaignDraft('unknown',{topic:'X',facts:'Test'}).error).toBeTruthy();
   expect(campaignDraft('markus',{topic:'X',facts:'Test',url:'http://example.test'}).error).toBeTruthy();
 });
+
+
+test('@smoke Social Studio preflight blocks incomplete drafts and resets evidence after edits/account changes', async ({page})=>{
+ await page.goto(origin+'/social-studio/index.html?konto=judith');
+ await expect(page.locator('#preflight-status')).toContainText('GESPERRT');
+ await page.locator('#preflight-platform').selectOption('Instagram');
+ await page.locator('#preflight-account').fill('@judithunddietorten');
+ await page.locator('#preflight-format').selectOption('reel');
+ await page.locator('#preflight-kind').selectOption('advertising');
+ await page.locator('#preflight-hook').fill('Baden: Glück kann man verschenken 🍀');
+ await page.locator('#preflight-caption').fill('Eigenwerbung | Glücksbringer in Baden entdecken.');
+ await page.locator('#preflight-cta').fill('Vor Ort besuchen');
+ await page.locator('#preflight-cta-type').selectOption('offline');
+ await page.locator('#preflight-goal').fill('Bestätigte Verkäufe');
+ await page.locator('#preflight details').filter({hasText:'SEO / Backlinks'}).locator('summary').click();
+ await page.locator('#preflight-backlinks').selectOption('not-applicable');
+ for(const id of ['account','facts','rights','disclosure','visual','cta','approval'])await page.locator('#preflight-evidence-'+id).check();
+ for(let i=0;i<8;i++)await page.locator('#editorial-'+i).check();
+ await expect(page.locator('#preflight-status')).toContainText('VORBEREITET');
+ await page.locator('#preflight-export').click();
+ const report=JSON.parse(await page.locator('#preflight-json').inputValue());
+ expect(report.status).toBe('READY');expect(report.scope.brand).toBe('judith');
+ expect(report.measurement.windowsHours).toEqual([24,168]);
+ await page.locator('#preflight-caption').fill('Geänderte Inhalte');
+ await expect(page.locator('#preflight-evidence-approval')).not.toBeChecked();
+ await expect(page.locator('#preflight-status')).toContainText('GESPERRT');
+ await expect(page.locator('#preflight-json')).toBeHidden();
+ page.once('dialog',d=>d.accept());
+ await page.locator('#brand').selectOption('friedrich');
+ await expect(page.locator('#preflight-account')).toHaveValue('');
+ await expect(page.locator('#preflight-hook')).toHaveValue('');
+ await expect(page.locator('#preflight-status')).toContainText('GESPERRT');
+});
