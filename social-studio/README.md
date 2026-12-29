@@ -75,6 +75,7 @@ Beispiel mit fiktiven, bereits geprüften Angaben (keine Veröffentlichung):
 {"brand":"judith","platform":"Instagram","account":"@judithunddietorten","format":"reel","kind":"advertising","hook":"Baden: Glück kann man verschenken 🍀","caption":"Eigenwerbung | Glücksbringer in Baden entdecken.","cta":"Im Laden vorbeikommen","ctaType":"offline","goal":"Bestätigte Verkäufe","editorial":[true,true,true,true,true,true,true,true],"evidence":{"account":true,"facts":true,"rights":true,"disclosure":true,"visual":true,"cta":true,"approval":true},"testMode":"none","backlinkReview":"not-applicable"}
 ~~~
 Wenn ein Link eingesetzt wird, sind url und evidence.link=true zusätzlich erforderlich.
+Bei einem bekannten markenübergreifenden CTA-Link (z. B. Friedrich verweist auf Judith) zusätzlich evidence.partner=true nur für die tatsächlich freigegebene gemeinsame Kampagne. Ein erkanntes falsches Veröffentlichungs-Konto bleibt unabhängig davon gesperrt.
 Bei Test-Modus native-trial bzw. ab-plan: testVariable, control, variant und
 evidence.testComparable=true; native-trial zusätzlich evidence.trial=true.
 Verbleibende Hinweise dürfen nur mit evidence.advisoriesReviewed=true und einer
