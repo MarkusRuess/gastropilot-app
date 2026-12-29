@@ -536,6 +536,9 @@ test('@smoke Cinema Studio Grok estimates actual generated seconds with no provi
  await expect(page.locator('#grok-preflight')).toBeVisible();
  await expect(page.locator('#grok-project-cost')).toContainText('0,30');
  await expect(page.locator('#grok-preflight button')).toBeDisabled();
+ await expect(page.getByRole('heading',{name:'3. Bestehendes Grok-Webabo · Produktionsauftrag'})).toBeVisible();
+ await page.locator('#copy-key').click();
+ await expect(page.locator('#copy-status')).toContainText(/Schlüsselaufnahme|Erster Prompt/);
  await page.locator('#grok-scope').selectOption('all');
  await page.locator('#grok-attempts').selectOption('2');
  await page.locator('#grok-projects').fill('30');
