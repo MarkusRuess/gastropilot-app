@@ -234,6 +234,9 @@ test('@smoke Social Studio checks German content locally on each business entry'
   await expect(page.locator('#hooks button')).toHaveCount(3);
   await page.locator('#hooks button').first().click();
   await expect(page.locator('#hook-result')).toContainText('Text-Check');
+  await page.locator('#hook-library-details summary').click();
+  await expect(page.locator('#hook-library button')).toHaveCount(26);
+  await expect(page.locator('#hook-result')).toContainText('Glaubwürdigkeit');
   await page.getByLabel('Text für dein Reel').fill('Punschkrapferl in Baden – welche Sorte magst du?');
   await page.getByRole('button',{name:'Text prüfen'}).click();
   await expect(page.locator('#caption-result')).toContainText('Vorschau der ersten 125 Zeichen');
@@ -255,6 +258,10 @@ test('@smoke Social Studio checks German content locally on each business entry'
   page.once('dialog',d=>d.accept());
   await page.getByLabel('Konto',{exact:true}).selectOption('markus');
   await expect(page.locator('#account')).toContainText('@mrschwanberg');
+  await page.getByLabel('Serienformat unter Markus').selectOption('retro');
+  await page.getByLabel('Thema',{exact:true}).fill('Martin und Sabine');
+  await page.getByRole('button',{name:'Drei Einstiege vorschlagen'}).click();
+  await expect(page.locator('#hooks button').first()).toContainText('Martin und Sabine');
   expect(httpRequests.every(r=>r.startsWith(origin))).toBe(true);
   for (const [path,k] of [['/facebook-markus/index.html','markus'],['/meta-judith/index.html','judith'],['/meta-friedrich/index.html','friedrich']]) {
     const html=await readFile(root+path.slice(1),'utf8');
