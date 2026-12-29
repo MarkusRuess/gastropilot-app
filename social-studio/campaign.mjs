@@ -1,0 +1,38 @@
+// Campaign drafts are deterministic, editable and cost-free. No API, customer data or publishing.
+export const CAMPAIGN_DNA=Object.freeze({
+ markus:Object.freeze({name:'Markus Ruess',color:'Elfenbein · Nachtblau · Champagnergold',voice:'Persönlich, konkret, unternehmerisch; Nutzen zeigen statt versprechen.',visual:'Echte Vorher/Nachher-Belege, ruhiger Color Reveal, klare Produktdemo.',lead:'Eine Idee, die den Alltag leichter macht:',question:'Welcher Arbeitsschritt kostet dich am meisten Zeit?',cta:'Mehr erfahren',goal:'Qualifizierte Anfragen und Profilbesuche',website:true}),
+ judith:Object.freeze({name:'Judith und die Torten',color:'Rosé · Elfenbein · Schokoladenbraun',voice:'Warm, elegant, handwerklich; keine erfundenen Worte von Judith.',visual:'Echte Produktfotos, natürliches Licht, feine Detailaufnahmen; Produkte nicht künstlich verändern.',lead:'Für die besonderen Augenblicke:',question:'Was macht diesen Moment für dich besonders?',cta:'Unverbindlich anfragen',goal:'Tortenanfragen und Bestellungen',website:true}),
+ friedrich:Object.freeze({name:'Das Friedrich',color:'Dunkelgrün · Creme · dezentes Gold',voice:'Einladend, lebendig, elegant; Baden erleben.',visual:'Echte Gäste, Getränke und Atmosphäre, Tageslicht zum Abendlicht, natürlich.',lead:'Der Abend beginnt im Friedrich.',question:'Mit wem würdest du diesen Moment teilen?',cta:'Das Friedrich entdecken',goal:'Reservierungen, Bestellungen und Besuche',website:true}),
+ dynastie:Object.freeze({name:'Baden – Die Dynastie',color:'Warmes Gold · Creme · tiefes Petrol',voice:'Schnell, emotional, glamourös; echte Dialoge, eigene Geschichte.',visual:'Baden bei Wien, natürliche Darsteller, Blickkontakt, Spannungswechsel; KI-Hinweis im Abspann.',lead:'In Baden bleibt kein Geheimnis für immer verborgen.',question:'Wem würdest du in dieser Geschichte vertrauen?',cta:'Für die Fortsetzung folgen',goal:'Wiedergabedauer, Rückkehr und Follower',website:false,series:true}),
+ mira:Object.freeze({name:'Mira Navell',color:'Neutrale Basis · warmer Akzent',voice:'Klar, hilfreich, transparent; keine unbelegten Produkt- oder Einkommensversprechen.',visual:'Konkrete Anwendung, begeisternde Details, Werbehinweis bei Partnerschaft.',lead:'Ein Blick auf die konkrete Anwendung:',question:'Würdest du das ausprobieren?',cta:'Mehr erfahren',goal:'Bestätigte Klicks und Verkäufe',website:false}),
+ park:Object.freeze({name:'Friedrich Park',color:'Grün · gedecktes Creme · Anthrazit',voice:'Sachlich, zuverlässig, regional; Angebot nur bei bestätigter Verfügbarkeit.',visual:'Echte Standort- und Containerbilder, Größen und Zugang sichtbar machen.',lead:'Platz für deine Ideen:',question:'Wofür brauchst du zusätzlichen Platz?',cta:'Verfügbarkeit anfragen',goal:'Qualifizierte Mietanfragen und Besichtigungen',website:true})
+});
+export const RETRO_DNA=Object.freeze({name:'Baden, als wär’s 1986',color:'Warmweiß · gedecktes Bordeaux · nostalgische Pastelltöne',voice:'Romantisch, natürlich, österreichisch; viel Knistern und Spannung.',visual:'Baden bei Wien 1986, Martin und Sabine, echte Blickkontakte, Synthpop-Stimmung ohne fremde Musik.',lead:'Baden, 1986. Manchmal verändert ein Augenblick alles.',question:'Wird ihre Liebe die Wahrheit überstehen?',cta:'Für die nächste Folge folgen',goal:'Wiedergabedauer, Rückkehr und Follower',website:false,series:true});
+export function campaignDna(brand,format='brand'){if(brand==='markus'&&format==='retro')return RETRO_DNA;return Object.hasOwn(CAMPAIGN_DNA,brand)?CAMPAIGN_DNA[brand]:null}
+const line=(v,max)=>String(v??'').trim().replace(/\r?\n/g,' ').replace(/\s+/g,' ').slice(0,max);
+const block=(...parts)=>parts.filter(Boolean).join('\n\n');
+const cut=(v,max)=>v.length<=max?v:v.slice(0,max-1).trimEnd()+'…';
+const sentence=v=>v&&/[.!?…]$/.test(v)?v:v+'.';
+export const CAMPAIGN_CHECKS=Object.freeze(['Angebot, Preise, Daten und Verfügbarkeit bestätigt','Originalproduktfoto bzw. authentische Szene, Format mobil geprüft','Bild-, Video- und Musikrechte für jeden Kanal geklärt','Werbe- und KI-Kennzeichnung je Plattform geprüft','Richtige Marke, richtiges Konto, funktionierender Link','Veröffentlichung separat vom Inhaber freigegeben']);
+export function campaignDraft(brand,input={}){
+ const dna=campaignDna(brand,input.format);if(!dna)return {error:'Bitte eine Marke wählen.'};
+ const topic=line(input.topic,160),facts=String(input.facts??'').trim().slice(0,1200),call=line(input.cta,120)||dna.cta;
+ if(!topic||!facts)return {error:'Bitte Thema und mindestens eine bestätigte Information eingeben.'};
+ let url='';if(String(input.url??'').trim()){try{const u=new URL(String(input.url).trim());if(u.protocol!=='https:'||u.username||u.password||!u.hostname.includes('.'))throw Error();url=u.href;}catch{return {error:'Bitte einen gültigen öffentlichen HTTPS-Link verwenden oder das Linkfeld leer lassen.'}}}
+ const title=sentence(topic), disclosure=dna.series?'Fiktive, KI-generierte Serie.':'';
+ const action=sentence(call), click=block(action,url), intro=block(dna.lead,title,facts);
+ const plan=[
+ {id:'facebook',label:'Facebook · Beitrag / Reel',timing:'Tag 1',metric:'Bestätigte Zielaktionen / Aufrufe',text:block(intro,dna.question,click,disclosure),brief:'Originalbild oder 9:16 Reel; im ersten Bild den Anlass zeigen.'},
+ {id:'instagram',label:'Instagram · Reel / Beitrag',timing:'Tag 1',metric:'Profilbesuche, Saves, Anfragen',text:block(dna.lead,title,facts,action+(url?' · Linkziel im Profil nur nach Prüfung.':''),disclosure),brief:'9:16 Reel oder 4:5 Foto. Ein Detail als Einstieg; klare Untertitel.'},
+ {id:'tiktok',label:'TikTok · Kurzvideo',timing:'Tag 2',metric:'Wiedergabedauer, Follower',text:block(title,facts,dna.question,action,disclosure),brief:'15–60 Sekunden. Erster Satz sofort, Schnitte nach Inhalt; kein fremder Ton.'},
+ {id:'youtube',label:'YouTube · Short',timing:'Tag 2',metric:'Durchschnittliche Wiedergabedauer, Abos',text:block('Titel: '+cut(topic+' | '+dna.name,100),'Beschreibung:',facts,action+(url?' · Linkziel im Profil prüfen.':''),disclosure),brief:'9:16, eigenes Titelbild und präzise Untertitel.'},
+ {id:'x',label:'X · Kurzbeitrag',timing:'Tag 3',metric:'Linkklicks / Interaktionen',text:block(cut(title+' '+facts.replace(/\s+/g,' '),url?190:240),cut(action,40),url,disclosure),brief:'Kurz halten; Zeichenzahl und Link vor Freigabe prüfen.'}
+ ];
+ if(dna.website){
+  plan.push({id:'google',label:'Google · Unternehmensprofil',timing:'Tag 1',metric:'Website-Klicks, Anfragen',text:block(title,facts,action),brief:' Nur bei richtiger Google-Unternehmensseite; Link separat als Aktion hinzufügen.'});
+  plan.push({id:'website',label:'Website · SEO-Beitrag',timing:'Tag 1',metric:'Organische Klicks, Anfragen',text:block('Seitentitel: '+cut(topic+' | '+dna.name,65),'Meta-Beschreibung: '+cut(facts.replace(/\s+/g,' '),155),'H1: '+topic,facts,click),brief:'Originalbilder, sinnvoller Alt-Text; Link und mobile Ansicht prüfen.'});
+ }
+ if(!dna.series)plan.push({id:'email',label:'E-Mail · Newsletter-Entwurf',timing:'Tag 3',metric:'Klicks und bestätigte Anfragen',text:block('Betreff: '+cut(topic,65),'Guten Tag,',facts,click,'Herzliche Grüße\n'+dna.name),brief:'Nur an berechtigte oder eingewilligte Empfänger; Abmeldelink und Impressum ergänzen.'});
+ if(dna.website)plan.push({id:'ad',label:'Anzeige · Textentwurf (kein Budget)',timing:'Optional',metric:'Kosten je bestätigter Zielaktion',text:block('Headline: '+cut(topic,60),'Anzeigentext: '+facts,'CTA: '+call,url&&'Ziel: '+url),brief:'Entwurf, kein Start, keine Budgetänderung; dafür separate Freigabe.'});
+ return {dna,topic,plan,checks:CAMPAIGN_CHECKS,measurement:'Nach ca. 24 Stunden und 7 Tagen im Bereich Wirkung & Ergebnisse: '+dna.goal+'. Nur bestätigte Messwerte, keine geschätzten Verkäufe.'};
+}
