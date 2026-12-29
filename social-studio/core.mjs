@@ -105,7 +105,7 @@ export function performanceRows(input){
  for(const [key,items] of groups){
   if(items.size<3)continue;
   const entries=[...items.values()].sort((a,b)=>b.actionRate-a.actionRate||b.actions-a.actions);
-  comparisons.push({key,count:entries.length,top:entries[0],lowest:entries.at(-1)});
+  comparisons.push({key,count:entries.length,top:entries[0],lowest:entries.at(-1),topThree:entries.slice(0,3)});
  }
  return {rows,errors,comparisons};
 }
