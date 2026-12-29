@@ -8,7 +8,7 @@ test('confirmed draft passes the deterministic gate without publishing',()=>{
  assert.deepEqual(r.measurement.windowsHours,[24,168]);assert.equal(r.blockers.length,0);assert.equal(r.advisories.length,0);
 });
 test('all known brands remain individually selectable, unknown brand blocked',()=>{
- for(const key of Object.keys(BRANDS))assert.equal(preflight({...approved(),brand:key}).status,'READY');
+ for(const key of Object.keys(BRANDS))assert.equal(preflight({...approved(),brand:key,account:BRANDS[key].handle}).status,'READY');
  assert.equal(preflight({...approved(),brand:'unknown'}).mayProceed,false);
 });
 test('missing and non-boolean evidence fails closed',()=>{
@@ -46,3 +46,5 @@ test('A/B plans are not presented as native trial publications',()=>{
 test('empty draft never passes',()=>{for(const x of [undefined,null,{},[], 'x'])assert.equal(preflight(x).mayProceed,false);});
 
 test('advisory review must be explicit and include a reason',()=>{const x=approved();x.backlinkReview='pending';x.evidence.advisoriesReviewed=true;assert.equal(preflight(x).status,'REVIEW');x.advisoryNote='Backlink-Prüfung erfolgt separat im Wochencheck.';assert.equal(preflight(x).status,'READY');assert.ok(preflight(x).advisories.length);});
+
+test('recognized cross-brand handles and websites are blocked even if checkbox is set',()=>{for(const account of ['@judithunddietorten','https://instagram.com/judithunddietorten/','https://judithwalli.at/']){const r=preflight({...approved(),brand:'friedrich',account});assert.equal(r.status,'BLOCKED');assert.ok(r.blockers.some(x=>x.code==='destination.mismatch'));}});
