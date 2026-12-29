@@ -32,3 +32,31 @@ jobs:
           name: playwright-app-failures
           path: qa/playwright/test-report/
           retention-days: 3
+
+  website-check-db:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_PASSWORD: local_ci_only
+          POSTGRES_DB: website_check_test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres -d website_check_test"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: node --test supabase/functions/markus-website-check-intake/core.test.mjs
+      - run: psql -h 127.0.0.1 -U postgres -d website_check_test -f qa/sql/markus-website-check-intake.sql
+        env:
+          PGPASSWORD: local_ci_only
