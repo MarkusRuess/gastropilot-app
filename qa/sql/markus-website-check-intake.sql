@@ -57,11 +57,16 @@ set role authenticated;
 select set_config('request.jwt.claim.sub','22222222-2222-4222-8222-222222222222',false);
 do $$ begin
  if (select count(*) from public.markus_website_check_requests)<>0 then raise exception 'cross-tenant request disclosure'; end if;
+ delete from public.markus_website_check_requests;
+ if found then raise exception 'cross-tenant request erasure'; end if;
 end $$;
 select set_config('request.jwt.claim.sub','11111111-1111-4111-8111-111111111111',false);
 do $$ begin
  if (select count(*) from public.markus_website_check_requests)<>15 then raise exception 'owner request visibility'; end if;
  update public.markus_website_check_requests set status='draft_ready',report_draft='Nur interner Testbericht' where domain='example.org' and contact_email='office@example.org';
  if not exists(select 1 from public.markus_website_check_requests where status='draft_ready' and report_draft='Nur interner Testbericht') then raise exception 'owner draft update missing'; end if;
+ delete from public.markus_website_check_requests where domain='example.org' and contact_email='office@example.org';
+ if not found or exists(select 1 from public.markus_website_check_requests where domain='example.org' and contact_email='office@example.org') then raise exception 'owner erasure failed'; end if;
+ if not exists(select 1 from public.markus_customer_leads where domain='example.org' and permission='withdrawn') then raise exception 'related older lead must remain unchanged'; end if;
 end $$;
 reset role;
