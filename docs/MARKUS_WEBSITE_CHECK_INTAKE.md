@@ -47,9 +47,9 @@ No browser-provided owner/business IDs or proposed price fields are accepted.
 
 The initial request status is pending_review. A reviewed internal report can be
 written as report_draft and marked draft_ready; no automatic sending is possible.
-Close the request after handling. Owner must define a reasonable deletion/retention
-policy for contact data; existing records should not be retained indefinitely by
-default. Business contact data is used only for the specific requested check.
+Close the request after handling. The owner inbox has an explicit, confirmed deletion of the entire request record and its contact data and report draft, protected by owner-only RLS. Review pending/closed requests no later than 90 days after receipt; erase when no longer necessary or the contact request is withdrawn, unless specific retention obligations apply. This is a review policy, not automatic deletion. Existing, separate research/contract lead records are not automatically deleted; if they contain personal data, review those explicitly and retain only on a valid basis. No anonymized personal contact data is retained by the intake when its request row is removed. Business contact data is used only for the specific requested check.
+
+The confirmed project's primary database region is eu-west-1 (Ireland). Supabase is a processor; the owner must verify the applicable processing agreement, subprocessors, international support/processing or transfers, and disclose those accurately in the website privacy notice. EU primary storage alone does not establish exclusively EU processing.
 The email/consent is submitter-declared, not independently verified. Do not contact
 unrelated addresses or infer permission for ads. Any outbound message requires
 separate verified authority.
