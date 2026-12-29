@@ -13,6 +13,7 @@ export const PREFLIGHT_EVIDENCE=Object.freeze({
  cta:'Genau eine natürliche Zielhandlung mit ehrlichem Nutzen geprüft.',
  approval:'Konkrete Endfassung und Kanal ausdrücklich oder im gültigen Auftragsrahmen freigegeben.',
  link:'Ziel-Link tatsächlich geöffnet: richtige Zielseite, Inhalt, mobil funktionsfähig und keine irreführende Verfügbarkeit.',
+ partner:'Markenübergreifender Ziel-Link gehört zur tatsächlich freigegebenen Partnerkampagne; korrektes Veröffentlichungs-Konto bleibt unverändert geprüft.',
  trial:'Richtiges Konto und native Test-Reel-Funktion aktuell tatsächlich verfügbar und Freigabe für diese Variante geprüft.'
 });
 export const TEST_VARIABLES=Object.freeze(['hook','cover','caption','cta','duration','first-frame']);
@@ -55,6 +56,7 @@ export function preflight(input={}){
  if(url&&!validLink(url))addB('link.invalid','Nur einen gültigen öffentlichen HTTPS-Link ohne Zugangsdaten eintragen.');
  // The gate does not fetch link targets. Confirmation is an explicit evidence flag.
  if(url&&evidence.link!==true)addB('evidence.link',PREFLIGHT_EVIDENCE.link);
+ if(url&&validLink(url)){const host=new URL(url).hostname.toLowerCase().replace(/^www\./u,'');const other=Object.entries(KNOWN_DESTINATIONS).find(([,aliases])=>aliases.includes(host))?.[0];if(other&&other!==input.brand&&evidence.partner!==true)addB('evidence.partner',PREFLIGHT_EVIDENCE.partner);}
  if(!['link','offline','platform'].includes(input.ctaType))addB('cta.type','Link-, Vor-Ort- oder Plattform-Zielhandlung auswählen.');
  if(input.kind==='advertising'&&caption&&!/\b(?:Eigenwerbung|Werbung|Anzeige)\b/iu.test(caption)&&evidence.nativeAdLabel!==true)
   addB('disclosure.ad','Werblicher Beitrag: klare Kennzeichnung im Text oder belegte native Kennzeichnung fehlt.');
