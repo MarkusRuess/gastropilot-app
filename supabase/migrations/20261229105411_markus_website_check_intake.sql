@@ -20,7 +20,7 @@ create table public.markus_website_check_requests (
 );
 alter table public.markus_website_check_requests enable row level security;
 revoke all on public.markus_website_check_requests from public, anon, authenticated;
-grant select on public.markus_website_check_requests to authenticated;
+grant select,delete on public.markus_website_check_requests to authenticated;
 grant update (status,report_draft,updated_at) on public.markus_website_check_requests to authenticated;
 grant select,insert,update,delete on public.markus_website_check_requests to service_role;
 create policy markus_website_check_owner_select on public.markus_website_check_requests
@@ -30,6 +30,9 @@ create policy markus_website_check_owner_update on public.markus_website_check_r
  for update to authenticated using ((select auth.uid())=owner_user_id and exists (
  select 1 from public.business_members m where m.user_id=(select auth.uid()) and m.business_id=markus_website_check_requests.business_id and m.role='owner'))
  with check ((select auth.uid())=owner_user_id and exists (
+ select 1 from public.business_members m where m.user_id=(select auth.uid()) and m.business_id=markus_website_check_requests.business_id and m.role='owner'));
+create policy markus_website_check_owner_delete on public.markus_website_check_requests
+ for delete to authenticated using ((select auth.uid())=owner_user_id and exists (
  select 1 from public.business_members m where m.user_id=(select auth.uid()) and m.business_id=markus_website_check_requests.business_id and m.role='owner'));
 create index markus_webcheck_owner_status_idx on public.markus_website_check_requests(owner_user_id,status,received_at desc);
 create index markus_webcheck_received_idx on public.markus_website_check_requests(received_at);
