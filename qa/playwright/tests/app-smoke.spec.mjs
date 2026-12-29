@@ -1,4 +1,5 @@
 import {calculatedFriedrichCost} from '../../../friedrich-calculated-cost.mjs';
+import {campaignDna,campaignDraft} from '../../../social-studio/campaign.mjs';
 import { readFile } from 'node:fs/promises';
 import {bonitReceiptAverage} from '../../../bonit-receipt-average.mjs';
 import { expect, test } from '@playwright/test';
@@ -414,4 +415,22 @@ test('@smoke Campaign Studio makes editable account-specific channel drafts with
   await expect(page.locator('#campaign-draft-facebook')).toHaveValue(/Fiktive, KI-generierte Serie/);
   await expect(page.locator('#campaign-draft-google')).toHaveCount(0);
   expect(writes).toEqual([]);expect(external).toEqual([]);
+});
+
+test('@smoke Campaign draft content is separate for all brands and never invents measured results',()=>{
+  const keys=['markus','judith','friedrich','dynastie','mira','park'];
+  const names=new Set();
+  for(const key of keys){
+    const d=campaignDna(key);names.add(d.name);
+    const r=campaignDraft(key,{topic:'Testthema',facts:'Bestätigte Information: Test.',cta:'Informieren'});
+    expect(r.error).toBeUndefined();
+    expect(r.plan.every(x=>typeof x.text==='string'&&x.text.includes('Test'))).toBeTruthy();
+    expect(r.plan.some(x=>x.id==='ad')).toBe(d.website);
+    expect(r.plan.find(x=>x.id==='youtube').text).toContain(d.name);
+    expect(r.measurement).toContain('Nur bestätigte Messwerte');
+  }
+  expect(names.size).toBe(6);
+  expect(campaignDna('judith','retro').name).toBe('Judith und die Torten');
+  expect(campaignDraft('unknown',{topic:'X',facts:'Test'}).error).toBeTruthy();
+  expect(campaignDraft('markus',{topic:'X',facts:'Test',url:'http://example.test'}).error).toBeTruthy();
 });
