@@ -75,7 +75,6 @@ async function go(action){
 el('start').onclick=()=>void go('start');
 el('check').onclick=()=>void go('check');
 el('remove').onclick=()=>{if(confirm('Den gespeicherten Google-Zugang aus GastroPilot entfernen?'))void go('remove');};
-void go('check');
 const postLabels={
  posts_api_disabled:'Google hat die Beitrags-API für dieses Projekt noch nicht aktiviert.',
  posts_denied:'Google erlaubt diesen Beitragszugriff noch nicht.',
@@ -235,3 +234,6 @@ el('park-publish').onclick=async()=>{
  }catch{out.textContent=parkMessages.park_write_uncertain;}
  finally{b.disabled=false;}
 };
+
+// Start only after every editor and connection control has been initialized.
+void go('check');
