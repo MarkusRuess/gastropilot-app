@@ -1,4 +1,4 @@
-import {BRANDS,createPlan} from './cinema-core.mjs';
+import {BRANDS,createPlan,PREMIUM_STEPS} from './cinema-core.mjs';
 const $=id=>document.getElementById(id);
 let brand=new URLSearchParams(location.search).get('konto');
 if(Object.hasOwn(BRANDS,brand))$('brand').value=brand;
@@ -14,6 +14,7 @@ $('photo').addEventListener('change',()=>{
  $('photo-status').textContent='Foto lokal geladen. Bitte im Feld darunter die entscheidenden Details beschreiben.';
 });
 function el(tag,txt){const n=document.createElement(tag);n.textContent=txt;return n}
+for(const step of PREMIUM_STEPS)$('production-steps').append(el('li',step.replace(/^\d+\. /,'')));
 $('brand').addEventListener('change',()=>{setMode();for(const id of ['brief','reference','cast','cta','photo'])$(id).value='';if(imageUrl){URL.revokeObjectURL(imageUrl);imageUrl=null;}$('photo-preview').hidden=true;$('photo-preview').removeAttribute('src');$('photo-status').textContent='';});
 let plan=null;
 function invalidate(){plan=null;$('result').hidden=true;$('status').textContent='';}
@@ -26,7 +27,8 @@ $('generate').addEventListener('click',()=>{
  $('saving').textContent=plan.single;$('master').value=plan.master;$('shots').replaceChildren();$('copy-status').textContent='';
  for(const s of plan.shots){
   const card=el('article','');card.className='shot';card.append(el('h3',s.number+'. '+s.title+' · '+s.start+'–'+s.end+' s'),el('p',s.camera),el('p',s.action),el('p','Ton / Text: '+s.audio));
-  const details=el('details','');details.append(el('summary','Kamera- und Generierungsprompt'),el('pre',s.prompt));card.append(details);$('shots').append(card);
+  const imageDetails=el('details','');imageDetails.append(el('summary','1 · Standbild-Prompt'),el('pre',s.stillPrompt));
+  const motionDetails=el('details','');motionDetails.append(el('summary','2 · Animation ab freigegebenem Standbild'),el('pre',s.motionPrompt));card.append(imageDetails,motionDetails);$('shots').append(card);
  }
  $('checklist').replaceChildren();
  for(const t of plan.checklist){const l=el('label','');l.className='check';const inp=document.createElement('input');inp.type='checkbox';inp.addEventListener('change',count);l.append(inp,document.createTextNode(t));$('checklist').append(l)}
