@@ -1,5 +1,5 @@
 import {reelAction} from './reels.mjs';
-import {APP_ID,PAGE,IG,authorized,exactRelationship,consentUrl,random,hash,goodState,seal,unseal} from './core.mjs';
+import {APP_ID,PAGE,IG,authorizationStatus,expiryDetails,exactRelationship,consentUrl,random,hash,goodState,seal,unseal} from './core.mjs';
 const APP='https://markusruess.github.io';
 const LANDING=APP+'/gastropilot-app/meta-friedrich/';
 const REDIRECT='https://sjnwfwcpgwsavygewwzb.supabase.co/functions/v1/friedrich-meta';
@@ -44,12 +44,14 @@ export function handler(config:{url:string;service:string;anon:string;clientSecr
    const {res,data}=await request(graph+path+'?'+new URLSearchParams(params),{
      headers:bearer?{Authorization:'Bearer '+bearer}:{}
    });
-   if(!res.ok)throw new Failure(res.status===401||data?.error?.code===190?'reauthorize':'permission');
+   if(!res.ok||data?.error)throw new Failure(res.status===401||data?.error?.code===190?'reauthorize':
+     res.status===429||res.status>=500||data?.error?.is_transient===true?'temporary':'permission');
    return data;
  }
  async function verify(access:string){
    const proof=await meta('debug_token',{input_token:access},APP_ID+'|'+clientSecret);
-   if(!authorized(proof?.data,Math.floor(Date.now()/1000)))throw new Failure('permission');
+   const authorization=authorizationStatus(proof?.data,Math.floor(Date.now()/1000));
+   if(authorization!=='verified')throw new Failure(authorization);
    // Never enumerate other business assets. Ask only for the fixed Friedrich Page and account.
    let page=await meta(PAGE,{fields:'id,access_token,instagram_business_account{id},connected_instagram_account{id}'},access);
    const pageToken=page?.access_token;
@@ -60,7 +62,7 @@ export function handler(config:{url:string;service:string;anon:string;clientSecr
    if((page?.instagram_business_account?.id??page?.connected_instagram_account?.id)!==IG)throw new Failure('wrong_account');
    const ig=await meta(IG,{fields:'id,username'},pageToken);
    if(!exactRelationship(page,ig))throw new Failure('wrong_account');
-   return {expiresAt:proof.data.expires_at,pageToken};
+   return {...expiryDetails(proof.data),pageToken};
  }
  return async (req:Request)=>{
    const uri=new URL(req.url);
@@ -111,7 +113,7 @@ export function handler(config:{url:string;service:string;anon:string;clientSecr
      const access=await unseal(key,encrypted,binding(uid));
      const checked=await verify(access);
      if(reels)return json(await reelAction({req,action,uid,version,pageToken:checked.pageToken,rpc,fetcher}));
-     return json({status:'verified',expiresAt:checked.expiresAt});
+     return json({status:'verified',expiresAt:checked.expiresAt,dataAccessExpiresAt:checked.dataAccessExpiresAt});
    }catch(e){return json({status:e instanceof Failure?e.kind:'temporary'},502);}
  };
 }
