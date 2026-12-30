@@ -1,0 +1,29 @@
+name: Google OAuth offline health tests
+on:
+  pull_request:
+    paths:
+      - 'google-unternehmensprofil/**'
+      - 'supabase/functions/google-business-profile-oauth/**'
+      - 'scripts/test-google-offline-health.mjs'
+      - '.github/workflows/google-offline-health.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - uses: denoland/setup-deno@v2
+        with:
+          deno-version: v2.x
+      - name: Node unit and UI runtime tests
+        run: node --test scripts/test-google-offline-health.mjs
+      - name: Deno import check (no network, credentials or runtime invocation)
+        run: deno eval --cached-only 'await import("./supabase/functions/google-business-profile-oauth/index.ts")'
