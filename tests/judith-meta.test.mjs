@@ -45,7 +45,7 @@ test('non-owner cannot start or remove authorization',async()=>{
  assert.equal(res.status,403);assert.equal(calls,2);
 });
 
-test('callback verifies fixed page with a Page token if Meta omits the linked account in account listing',async()=>{
+test('callback verifies fixed page with a Page token if Meta omits the linked account',async()=>{
  const state=random();let saved=false;
  const run=handler({url:'https://db.example',clientSecret:'fixture-app-secret-1234',configId:'123456789012345',key:random(),version:'v24.0'},async(endpoint,options)=>{
   const u=new URL(endpoint);const path=u.pathname;
@@ -55,7 +55,6 @@ test('callback verifies fixed page with a Page token if Meta omits the linked ac
   }
   if(path.endsWith('/oauth/access_token'))return Response.json({access_token:u.searchParams.has('fb_exchange_token')?'long':'short'});
   if(path.endsWith('/debug_token'))return Response.json({data:{is_valid:true,app_id:APP_ID,type:'USER',scopes:SCOPES,expires_at:Math.floor(Date.now()/1000)+3600,data_access_expires_at:0}});
-  if(path.endsWith('/me/accounts'))return Response.json({data:[{id:PAGE}]});
   if(path.endsWith('/'+PAGE))return Response.json(options.headers.Authorization==='Bearer pinned'?
    {id:PAGE,connected_instagram_account:{id:IG}}:{id:PAGE,access_token:'pinned'});
   if(path.endsWith('/'+IG)){assert.equal(options.headers.Authorization,'Bearer pinned');return Response.json({id:IG,username:'judithunddietorten'});}
