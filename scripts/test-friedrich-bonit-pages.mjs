@@ -1,4 +1,4 @@
-import {test} from 'node:test';import assert from 'node:assert/strict';import {validatePages,combinePageReads,pageRowsPrompt,pageSummaryPrompt,choosePaymentRead,combineSummaryReads,reconcileFriedrichSummary} from '../supabase/functions/analyze-receipt/friedrich-pages.mjs';
+import {test} from 'node:test';import assert from 'node:assert/strict';import {validatePages,combinePageReads,pageRowsPrompt,pageSummaryPrompt,freeReceiptBreakdown,summarizeFreeReceiptCounts,choosePaymentRead,combineSummaryReads,reconcileFriedrichSummary} from '../supabase/functions/analyze-receipt/friedrich-pages.mjs';
 const expected={date:'2026-11-03',z_number:'1855',gross_total:12,net_total:10,cash_total:5,card_total:7,receipt_count:3};
 const good={...expected,printed_payment_lines:[{label:'BAR Rechnung',count:1,amount:5},{label:'Kreditkarte',count:1,amount:7},{label:'Personal / Einladung mit 0',count:1,amount:0}],vat_total:2,cash_count:1,card_count:1,free_count:1,pages:[{image_index:1,printed_page:1,processed:true,continues:true,unreadable_rows:0,article_row_count:2},{image_index:2,printed_page:2,processed:true,continues:false,unreadable_rows:0,article_row_count:0}],sales_items:[{source_page:1,row_index:1,article_number:'1400',name:'Kaffee',quantity:3,unit_price:4,gross_amount:12,tax_rate:20},{source_page:1,row_index:2,article_number:'1400',name:'Kaffee',quantity:1,unit_price:0,gross_amount:0,tax_rate:20}],tax_breakdown:[{rate:20,gross:12,net:10,vat:2}]};
 const validate=x=>validatePages(x,expected,2);
@@ -47,4 +47,36 @@ test('Z 1867: payments split across pages 2 and 3 are combined once',()=>{
  assert.equal(read.printed_payment_lines.length,4);
  assert.equal(choosePaymentRead([last,{printed_payment_lines:[{label:'BAR Rechnung',count:63,amount:1088.70},{label:'Kreditkarte',count:15,amount:424.80}]}],1513.60).printed_payment_lines.length,0);
  assert.equal(choosePaymentRead([last,middle,{printed_payment_lines:[{label:'BAR Rechnung',count:63,amount:1088.60}]}],1513.60).printed_payment_lines.length,0);
+});
+
+const paymentRow=(label,count,amount=0)=>({label,count,amount});
+const separateFree=[paymentRow('Werbung',2),paymentRow('Personal',3)];
+test('separate advertising and staff labels preserved and reconciled as five free receipts',()=>{
+ const rows=[paymentRow('BAR Rechnung',1,5),paymentRow('Kreditkarte',1,7),...separateFree];
+ const chosen=choosePaymentRead([{printed_payment_lines:rows}],12);
+ const breakdown=freeReceiptBreakdown(chosen.printed_payment_lines);
+ assert.deepEqual(breakdown,{advertising_count:2,personnel_count:3,combined_count:null,total_count:5,classification:'separate',source:'printed_payment_lines'});
+ const summary=combineSummaryReads({date:good.date,booking_from:good.date,booking_until:good.date,z_number:good.z_number},{...expected,receipt_count:7},chosen);
+ assert.equal(summary.free_count,5);
+ assert.equal(validatePages({...good,...summary,receipt_count:7},{...expected,receipt_count:7},2).errors.length,0);
+});
+test('combined Werbung Personal stays unallocated and is not split',()=>{
+ assert.deepEqual(freeReceiptBreakdown([paymentRow('Werbung / Personal',5)]),{advertising_count:null,personnel_count:null,combined_count:5,total_count:5,classification:'combined',source:'printed_payment_lines'});
+});
+test('free lines on adjacent pages deduplicate when identical',()=>{
+ const chosen=choosePaymentRead([{printed_payment_lines:[paymentRow('BAR Rechnung',1,5),paymentRow('Kreditkarte',1,7),paymentRow('Werbung',2)]},{printed_payment_lines:separateFree}],12);
+ assert.equal(freeReceiptBreakdown(chosen.printed_payment_lines).total_count,5);
+});
+test('conflicting duplicate category or nonzero free amount or ambiguous subtotal rejected',()=>{
+ const paid=[paymentRow('BAR Rechnung',1,5),paymentRow('Kreditkarte',1,7)];
+ for(const extras of [[...separateFree,paymentRow('Werbung',4)],[paymentRow('Werbung',2,5)],[...separateFree,paymentRow('Werbung Personal',5)]])
+  assert.deepEqual(choosePaymentRead([{printed_payment_lines:[...paid,...extras]}],12).printed_payment_lines,[]);
+ assert.deepEqual(choosePaymentRead([{printed_payment_lines:[...paid,...separateFree]},{printed_payment_lines:[paymentRow('Werbung',4)]}],12).printed_payment_lines,[]);
+});
+test('monthly summary keeps unknown history and combined receipts separate',()=>{
+ const totals=summarizeFreeReceiptCounts([{printed_payment_lines:separateFree,legacy_free:5},{printed_payment_lines:[paymentRow('Werbung Personal',4)]},{legacy_combined:2},{legacy_zero:3},{}]);
+ assert.deepEqual(totals,{advertising:2,personnel:3,combined:6,unassigned:3,advertising_known:1,personnel_known:1,combined_known:2,unassigned_known:1,covered:4,missing:1,days:5});
+});
+test('missing and disagreeing historical records not invented',()=>{
+ assert.deepEqual(summarizeFreeReceiptCounts([{printed_payment_lines:separateFree,legacy_free:8},{}]),{advertising:0,personnel:0,combined:0,unassigned:8,advertising_known:0,personnel_known:0,combined_known:0,unassigned_known:1,covered:1,missing:1,days:2});
 });
