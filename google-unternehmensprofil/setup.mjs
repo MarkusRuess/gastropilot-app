@@ -67,7 +67,7 @@ async function go(action){
    el('start').disabled=!controls.connect;el('check').disabled=!controls.check;el('remove').disabled=!controls.remove;
    el('google-posts').hidden=!controls.friedrichPosts;
    el('park-connection').hidden=!controls.parkCheck;
-   el('park-draft').hidden=true;
+   el('park-draft').hidden=true;parkConfirmation=null;resetDraft();closeEdit();
    // A previous page view or prepared draft is not proof of current permission.
    busy=false;
  }
