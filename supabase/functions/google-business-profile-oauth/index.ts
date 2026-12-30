@@ -1,4 +1,5 @@
 import {runParkJob} from './park-worker.mjs';
+import {friedrichHealth} from './health.mjs';
 import {PARK,PARK_DRAFT,parkStatus,submitParkDraft} from './park.mjs';
 import {GOOG_SCOPE,TOKEN,random,hash,goodState,consentUrl,locate,seal,unseal} from './core.mjs';
 import {LOCAL_POSTS,normalizePost,fingerprint,publicPost,isDisabled,goodPostId,postRevision} from './posts.mjs';
@@ -171,6 +172,15 @@ export function handler(config:{url:string;service:string;anon:string;clientId:s
      let refresh:string;
      try {refresh=await unseal(clientSecret,encrypted,uid);}catch{return json({status:'reauthorize'},409);}
      const fresh=await token({grant_type:'refresh_token',refresh_token:refresh});
+     // Exact, read-only location health. Refresh stays server-side; never enumerate
+     // or return other business profiles here, and never invoke a write route.
+     if(args.action==='check'){
+       const result=await friedrichHealth(async (endpoint:string)=>{
+         const {res,data}=await request(endpoint,{headers:{Authorization:'Bearer '+fresh.access_token}});
+         return {ok:res.ok,status:res.status,data};
+       });
+       return json(result,result.status==='verified'?200:409);
+     }
      if(['check_park','publish_park'].includes(args.action)){
        const gate=AbortSignal.timeout(24000), headers={Authorization:'Bearer '+fresh.access_token};
        const get=async (endpoint: string|URL)=>{
