@@ -7,12 +7,22 @@ export function consentUrl(version,configId,redirect,state){
  u.search=new URLSearchParams({client_id:APP_ID,config_id:configId,redirect_uri:redirect,response_type:'code',override_default_response_type:'true',state}).toString();
  return u.href;
 }
-export function authorized(data,now){
- return data?.is_valid===true&&String(data.app_id)===APP_ID&&data.type==='USER'
-  &&Array.isArray(data.scopes)&&SCOPES.every(s=>data.scopes.includes(s))
-  &&Number.isSafeInteger(data.expires_at)&&(data.expires_at===0||data.expires_at>now+300)
-  &&Number.isSafeInteger(data.data_access_expires_at)&&
-  (data.data_access_expires_at===0||data.data_access_expires_at>now+300);
+// Meta's token debug endpoint may return is_valid:false even on HTTP 200.
+// Do not confuse expiry/revocation with insufficient scopes, nor widen targets.
+// Keep the original 5-minute safety margin for all write/read operations.
+export function authorizationStatus(data,now){
+ if(data?.is_valid===false)return 'reauthorize';
+ if(data?.is_valid!==true||String(data.app_id)!==APP_ID||data.type!=='USER')return 'permission';
+ if(!Number.isSafeInteger(data.expires_at)||data.expires_at<0||
+    !Number.isSafeInteger(data.data_access_expires_at)||data.data_access_expires_at<0)return 'permission';
+ if([data.expires_at,data.data_access_expires_at].some(x=>x>0&&x<=now+300))return 'reauthorize';
+ if(!Array.isArray(data.scopes)||!SCOPES.every(s=>data.scopes.includes(s)))return 'permission';
+ return 'verified';
+}
+export function authorized(data,now){return authorizationStatus(data,now)==='verified';}
+// Only return safe provider expiry metadata; call after verifying the exact asset pair.
+export function expiryDetails(data){
+ return {expiresAt:data.expires_at,dataAccessExpiresAt:data.data_access_expires_at};
 }
 export const HANDLE='_dasfriedrich';
 export function exactRelationship(page,account){
