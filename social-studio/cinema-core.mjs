@@ -8,6 +8,13 @@ export const BRANDS=Object.freeze({
  mira:{name:'Mira Navell',place:'neutrales Markenstudio',style:'Nachtblau, Elfenbein und Kupfer; wiedererkennbare virtuelle Moderatorin, dezentes Make-up.',goal:'Mehr über das vorgestellte Angebot erfahren'},
  park:{name:'Friedrich Park',place:'Oberwaltersdorf',style:'Modernes Grün, klare Perspektiven, echte Standortaufnahmen.',goal:'Verfügbarkeit anfragen · friedrichpark.at'}
 });
+export const PREMIUM_STEPS=Object.freeze([
+ '1. Standbild: Licht, Komposition und natürliche Details zuerst gestalten. ChatGPT-Bildwerkzeuge oder eigene Fotos nutzen.',
+ '2. Referenz-Treue: Originalprodukt, Gesicht, Kleidung und Ort gegen die freigegebene Vorlage prüfen. Fehler am Standbild korrigieren, nicht im Video kaschieren.',
+ '3. Animation: Freigegebenes Standbild als Startbild in Grok innerhalb des bestehenden Web-Abos verwenden. Kontingent vorher prüfen, eine Schlüsselaufnahme als Test; keine API, keine Nachladung, keine automatische Wiederholung.',
+ '4. Finish: Material lokal schneiden, Farbe und Ton behutsam angleichen; 1080p-Ausgabe nur aus geeigneter Vorlage, keine erfundenen Details durch Hochskalierung.',
+ '5. Sicht- und Hörprüfung: Bild für Bild auf Identität, Hände, Produkt, Bewegung, Untertitel, Lippen und Ton achten. Unstimmige Aufnahmen nicht veröffentlichen; Lizenz, KI-Kennzeichnung und Freigabe prüfen.'
+]);
 const DURATIONS=[15,30,45,60];
 const FRAMES={'9:16':'9:16 Hochformat, Gesichter und Text innerhalb mittlerer 80 %; UI-Ränder freihalten','16:9':'16:9 Querformat, klare Silhouetten und ausreichend Platz für Titel'};
 const MODES={
@@ -54,10 +61,27 @@ export function createPlan(input={}){
    cast?'Verbindliche Figuren / Stimmen: '+cast+'.':'Keine neuen Gesichter oder Stimmen ohne Freigabe.',
    consistency,'Ton: '+audio+' Dialog nur falls im Brief enthalten, Sprecher klar trennen; keine bekannte Musik, keine fremden Logos. Kein unleserlicher Text im Bild. Text erst im Schnitt.'
   ].join('\n');
-  return {number:i+1,start,end:time,length,title,camera,action,audio,prompt};
+  const stillPrompt=[
+   'STANDBILD · '+title+' · '+frame,
+   'Ort: '+b.place+'. Markenlook: '+b.style,
+   'Konzept: '+brief+'. Bildmoment: '+action,
+   'Komposition: '+camera+'; als einzelner ruhiger Fotomoment ohne Kamerabewegung, echte Schatten, natürliche Oberflächen, glaubwürdige Proportionen.',
+   ref?'Freigegebene Originalreferenz beifügen und exakt abgleichen: '+ref:'Bei realen Produkten oder Orten zuerst eigene freigegebene Fotos verwenden; keine erfundenen Produktdetails.',
+   cast?'Identität anhand freigegebener Figurenreferenzen sichern: '+cast:'Keine neuen Gesichter ohne Freigabe.',
+   consistency,'Keine Schrift, kein eingebranntes Logo, kein Beauty-Filter. Standbild vor jeder Animation prüfen.'
+  ].join('\n');
+  const motionPrompt=[
+   'ANIMATION AB FREIGEGEBENEM STANDBILD · '+title+' · '+length+' s geplante Schnittlänge',
+   'Das geprüfte Startbild unverändert übernehmen; keine Neugestaltung. '+consistency,
+   'Kamera: '+camera+'. Bewegung nur soweit für diese Einstellung notwendig: '+action,
+   'Dauerhafte räumliche Kontinuität, sanfte reale Bewegung, plausibler Blickwechsel; keine sprunghaften Morphs, keine künstliche Zeitlupe oder übertriebene Mimik.',
+   'Ton: '+audio+' Stimmen, Untertitel und eigene oder passend lizenzierte Musik erst beim Schnitt zuverlässig prüfen. Kein bekannter Song.',
+   'Nur bestehendes Grok-Web-Abo und verfügbares Kontingent; kein API-Aufruf, keine automatische Wiederholung. Renderlänge nach tatsächlicher Modelloption wählen; bei Abweichung im Schnitt kürzen.'
+  ].join('\n');
+  return {number:i+1,start,end:time,length,title,camera,action,audio,prompt,stillPrompt,motionPrompt};
  });
  const single='SPARPRODUKTION: Nur erste, vorab freigegebene Schlüsselaufnahme generieren; maximal ein Auftrag, keine automatische Wiederholung. Rest mit vorhandenen freigegebenen Aufnahmen und Schnitt planen. Mehrere Prompts sind Optionen, nicht automatisch einzelne KI-Aufträge.';
- const checklist=['Acht Redaktionsschritte geprüft: frühe Auflösung, zwei Spannungsimpulse, stärkster Moment, ein CTA','Originalreferenzen und Nutzungsrechte geklärt','Figuren und Stimmen konsistent; bei Dialog mindestens zwei klar getrennte Sprecher','Einstieg innerhalb der ersten zwei Sekunden, Handlung glaubwürdig','Text und Preise bestätigt; Untertitel im Schnitt, keine geschützte Titelmusik','Kontingent vor Produktion prüfen; keine Wiederholung ohne Entscheidung','Freigabe der finalen Vorschau; nichts automatisch veröffentlichen'];
- const master=[b.name+' · '+duration+' Sekunden · '+frame,'KONZEPT: '+brief,'Markenlook: '+b.style,'Ziel: '+CTA,'REDAKTIONSSTANDARD: '+EDITORIAL_STEPS.map((s,i)=>(i+1)+'. '+s).join(' | ')+' Bei kurzen Clips kombinieren; in Dialogen natürliche zwei Spannungsimpulse und echte Auflösung statt künstlicher Wiederholung. Nur ein CTA. Keine falschen Versprechen.',single,'Storyboard (Zeitangaben sind geplante Schnittlängen, keine Garantie des Videomodells):',...shots.map(s=>s.start+'–'+s.end+' s | '+s.title+' | '+s.camera+' | '+s.action),'PROMPTS: ',...shots.map(s=>s.prompt),'SCHLUSSBILD: '+CTA,'QUALITÄTSKONTROLLE: '+checklist.join(' | ')].join('\n\n');
- return {brand,name:b.name,mode,duration,frame,brief,CTA,shots,single,checklist,master};
+ const checklist=['Standbild vor Animation per Sichtvergleich geprüft; echte Produkte und freigegebene Gesichter unverändert','Bewegung des Startbildes geprüft: keine Sprünge, keine Morphs, reale Lichtquellen und natürliche Mikrobewegungen','Acht Redaktionsschritte geprüft: frühe Auflösung, zwei Spannungsimpulse, stärkster Moment, ein CTA','Originalreferenzen und Nutzungsrechte geklärt','Figuren und Stimmen konsistent; bei Dialog mindestens zwei klar getrennte Sprecher','Einstieg innerhalb der ersten zwei Sekunden, Handlung glaubwürdig','Text und Preise bestätigt; Untertitel im Schnitt, keine geschützte Titelmusik','Kontingent vor Produktion prüfen; keine Wiederholung ohne Entscheidung','Finish bei Originalauflösung kontrolliert; Export, Lautstärke, Untertitel und Rechte geprüft','Freigabe der finalen Vorschau; nichts automatisch veröffentlichen'];
+ const master=[b.name+' · '+duration+' Sekunden · '+frame,'KONZEPT: '+brief,'Markenlook: '+b.style,'Ziel: '+CTA,'REDAKTIONSSTANDARD: '+EDITORIAL_STEPS.map((s,i)=>(i+1)+'. '+s).join(' | ')+' Bei kurzen Clips kombinieren; in Dialogen natürliche zwei Spannungsimpulse und echte Auflösung statt künstlicher Wiederholung. Nur ein CTA. Keine falschen Versprechen.','PREMIUM-WORKFLOW (Planung, keine automatische Ausführung):',...PREMIUM_STEPS,single,'Storyboard (Zeitangaben sind geplante Schnittlängen, keine Garantie des Videomodells):',...shots.map(s=>s.start+'–'+s.end+' s | '+s.title+' | '+s.camera+' | '+s.action),'STANDBILDER UND ANIMATIONSPROMPTS:',...shots.flatMap(s=>[s.stillPrompt,s.motionPrompt]),'SCHLUSSBILD: '+CTA,'QUALITÄTSKONTROLLE: '+checklist.join(' | ')].join('\n\n');
+ return {brand,name:b.name,mode,duration,frame,brief,CTA,shots,single,checklist,master,productionSteps:[...PREMIUM_STEPS]};
 }

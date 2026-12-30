@@ -329,8 +329,15 @@ test('@smoke Cinema Studio plans private local storyboard without external calls
  await expect(page.locator('#summary')).toContainText('Das Friedrich');
  await expect(page.locator('#master')).toHaveValue(/maximal ein Auftrag/);
  await expect(page.locator('#master')).toHaveValue(/REDAKTIONSSTANDARD/);
+ await expect(page.locator('#production-steps li')).toHaveCount(5);
+ await expect(page.locator('#master')).toHaveValue(/PREMIUM-WORKFLOW/);
+ await expect(page.locator('#master')).toHaveValue(/ANIMATION AB FREIGEGEBENEM STANDBILD/);
+ await expect(page.locator('#shots .shot').first().locator('details')).toHaveCount(2);
+ await page.locator('#shots .shot').first().locator('summary').first().click();
+ await expect(page.locator('#shots .shot').first().locator('pre').first()).toBeVisible();
+ await expect(page.locator('#checklist input')).toHaveCount(10);
  await page.locator('#checklist input').first().check();
- await expect(page.locator('#check-status')).toContainText('1 von 7');
+ await expect(page.locator('#check-status')).toContainText('1 von 10');
  await page.locator('#brand').selectOption('dynastie');
  await expect(page.locator('#result')).toBeHidden();
  await expect(page.locator('#mode')).toHaveValue('fiction');
