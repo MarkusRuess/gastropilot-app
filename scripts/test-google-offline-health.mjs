@@ -50,3 +50,56 @@ test('failed direct probe retains independent Park check only where appropriate'
  assert.deepEqual(r,{status:'temporary',stored:true});assert.equal(connectionControls(r).parkCheck,true);
  assert.equal(connectionControls({status:'reauthorize',stored:true}).parkCheck,false);
 });
+
+import {readFile} from 'node:fs/promises';
+// Smoke the actual setup.mjs entry point with a synthetic owner login and a
+// stubbed provider (no secrets, no network, no write). Use the exact deployed
+// script, not a second hand-written version of the UI logic.
+async function entry({signedIn,answers,query=''}){
+ const elements=new Map(),calls=[];
+ const saved={document:globalThis.document,location:globalThis.location,history:globalThis.history,fetch:globalThis.fetch,db:globalThis.__googleHealthFakeDb};
+ globalThis.document={getElementById(id){
+   if(!elements.has(id))elements.set(id,{textContent:'',value:'',hidden:true,disabled:true,replaceChildren(){},focus(){}});
+   return elements.get(id);
+ }};
+ globalThis.location={search:query,pathname:'/gastropilot-app/google-unternehmensprofil/',assign(){throw new Error('Unexpected redirect');}};
+ globalThis.history={replaceState(){}};
+ globalThis.__googleHealthFakeDb={auth:{async getSession(){return {data:{session:signedIn?{access_token:'synthetic-fixture'}:null}};}}};
+ globalThis.fetch=async(url,request)=>{
+   assert.equal(url,'https://sjnwfwcpgwsavygewwzb.supabase.co/functions/v1/google-business-profile-oauth');
+   const {action}=JSON.parse(request.body);calls.push(action);
+   assert.ok(['status','check'].includes(action),'Unexpected write or OAuth action');
+   const reply=answers[action];
+   return {ok:reply.ok,json:async()=>reply.data};
+ };
+ try{
+   const source=await readFile(new URL('../google-unternehmensprofil/setup.mjs',import.meta.url),'utf8');
+   const moduleUrl=new URL('../google-unternehmensprofil/connection-health.mjs',import.meta.url).href;
+   const fakeDb='data:text/javascript,'+encodeURIComponent('export const createClient=()=>globalThis.__googleHealthFakeDb;');
+   const code=source.replace("'https://esm.sh/@supabase/supabase-js@2.57.0'",JSON.stringify(fakeDb))
+     .replace("'./connection-health.mjs?v=20261230-offline-health'",JSON.stringify(moduleUrl));
+   await import('data:text/javascript,'+encodeURIComponent(code+'\n// smoke nonce '+(entry.nonce=(entry.nonce??0)+1)));
+   // UI go() contains a finite asynchronous probe; drain its microtasks.
+   await new Promise(setImmediate);
+   return {elements,calls};
+ }finally{
+   globalThis.document=saved.document;globalThis.location=saved.location;globalThis.history=saved.history;
+   globalThis.fetch=saved.fetch;globalThis.__googleHealthFakeDb=saved.db;
+ }
+}
+test('real Google page automatically verifies stored grant; only then enables Friedrich posts',async()=>{
+ const {elements,calls}=await entry({signedIn:true,answers:{status:ok('stored'),check:ok('verified')}});
+ assert.deepEqual(calls,['status','check']);assert.equal(elements.get('google-posts').hidden,false);
+ assert.equal(elements.get('park-connection').hidden,false);assert.equal(elements.get('start').disabled,true);
+ assert.match(elements.get('status').textContent,/live geprüft/);
+});
+test('real page keeps the post section hidden if Google permission is denied',async()=>{
+ const {elements,calls}=await entry({signedIn:true,answers:{status:ok('stored'),check:{ok:false,data:{status:'permission'}}}});
+ assert.deepEqual(calls,['status','check']);assert.equal(elements.get('google-posts').hidden,true);
+ assert.equal(elements.get('status').textContent.includes('live geprüft'),false);
+});
+test('real page ignores a forged positive callback when Pilot owner is signed out',async()=>{
+ const {elements,calls}=await entry({signedIn:false,answers:{},query:'?status=connected'});
+ assert.deepEqual(calls,[]);assert.equal(elements.get('google-posts').hidden,true);
+ assert.equal(elements.get('park-connection').hidden,true);assert.match(elements.get('status').textContent,/Inhaber/);
+});
