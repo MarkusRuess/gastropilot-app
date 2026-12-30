@@ -19,8 +19,13 @@ Inspiriert von den dokumentierten Ideen des MIT-Projekts [Instagram Agent Skill]
 
 Die Zentrale verwendet die bestehenden, serverseitig geschützten API-Funktionen
 für Judith (Meta, YouTube), Friedrich (Meta, Google) und Friedrich Park (Google).
-Der Status wird auf Knopfdruck direkt beim Anbieter geprüft; ein gespeicherter
-Token allein und ein externer Link sind keine bestätigte Verbindung.
+Der Status wird automatisch beim Öffnen der gewählten Marke und alle 15 Minuten
+bei sichtbarer Seite direkt beim Anbieter geprüft; zusätzlich manuell auf Knopfdruck.
+Ohne bestehende Pilot-Inhabersitzung werden keine Anbieteraufrufe ausgelöst.
+Bei Kontowechsel oder Abmeldung werden laufende Prüfungen abgebrochen und alte
+Statusanzeigen verworfen. Ein gespeicherter Token allein und ein externer Link
+sind keine bestätigte Verbindung. Der verbindliche Vorab-Check bleibt erforderlich;
+ein positiver Gesundheitsstatus allein erlaubt keine Veröffentlichung.
 Keine Zugangsdaten werden im Frontend gespeichert, keine API-Fehlertexte
 oder Tokens angezeigt, keine externen Schreiboperationen ausgelöst. Die
 Edge-Funktionen prüfen den berechtigten Pilot-Inhaber und das konkrete Ziel.
