@@ -536,3 +536,26 @@ test('@smoke Social Studio UTM generates safe channel link and resets preflight 
  await expect(page.locator('#utm-partner')).not.toBeChecked();
  await expect(page.locator('#utm-output')).toHaveValue('');
 });
+
+
+test('@smoke Friedrich BONit free receipts keep Werbung and Personal distinct',async ({page})=>{
+ const rows=[
+  {closing_date:'2026-10-12',z_number:'1111',gross_amount:12,cash_amount:5,card_amount:7,receipt_count:7,printed_payment_lines:[{label:'Werbung',count:2,amount:0},{label:'Personal',count:3,amount:0}],legacy_free:5},
+  {closing_date:'2026-10-13',z_number:'1112',gross_amount:24,cash_amount:12,card_amount:12,receipt_count:8,legacy_combined:4},
+  {closing_date:'2026-10-14',z_number:'1113',gross_amount:24,cash_amount:12,card_amount:12,receipt_count:8,legacy_zero:1},
+  {closing_date:'2026-10-15',z_number:'1114',gross_amount:24,cash_amount:12,card_amount:12,receipt_count:8}
+ ];
+ await page.route('https://esm.sh/@supabase/supabase-js@2',route=>route.fulfill({
+  contentType:'application/javascript',headers:{'Access-Control-Allow-Origin':origin},
+  body:`export function createClient(){return {auth:{getSession:async()=>({data:{session:{user:{id:'fixture'}}}})},from(table){const result={data:table==='bonit_daily_closings'?${JSON.stringify(rows)}:[],error:null};const q={then:(r,j)=>Promise.resolve(result).then(r,j)};for(const m of ['select','eq','gte','lt','order','range','limit'])q[m]=()=>q;return q}}}`
+ }));
+ const errors=[];page.on('pageerror',error=>errors.push(String(error)));
+ await page.goto(origin+'/bonit-dashboard.html');
+ await page.locator('#tile-nav button[data-view="daily"]').click();
+ await expect(page.locator('#free-advertising')).toHaveText('2');
+ await expect(page.locator('#free-personnel')).toHaveText('3');
+ await expect(page.locator('#free-combined')).toHaveText('4');
+ await expect(page.locator('#free-unassigned')).toHaveText('1');
+ await expect(page.locator('#free-coverage')).toContainText('3 von 4');
+ expect(errors).toEqual([]);
+});
