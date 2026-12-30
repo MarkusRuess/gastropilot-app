@@ -1,62 +1,81 @@
 import {createClient} from 'https://esm.sh/@supabase/supabase-js@2.57.0';
+import {connectionResponse,probeGoogleConnection,connectionControls} from './connection-health.mjs?v=20261230-offline-health';
 const base='https://sjnwfwcpgwsavygewwzb.supabase.co';
 const publishable='sb_publishable__tucXG-IQGUhibMqMSUzCw_5RnH_sbQ';
 const db=createClient(base,publishable,{auth:{detectSessionInUrl:false}});
 const el=id=>document.getElementById(id);
 const buttons=['start','check','remove'].map(el);
 const messages={
- owner:'Bitte melde dich zuerst als Inhaber im Friedrich-Pilot an und öffne danach diese Seite erneut.',
+ owner:'Bitte melde dich zuerst einmal als Inhaber im Friedrich-Pilot an. Der gespeicherte Google-Zugang wurde dadurch nicht entfernt.',
  credentials:'Der Google-Client ist noch nicht einsatzbereit. Bitte die beiden hinterlegten Werte prüfen.',
  not_connected:'Das Friedrich ist noch nicht verbunden.',
  connected:'Das richtige Google-Unternehmensprofil wurde gelesen und der Zugang verschlüsselt gespeichert.',
- stored:'Der Zugang ist gespeichert. Mit „Verbindung testen“ prüfst du, ob er noch funktioniert.',
- verified:'Verbindung geprüft: Das Friedrich ist bei Google lesbar. Es wurde nichts veröffentlicht.',
+ stored:'Der Zugang ist gespeichert, aber noch nicht live bestätigt.',
+ verified:'Dauerhafter Zugang live geprüft: Das Friedrich ist direkt bei Google lesbar. Kein erneutes Google-Login nötig. Es wurde nichts veröffentlicht.',
  cancelled:'Die Google-Freigabe wurde nicht erteilt. Es wurde nichts geändert.',
  invalid:'Diese Anmeldung ist nicht mehr gültig. Bitte neu starten.',
  permission:'Google hat die Abfrage nicht erlaubt. Bitte Google-Konto, API-Aktivierung und Profilrechte prüfen.',
  missing:'Dieses Google-Konto hat das erwartete Profil von Das Friedrich nicht geliefert.',
  offline:'Google hat keinen dauerhaften Zugriff erteilt. Bitte die Verbindung erneut starten.',
- temporary:'Die Prüfung konnte nicht abgeschlossen werden. Bitte später nochmals versuchen.',
- limit:'Google hat die Abfrage begrenzt. Bitte später nochmals versuchen.',
+ temporary:'Vorübergehend nicht prüfbar. Bitte „Verbindung testen“ verwenden; nicht neu verbinden.',
+ limit:'Google hat die Abfrage begrenzt. Bitte später die Verbindung testen, nicht neu verbinden.',
  reauthorize:'Google verlangt eine erneute Freigabe. Bitte „Mit Google verbinden“ wählen.',
  removed:'Der lokal gespeicherte Zugang wurde entfernt. Die Google-Freigabe kannst du zusätzlich im Google-Konto widerrufen.'
 };
-const result=new URLSearchParams(location.search).get('status');
-if(result)history.replaceState(null,'',location.pathname);
-let busy=false;
-async function go(action,initial=false){
+// The callback query is only a navigation hint. A positive display is based
+// exclusively on the current owner-authorized live refresh check.
+if(new URLSearchParams(location.search).has('status'))history.replaceState(null,'',location.pathname);
+let busy=false,knownStored=false;
+async function go(action){
  if(busy)return;
  busy=true;for(const b of buttons)b.disabled=true;
- if(!initial)el('status').textContent='Prüfe …';
- let s='temporary';
+ el('status').textContent='Prüfe den gespeicherten Zugang direkt bei Google …';
+ let s='temporary',checkedAt=null;
  try{
    const {data:{session}}=await db.auth.getSession();
-   if(!session){s='owner';return;}
-   const response=await fetch(base+'/functions/v1/google-business-profile-oauth',{
-     method:'POST',headers:{Authorization:'Bearer '+session.access_token,apikey:publishable,'Content-Type':'application/json'},
-     body:JSON.stringify({action})
-   });
-   const {status,url}=await response.json();
-   if(status==='redirect'&&action==='start'){
-     const dest=new URL(url);
-     if(dest.origin==='https://accounts.google.com'&&dest.pathname==='/o/oauth2/v2/auth'){location.assign(dest.href);return;}
+   if(!session){s='owner';knownStored=false;return;}
+   async function call(step){
+     const controller=new AbortController(),timeout=setTimeout(()=>controller.abort(),35000);
+     try{
+       const response=await fetch(base+'/functions/v1/google-business-profile-oauth',{
+         method:'POST',headers:{Authorization:'Bearer '+session.access_token,apikey:publishable,'Content-Type':'application/json'},
+         body:JSON.stringify({action:step}),cache:'no-store',redirect:'error',signal:controller.signal
+       });
+       return {ok:response.ok,data:await response.json()};
+     }finally{clearTimeout(timeout);}
    }
-   if(Object.hasOwn(messages,status))s=status;
+   if(action==='check'){
+     const health=await probeGoogleConnection(call);
+     s=health.status;knownStored=health.stored;
+     if(s==='verified')checkedAt=new Date();
+   }else{
+     const reply=await call(action);
+     if(reply.ok&&reply.data?.status==='redirect'&&action==='start'){
+       const dest=new URL(reply.data.url);
+       if(dest.origin==='https://accounts.google.com'&&dest.pathname==='/o/oauth2/v2/auth'&&
+         dest.searchParams.get('access_type')==='offline'&&dest.searchParams.get('code_challenge_method')==='S256'){
+         location.assign(dest.href);return;
+       }
+     }
+     s=connectionResponse(action,reply);
+     if(s==='removed'||s==='owner'||s==='not_connected')knownStored=false;
+   }
  }catch{}finally{
-   const display=initial&&s!=='owner'&&Object.hasOwn(messages,result)&&result!=='connected'?result:
-     initial&&s==='stored'&&result==='connected'?'connected':s;
-   el('status').textContent=messages[display];
-   for(const b of buttons)b.disabled=s==='owner';
-   if(['not_connected','credentials','removed'].includes(s)){el('check').disabled=true;el('remove').disabled=s!=='credentials';}
-   el('google-posts').hidden=!['stored','verified','connected'].includes(s);
-   el('park-connection').hidden=el('google-posts').hidden;
+   const controls=connectionControls({status:s,stored:knownStored});
+   el('status').textContent=messages[s]??messages.temporary;
+   if(checkedAt)el('status').textContent+=' · Geprüft um '+checkedAt.toLocaleTimeString('de-AT',{timeZone:'Europe/Vienna',hour:'2-digit',minute:'2-digit'})+' Uhr.';
+   el('start').disabled=!controls.connect;el('check').disabled=!controls.check;el('remove').disabled=!controls.remove;
+   el('google-posts').hidden=!controls.friedrichPosts;
+   el('park-connection').hidden=!controls.parkCheck;
+   el('park-draft').hidden=true;
+   // A previous page view or prepared draft is not proof of current permission.
    busy=false;
  }
 }
 el('start').onclick=()=>void go('start');
 el('check').onclick=()=>void go('check');
 el('remove').onclick=()=>{if(confirm('Den gespeicherten Google-Zugang aus GastroPilot entfernen?'))void go('remove');};
-void go('status',true);
+void go('check');
 const postLabels={
  posts_api_disabled:'Google hat die Beitrags-API für dieses Projekt noch nicht aktiviert.',
  posts_denied:'Google erlaubt diesen Beitragszugriff noch nicht.',
