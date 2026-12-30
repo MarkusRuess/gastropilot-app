@@ -1,0 +1,4 @@
+<IfModule mod_mime.c>
+  AddType text/javascript .js .mjs
+  AddCharset UTF-8 .js .mjs
+</IfModule>
