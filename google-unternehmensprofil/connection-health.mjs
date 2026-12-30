@@ -1,6 +1,6 @@
 // Initial verification always distinguishes a stored credential from a live
 // owner-authorized Google read. This module has no storage or posting functions.
-const failures=new Set(['owner','credentials','not_connected','permission','missing','temporary','limit','reauthorize','offline','removed','invalid','cancelled']);
+const failures=new Set(['owner','credentials','not_connected','permission','missing','temporary','limit','reauthorize','offline','invalid','cancelled']);
 export function connectionResponse(action,reply){
  const status=reply?.data?.status;
  if(failures.has(status))return status;
@@ -22,7 +22,7 @@ export async function probeGoogleConnection(call){
 }
 export function connectionControls({status,stored}){
  return {
-   connect:!['owner','credentials'].includes(status),
+   connect:['not_connected','reauthorize','missing','permission','offline','removed','invalid','cancelled'].includes(status),
    check:!['owner','credentials','not_connected','removed'].includes(status),
    remove:stored&&status!=='owner',
    friedrichPosts:status==='verified',
