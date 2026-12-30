@@ -302,16 +302,21 @@ test('@smoke Social Studio checks direct accounts without posting or switching c
   });
   await page.goto(origin+'/social-studio/index.html?konto=judith');
   await expect(page.locator('#connection-grid')).toContainText('YouTube-Verbindung & privater Upload');
-  expect(calls).toHaveLength(0);
+  // Read-only official health checks now run on opening the selected brand.
+  await expect(page.locator('#connection-grid [data-state="verified"]')).toHaveCount(2);
+  expect([...calls].sort()).toEqual(['https://sjnwfwcpgwsavygewwzb.supabase.co/functions/v1/judith-meta?action=check','https://sjnwfwcpgwsavygewwzb.supabase.co/functions/v1/judith-youtube'].sort());
   await page.locator('[data-connector="youtube"]').click();
-  await expect(page.locator('#connection-grid')).toContainText('Direkt beim Anbieter verifiziert.');
-  expect(calls).toEqual(['https://sjnwfwcpgwsavygewwzb.supabase.co/functions/v1/judith-youtube']);
+  await expect.poll(()=>calls.filter(x=>x.endsWith('/judith-youtube')).length).toBe(2);
+  await expect(page.locator('#connection-grid [data-state="verified"]')).toHaveCount(2);
+  // An auth change clears previous verified states even when the provider stays healthy.
+  await page.evaluate(()=>{localStorage.removeItem('sb-sjnwfwcpgwsavygewwzb-auth-token');window.dispatchEvent(new StorageEvent('storage',{key:'sb-sjnwfwcpgwsavygewwzb-auth-token'}));});
+  await expect(page.locator('#connection-grid [data-state="owner"]')).toHaveCount(2);
   page.once('dialog',d=>d.accept());
   await page.getByLabel('Konto',{exact:true}).selectOption('dynastie');
   await expect(page.locator('#connection-grid')).not.toContainText('Direkt beim Anbieter verifiziert');
   await expect(page.locator('#connection-grid')).toContainText('Separater OAuth-Zugang');
   await expect(page.locator('#connection-grid button')).toHaveCount(0);
-  expect(calls).toHaveLength(1);
+  expect(calls).toHaveLength(3);
 });
 
 
