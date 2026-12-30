@@ -27,3 +27,10 @@ Lokaler Test: `node --test tests/friedrich-meta-status.test.mjs` (Node 24). Der 
 - [Aktuelle Meta-Anleitung Instagram: Resumable Upload](https://developers.facebook.com/documentation/instagram-platform/content-publishing#resumable-upload-session) ersetzt den hier zuvor beschriebenen öffentlichen Video-URL-Weg für diesen direkten Binärtransfer.
 
 Privater Upload: Die Service-Diagnose speichert nur feste Prüfpunkte, zulässige numerische HTTP-/Meta-Codes und privat die bestätigte Sitzungs-ID für die einzelne Datei. Keine Meldungstexte, Zugangsdaten oder Upload-URLs. Alte oder unklare Vorgänge werden nicht wiederholt; gezielt neue harmlose Tests verwenden.
+
+
+## Verbindung und Ablaufdatum (30.12.2026)
+
+Beim Öffnen der vorhandenen Inhabermaske wird eine echte, ausschließlich lesende Graph-Prüfung gestartet. Der gespeicherte Zugang allein oder ein Rückleitungsparameter in der URL zählen nicht als Verifikation. Meta liefert für den überprüften Zugriff zwei Zeitpunkte: Tokenablauf und Ablauf des Datenzugangs. Pilot zeigt den frühesten von Meta bestätigten Zeitpunkt und warnt ab 14 Tagen. Ein Nullwert ist kein Versprechen eines dauerhaft gültigen Zugangs. Ablauf, Widerruf, falsche Konten, fehlende Rechte und vorübergehende Netzwerk-/Anbieterfehler bleiben getrennt. Es werden nur die festen Seiten-/Instagram-IDs und der erwartete Instagram-Name geprüft, keine anderen verwalteten Firmenkonten aufgelistet. Kein automatisch erzwungener Login oder Schreibaufruf. [Meta Token-Debugging](https://developers.facebook.com/docs/graph-api/reference/debug_token/) beschreibt, dass Zutrittsdaten auch vor dem erwarteten Ablauf ungültig werden können.
+
+Die verschlüsselte Speicherung mit Owner- und Markenbindung bleibt unverändert. Kein neuer Token, keine neue Freigabe und keine Veröffentlichung durch diese Änderung. Ein frischer Graph-Nachweis benötigt entweder die vorhandene Pilot-Inhaber-Sitzung oder einen gesondert abgesicherten, zuvor getesteten internen Lesepfad. Ist der Inhaber abgemeldet, bleibt der Zugriff ausdrücklich **nicht bestätigt**. Falsche Zuordnung oder ein abgelaufener Zugang sperren die vorhandenen Schreiboperationen weiterhin.
