@@ -38,7 +38,7 @@ test('status inspector only reads fixed Graph destinations, owner-only, and fail
     if(p.endsWith('/'+IG))return Response.json({id:IG,username:HANDLE});
     throw Error('unexpected path');
   });
-  assert.deepEqual(await (await h(req('check'))).json(),{status:'verified',expiresAt:expires});
+  assert.deepEqual(await (await h(req('check'))).json(),{status:'verified',expiresAt:expires,dataAccessExpiresAt:expires});
   assert.deepEqual(seen,['/v27.0/debug_token','/v27.0/'+PAGE,'/v27.0/'+IG]);
   ig='17841403085810136';seen.length=0;
   assert.equal((await (await h(req('check'))).json()).status,'wrong_account');
