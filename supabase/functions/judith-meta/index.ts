@@ -1,4 +1,4 @@
-import {APP_ID,PAGE,IG,authorized,exactAccounts,consentUrl,random,hash,goodState,seal,unseal} from './core.mjs';
+import {APP_ID,PAGE,IG,authorizationStatus,expiryDetails,consentUrl,random,hash,goodState,seal,unseal} from './core.mjs';
 import {fetchPhoto} from './preview-photo.mjs';
 const APP='https://markusruess.github.io';
 const LANDING=APP+'/gastropilot-app/meta-judith/';
@@ -42,30 +42,25 @@ export function handler(config:{url:string;service:string;anon:string;clientSecr
    const {res,data}=await request(graph+path+'?'+new URLSearchParams(params),{
      headers:bearer?{Authorization:'Bearer '+bearer}:{}
    });
-   if(!res.ok)throw new Failure(res.status===401||data?.error?.code===190?'reauthorize':'permission');
+   if(!res.ok||data?.error)throw new Failure(res.status===401||data?.error?.code===190?'reauthorize':
+     res.status===429||res.status>=500||data?.error?.is_transient===true?'temporary':'permission');
    return data;
  }
  async function verify(access:string){
-   const proof=await Promise.all([
-     meta('debug_token',{input_token:access},APP_ID+'|'+clientSecret),
-     meta('me/accounts',{fields:'id,instagram_business_account{id}',limit:'100'},access)
-   ]);
-   if(!authorized(proof[0]?.data,Math.floor(Date.now()/1000)))throw new Failure('permission');
-   if(!exactAccounts(proof[1])){
-     // Some Business Login responses omit the linked Instagram field on the account list.
-     // Read only the fixed Page, then use its Page token to verify the exact relationship.
-     const selected=await meta(PAGE,{fields:'id,access_token,instagram_business_account{id}'},access);
-     if(selected?.id!==PAGE)throw new Failure('wrong_account');
-     if(!exactAccounts({data:[selected]})){
-       const pageToken=selected.access_token;
-       if(typeof pageToken!=='string'||!pageToken||pageToken.length>4096)throw new Failure('wrong_account');
-       const page=await meta(PAGE,{fields:'id,instagram_business_account{id},connected_instagram_account{id}'},pageToken);
-       if(page?.id!==PAGE||(page?.instagram_business_account?.id??page?.connected_instagram_account?.id)!==IG)throw new Failure('wrong_account');
-       const ig=await meta(IG,{fields:'id,username'},pageToken);
-       if(ig?.id!==IG||ig?.username!=='judithunddietorten')throw new Failure('wrong_account');
-     }
+   const proof=await meta('debug_token',{input_token:access},APP_ID+'|'+clientSecret);
+   const authorization=authorizationStatus(proof?.data,Math.floor(Date.now()/1000));
+   if(authorization!=='verified')throw new Failure(authorization);
+   // Probe only the preconfigured Judith assets, not unrelated managed Pages.
+   let page=await meta(PAGE,{fields:'id,access_token,instagram_business_account{id},connected_instagram_account{id}'},access);
+   const pageToken=page?.access_token;
+   if(page?.id!==PAGE||typeof pageToken!=='string'||!pageToken||pageToken.length>4096)throw new Failure('wrong_account');
+   if(!(page?.instagram_business_account?.id??page?.connected_instagram_account?.id)){
+     page=await meta(PAGE,{fields:'id,instagram_business_account{id},connected_instagram_account{id}'},pageToken);
    }
-   return proof[0].data.expires_at;
+   if(page?.id!==PAGE||(page?.instagram_business_account?.id??page?.connected_instagram_account?.id)!==IG)throw new Failure('wrong_account');
+   const ig=await meta(IG,{fields:'id,username'},pageToken);
+   if(ig?.id!==IG||ig?.username!=='judithunddietorten')throw new Failure('wrong_account');
+   return expiryDetails(proof.data);
  }
  return async (req:Request)=>{
    const uri=new URL(req.url);
@@ -118,7 +113,7 @@ export function handler(config:{url:string;service:string;anon:string;clientSecr
      if(!encrypted)return json({status:'not_connected'});
      if(action==='status')return json({status:'stored'});
      const access=await unseal(key,encrypted,binding(uid));
-     return json({status:'verified',expiresAt:await verify(access)});
+     return json({status:'verified',...await verify(access)});
    }catch(e){return json({status:e instanceof Failure?e.kind:'temporary'},502);}
  };
 }
