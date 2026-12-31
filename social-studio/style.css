@@ -22,3 +22,5 @@ textarea{resize:vertical}button{background:var(--ink);color:#fff;border:0;margin
 .connection-card h3{margin:0;font-size:1.04rem}.connection-card p{margin:0;font-size:.92rem}.connection-card a{margin-top:auto}
 .connection-status[data-state=verified],.connection-status[data-state=park_posts_ok]{color:#16613b;font-weight:650}
 .connection-status[data-state=wrong_account],.connection-status[data-state=wrong_channel],.connection-status[data-state=reauthorize]{color:#9e3b15;font-weight:650}
+
+#cinema-link[href$="?konto=mira"]{display:inline-flex;align-items:center;min-height:44px}
