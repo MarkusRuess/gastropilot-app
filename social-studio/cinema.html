@@ -15,4 +15,16 @@
 <label for="cast">Figuren und Stimmen (optional)</label><textarea id="cast" rows="2" maxlength="600" placeholder="z. B. Martin und Sabine: genehmigte Referenzgesichter und Stimmen; zwei natürliche österreichische Stimmen."></textarea>
 <label for="cta">Zielhandlung (optional)</label><input id="cta" maxlength="160" placeholder="z. B. Jetzt Termin anfragen"><button id="generate" type="button">Storyboard und Prompts erstellen</button><p id="status" role="status"></p></section>
 <section id="result" hidden><h2>2. Regieplan</h2><p id="summary"></p><p class="badge" id="saving"></p><div id="shots"></div><h2>3. Vollständiger Produktionsauftrag</h2><label for="master">Generierungs- und Schnittanweisungen</label><textarea id="master" rows="12" readonly></textarea><div class="actions"><button id="copy" type="button">Auftrag kopieren</button><button id="download" type="button">Textdatei herunterladen</button></div><p id="copy-status" role="status"></p><h2>4. Qualitätskontrolle</h2><div id="checklist"></div><p id="check-status" role="status"></p><p>Die Vorschläge sind ein regelbasierter Entwurf. Keine automatische Bildanalyse, Videoerzeugung, Veröffentlichung oder Zusage von Werbeerfolg. Freigegebene Fotos/Videos im gewählten Videotool separat bereitstellen.</p></section>
+<section hidden id="mira-cut">
+<h2>Mira · lokaler Schnitt</h2><p></p>
+<details open><summary>Privater Hochkantfilm · 0 € Generierungskosten</summary>
+<p>Eigenständige Schnittliste für sechs eigene Hochkantbilder. Der Regieplan oben bleibt getrennt. Kein Upload, keine Generierung und keine Veröffentlichung.</p>
+<label>Sekunden je Bild<select><option>3</option><option selected>4</option><option>5</option></select></label>
+<fieldset><legend>Sprechertext und Untertitel</legend></fieldset>
+<button type="button" data-type="srt">Untertitel (.srt)</button>
+<button type="button" data-type="json">Schnittliste (.json)</button>
+<output aria-live="polite"></output>
+<p>Am Rechner mira.json mit 1.png bis 6.png und optional voice.wav in einen neuen Ordner legen. Dort <a download href="./mira-render.py">Renderer herunterladen</a> und mit Python 3 und FFmpeg ausführen (python3 mira-render.py). Die unteren 25 % für Kennzeichnung und Untertitel frei halten. Nur eigene freigegebene Medien verwenden.</p>
+</details></section>
+<script type="module" src="./mira-ui.mjs"></script>
 </main></body></html>
