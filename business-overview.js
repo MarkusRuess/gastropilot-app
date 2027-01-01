@@ -25,6 +25,20 @@ export function monthlyRevenueTarget(month, isJudith, baseTarget) {
  return baseTarget ?? (isJudith ? 60000 : 55000);
 }
 
+// Bestehende Friedrich-Modellwerte (11/2026). Höhere Umsatzstufen extrapolieren
+// ausschließlich die bisherige Plansteigung; keine Ist-Kosten und keine Buchung.
+export function friedrichPlanSteps(gross){
+ const base=[[35000,-1446,'Verlust','🔴'],[40000,1736,'Knapp','🟡'],[45000,4918,'Gut','🟢'],[50000,8100,'Sehr gut','🟢'],[55000,11282,'Stark','🟢']];
+ const valid=typeof gross==='number'&&Number.isFinite(gross)&&gross>=0?gross:0;
+ const step=5000, cap=Math.max(70000,(Math.floor(valid/step)+1)*step);
+ const thresholds=[60000,65000,70000];
+ // Keep the overview compact even for exceptional turnover, while retaining the
+ // reached step and the next step. For ordinary turnover, show every €5k step.
+ for(let sales=75000;sales<=Math.min(cap,90000);sales+=step)thresholds.push(sales);
+ if(cap>90000){const prior=cap-step;if(prior>90000)thresholds.push(prior);thresholds.push(cap);}
+ return base.concat(thresholds.map(sales=>[sales,11282+Math.round((sales-55000)/step*3182),'Plan-Hochrechnung','🟢']));
+}
+
 export const SALES_TARGETS={
  judith:{breakEven:60000,profit5000:60000,note:'Plan: September-Personal 19.958,75 €, Miete 4.130,11 €, sonstige Fixkosten 3.000 €, Wareneinsatz 26 %, angenommene USt 10 %.'},
  friedrich:{breakEven:50000,profit5000:50000,note:'Plan: Personal 18.000 €, Fixkosten rund 5.000 €, Wareneinsatz 26 %, angenommene Misch-USt 15 %. Noch nicht vollständig abgestimmt.'}
